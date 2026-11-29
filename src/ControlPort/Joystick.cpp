@@ -43,3 +43,13 @@ int Joystick::getPort() const
 {
     return port;
 }
+
+uint8_t Joystick::readDigital() const
+{
+    return static_cast<uint8_t>((state & 0x1F) | 0xE0);
+}
+
+void Joystick::reset()
+{
+    state = 0xFF;
+}

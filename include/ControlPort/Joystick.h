@@ -11,21 +11,26 @@
 #include <cstdint>
 #include <sstream>
 #include <stdexcept>
+#include "ControlPort/ControlPortDevice.h"
 
-class Joystick
+class Joystick : public ControlPortDevice
 {
     public:
         Joystick(int port);
-        virtual ~Joystick();
+        ~Joystick() override;
 
         enum direction
         {
-            up = 0x01,
-            down = 0x02,
-            right = 0x08,
-            left = 0x04,
+            up     = 0x01,
+            down   = 0x02,
+            right  = 0x08,
+            left   = 0x04,
             button = 0x10,
         };
+
+        // Control port device interface
+        uint8_t readDigital() const override;
+        void reset() override;
 
         // Joystick state methods
         uint8_t getState() const;
@@ -39,8 +44,8 @@ class Joystick
     protected:
 
     private:
-        int port; // Joystick 1 or 2
-        uint8_t state; // Joystick state (active-low, 0 means pressed)
+        int port;
+        uint8_t state;
 };
 
 #endif // JOYSTICK_H
