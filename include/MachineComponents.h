@@ -25,7 +25,7 @@
 #include "IEC/IECBus.h"
 #include "IEEE488/IEEE488Bus.h"
 #include "Input/InputManager.h"
-#include "InputRouter.h"
+#include "Input/InputRouter.h"
 #include "IRQLine.h"
 #include "Input/Keyboard.h"
 #include "MediaManager.h"
