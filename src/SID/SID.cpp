@@ -1350,7 +1350,7 @@ uint8_t SID::readPotX() const
     if (port < 0)
         return 0xFF;
 
-    return paddles[port].getX(port);
+    return paddles->getX(port);
 }
 
 uint8_t SID::readPotY() const
@@ -1363,5 +1363,5 @@ uint8_t SID::readPotY() const
     if (port < 0)
         return 0xFF;
 
-    return paddles[port].getY(port);
+    return paddles->getY(port);
 }
