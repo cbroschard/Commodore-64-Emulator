@@ -13,9 +13,9 @@
 #include <stdexcept>
 #include "Cassette.h"
 #include "IRQLine.h"
-#include "Joystick.h"
-#include "Keyboard.h"
-#include "Paddles.h"
+#include "ControlPort/Joystick.h"
+#include "Input/Keyboard.h"
+#include "ControlPort/Paddles.h"
 #include "Vic.h"
 
 CIA1::CIA1() :

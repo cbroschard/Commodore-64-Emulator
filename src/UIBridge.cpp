@@ -4,7 +4,7 @@
 #include "Cartridge/IHasButton.h"
 #include "Cartridge/IHasIDE64Storage.h"
 #include "Cartridge/IHasSwitch.h"
-#include "InputManager.h"
+#include "Input/InputManager.h"
 #include "Common/MediaError.h"
 #include "MediaManager.h"
 #include "UIBridge.h"

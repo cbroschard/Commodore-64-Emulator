@@ -24,7 +24,7 @@
 #include "IEC/IECBus.h"
 #include "IEEE488/IEEE488Bus.h"
 #include "IRQLine.h"
-#include "keyboard.h"
+#include "Input/Keyboard.h"
 #include "PLA.h"
 #include "REU.h"
 #include "SID/SID.h"

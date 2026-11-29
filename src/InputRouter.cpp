@@ -7,7 +7,7 @@
 // strictly prohibited without the prior written consent of the author.
 #include "InputRouter.h"
 #include "MonitorController.h"
-#include "InputManager.h"
+#include "Input/InputManager.h"
 #include "MediaManager.h"
 
 InputRouter::InputRouter(std::atomic<bool>& uiPaused,

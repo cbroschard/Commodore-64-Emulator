@@ -22,8 +22,8 @@ class SID;
 #include <unordered_map>
 #include "Common/JoystickMapping.h"
 #include "Common/PaddlesMapping.h"
-#include "Joystick.h"
-#include "Paddles.h"
+#include "ControlPort/Joystick.h"
+#include "ControlPort/Paddles.h"
 #include "StateReader.h"
 #include "StateWriter.h"
 

@@ -12,7 +12,7 @@
 #include "CIA2.h"
 #include "CPU.h"
 #include "IEC/IECBus.h"
-#include "InputManager.h"
+#include "Input/InputManager.h"
 #include "MediaManager.h"
 #include "Memory.h"
 #include "PLA.h"

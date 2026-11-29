@@ -8,7 +8,7 @@
 #include "CIA1.h"
 #include "CPU.h"
 #include "DataBusLatch.h"
-#include "Paddles.h"
+#include "ControlPort/Paddles.h"
 #include "Vic.h"
 #include "SID/SID.h"
 
