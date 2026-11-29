@@ -108,6 +108,10 @@ bool CIA1::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         postLoadState();
 
+        // Restore control port output signals
+        portAOutputChanged(getPortAOutput());
+        portBOutputChanged(getPortBOutput());
+
         return true;
     }
 
@@ -118,6 +122,10 @@ bool CIA1::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 void CIA1::reset()
 {
     CIA6526::reset();
+
+    // Synchronize control port output signals
+    portAOutputChanged(getPortAOutput());
+    portBOutputChanged(getPortBOutput());
 
     portAValue = 0;
     rowState = 0xFF;  // inputs float high
@@ -214,6 +222,20 @@ uint8_t CIA1::readPortB()
 
     // Combine Port B and external signals
     return getPortBOutput() & rowState;
+}
+
+void CIA1::portAOutputChanged(uint8_t)
+{
+    // CIA1 Port A connects to physical Control Port 2.
+    if (controlPort2)
+        controlPort2->portChanged(getPortALatch(), getPortADDR());
+}
+
+void CIA1::portBOutputChanged(uint8_t)
+{
+    // CIA1 Port B connects to physical Control Port 1.
+    if (controlPort1)
+        controlPort1->portChanged(getPortBLatch(), getPortBDDR());
 }
 
 void CIA1::postTimerUpdates(uint32_t cyclesElapsed)

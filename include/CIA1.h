@@ -28,8 +28,8 @@ class CIA1 : public CIA6526
         // Pointers
         inline void attachBusInstance(Bus* bus) { this->bus = bus; }
         inline void attachCassetteInstance(Cassette* cass) { this->cass = cass; }
-        inline void attachControlPort1Instance(ControlPort* port) { controlPort1 = port; }
-        inline void attachControlPort2Instance(ControlPort* port) { controlPort2 = port; }
+        inline void attachControlPort1Instance(ControlPort* port) { controlPort1 = port; portBOutputChanged(getPortBOutput()); }
+        inline void attachControlPort2Instance(ControlPort* port) { controlPort2 = port; portAOutputChanged(getPortAOutput()); }
         inline void attachIRQLineInstance(IRQLine* IRQ) { this->IRQ = IRQ; }
         inline void attachKeyboardInstance(Keyboard* keyb) { this->keyb = keyb; }
         inline void attachVicInstance(Vic* vic) { this->vic = vic; }
@@ -55,6 +55,9 @@ class CIA1 : public CIA6526
 
         uint8_t readPortA() override;
         uint8_t readPortB() override;
+
+        void portAOutputChanged(uint8_t value) override;
+        void portBOutputChanged(uint8_t value) override;
 
         void irqLineChanged(bool active) override;
 
