@@ -38,12 +38,13 @@ std::string SIDCommand::help() const
     return R"(sid - SID chip inspection commands
 
 Usage:
-    sid all             Dump all SID registers ($D400-$D418)
+    sid all             Dump all SID registers and runtime state
     sid voice1          Dump registers/state for Voice 1
     sid voice2          Dump registers/state for Voice 2
     sid voice3          Dump registers/state for Voice 3
     sid voices          Dump summary of all 3 voices
     sid filter          Dump filter and volume registers
+    sid pot             Dump POTX/POTY values and conversion state
     sid cutoff          Show model-specific cutoff mapping table
     sid audio           Dump SID audio queue / underrun health
     sid audio reset     Reset SID audio underrun/stat counters
@@ -116,6 +117,12 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
     if (subcmd == "filter")
     {
         std::cout << backend->dumpSIDFilter();
+        return;
+    }
+
+    if (subcmd == "pot")
+    {
+        std::cout << backend->dumpSIDPot();
         return;
     }
 

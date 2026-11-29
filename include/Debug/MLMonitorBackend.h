@@ -260,6 +260,7 @@ class MLMonitorBackend
         inline std::string dumpSIDVoice3() const { return sid ? sid->dumpRegisters("voice3") : "SID not attached\n"; }
         inline std::string dumpSIDVoices() const { return sid ? sid->dumpRegisters("voices") : "SID not attached\n"; }
         inline std::string dumpSIDFilter() const { return sid ? sid->dumpRegisters("filter") : "SID not attached\n"; }
+        inline std::string dumpSIDPot() const { return sid ? sid->dumpRegisters("pot") : "SID not attached\n"; }
         inline std::string dumpSIDAudio() const  { return sid ? sid->dumpAudioStats() : "SID not attached\n"; }
         inline std::string dumpSIDCutoffTable() const { return sid ? sid->dumpCutoffTable() : "SID not attached\n"; }
         inline void resetSIDAudioStats() { if (sid) sid->resetAudioStats(); }
