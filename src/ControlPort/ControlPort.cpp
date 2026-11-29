@@ -1,0 +1,82 @@
+// Copyright (c) 2025 Christopher Broschard
+// All rights reserved.
+//
+// This source code is provided for personal, educational, and
+// non-commercial use only. Redistribution, modification, or use
+// of this code in whole or in part for any other purpose is
+// strictly prohibited without the prior written consent of the author.
+#include "ControlPort/ControlPort.h"
+#include "ControlPort/ControlPortDevice.h"
+#include <stdexcept>
+
+ControlPort::ControlPort(int port) :
+    device(nullptr),
+    port(port)
+{
+    if (port != 1 && port != 2)
+        throw std::invalid_argument("Control port must be either 1 or 2!");
+}
+
+ControlPort::~ControlPort() = default;
+
+void ControlPort::attachDevice(ControlPortDevice* device)
+{
+    this->device = device;
+}
+
+void ControlPort::detachDevice()
+{
+    device = nullptr;
+}
+
+ControlPortDevice* ControlPort::getDevice() const
+{
+    return device;
+}
+
+bool ControlPort::hasDevice() const
+{
+    return device != nullptr;
+}
+
+int ControlPort::getPort() const
+{
+    return port;
+}
+
+uint8_t ControlPort::readDigital() const
+{
+    if (!device)
+        return 0xFF;
+
+    // Only bits 0-4 represent digital control port signals
+    return static_cast<uint8_t>((device->readDigital() & 0x1F) | 0xE0);
+}
+
+uint8_t ControlPort::readPotX() const
+{
+    return device ? device->readPotX() : 0xFF;
+}
+
+uint8_t ControlPort::readPotY() const
+{
+    return device ? device->readPotY() : 0xFF;
+}
+
+void ControlPort::portChanged(uint8_t value, uint8_t ddr)
+{
+    if (device)
+        device->portChanged(value & 0x1F, ddr & 0x1F);
+}
+
+void ControlPort::tick(uint32_t cyclesElapsed)
+{
+    if (device)
+        device->tick(cyclesElapsed);
+}
+
+void ControlPort::reset()
+{
+    if (device)
+        device->reset();
+}

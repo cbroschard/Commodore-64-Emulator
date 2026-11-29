@@ -1,0 +1,52 @@
+// Copyright (c) 2025 Christopher Broschard
+// All rights reserved.
+//
+// This source code is provided for personal, educational, and
+// non-commercial use only. Redistribution, modification, or use
+// of this code in whole or in part for any other purpose is
+// strictly prohibited without the prior written consent of the author.
+#ifndef CONTROLPORT_H
+#define CONTROLPORT_H
+
+#include <cstdint>
+
+class ControlPortDevice;
+
+class ControlPort
+{
+    public:
+        explicit ControlPort(int port);
+        ~ControlPort();
+
+        // Device management
+        void attachDevice(ControlPortDevice* device);
+        void detachDevice();
+
+        ControlPortDevice* getDevice() const;
+        bool hasDevice() const;
+
+        // Port identification
+        int getPort() const;
+
+        // Digital input signals
+        uint8_t readDigital() const;
+
+        // Analog input signals
+        uint8_t readPotX() const;
+        uint8_t readPotY() const;
+
+        // CIA output signal changes
+        void portChanged(uint8_t value, uint8_t ddr);
+
+        // Device processing
+        void tick(uint32_t cyclesElapsed);
+        void reset();
+
+    private:
+        // Non-owning pointer
+        ControlPortDevice* device;
+
+        int port;
+};
+
+#endif // CONTROLPORT_H
