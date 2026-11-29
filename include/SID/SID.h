@@ -97,6 +97,13 @@ class SID
         uint8_t sidBusLatch;
         uint32_t sidBusDecayCycles;
 
+        // Potentiometer conversion state
+        static constexpr uint32_t POT_CONVERSION_CYCLES = 512;
+
+        uint8_t potXValue;
+        uint8_t potYValue;
+        uint32_t potCycleCounter;
+
         // buffer
         RingBuffer<8192> audioBuf;
 
@@ -169,7 +176,9 @@ class SID
         static void applyVoiceControl(Voice& voice, uint8_t oldControl, uint8_t newControl);
         void configureOscillatorSources();
 
-        // Paddles
+        // Potentiometer conversion
+        void updatePotentiometers(uint32_t cycles);
+
         uint8_t readPotX() const;
         uint8_t readPotY() const;
 

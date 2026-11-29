@@ -23,6 +23,9 @@ SID::SID(double sampleRate) :
     vicII(nullptr),
     sidBusLatch(0x00),
     sidBusDecayCycles(0),
+    potXValue(0xFF),
+    potYValue(0xFF),
+    potCycleCounter(0),
     mode_(VideoMode::NTSC), // default to NTSC
     hpPrevIn(0.0),
     hpPrevOut(0.0),
@@ -172,6 +175,15 @@ void SID::saveState(StateWriter& wrtr) const
     wrtr.writeF64(filterobj.getLowPassOut());
     wrtr.writeF64(filterobj.getBandPassOut());
 
+    // Dump Filter runtime state
+    wrtr.writeF64(filterobj.getLowPassOut());
+    wrtr.writeF64(filterobj.getBandPassOut());
+
+    // Dump potentiometer conversion state
+    wrtr.writeU8(potXValue);
+    wrtr.writeU8(potYValue);
+    wrtr.writeU32(potCycleCounter);
+
     // End the chunk
     wrtr.endChunk();
 }
@@ -184,7 +196,7 @@ bool SID::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         uint32_t ver = 0;
         if (!rdr.readU32(ver))                                          { rdr.exitChunkPayload(chunk); return false; }
-        if (ver != 1)                                                   { rdr.exitChunkPayload(chunk); return false; }
+        if (ver != 1 && ver != 2)                                       { rdr.exitChunkPayload(chunk); return false; }
 
         // Read registers in the exact order we wrote them.
         if (!rdr.readU8(sidRegisters.voice1.frequencyLow))              { rdr.exitChunkPayload(chunk); return false; }
@@ -357,6 +369,25 @@ bool SID::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         filterobj.setLowPassOut(lp);
         filterobj.setBandPassOut(bp);
 
+        // Restore potentiometer conversion state.
+        if (ver >= 2)
+        {
+            if (!rdr.readU8(potXValue))                     { rdr.exitChunkPayload(chunk); return false; }
+            if (!rdr.readU8(potYValue))                     { rdr.exitChunkPayload(chunk); return false; }
+
+            if (!rdr.readU32(potCycleCounter))              { rdr.exitChunkPayload(chunk); return false; }
+
+            // Normalize the conversion counter.
+            potCycleCounter %= POT_CONVERSION_CYCLES;
+        }
+        else
+        {
+            // Compatibility with older save states.
+            potXValue = 0xFF;
+            potYValue = 0xFF;
+            potCycleCounter = 0;
+        }
+
         rdr.exitChunkPayload(chunk);
         return true;
     }
@@ -415,7 +446,6 @@ uint8_t SID::readRegister(uint16_t address)
         // POTX
         case 0xD419:
         {
-            // Until paddle ADC support is implemented.
             value = readPotX();
             break;
         }
@@ -423,7 +453,6 @@ uint8_t SID::readRegister(uint16_t address)
         // POTY
         case 0xD41A:
         {
-            // Until paddle ADC support is implemented.
             value = readPotY();
             break;
         }
@@ -834,6 +863,9 @@ double SID::generateAudioSample()
 
 void SID::tick(uint32_t cycles)
 {
+    // Advance analog input conversion.
+    updatePotentiometers(cycles);
+
     if (sidBusDecayCycles != 0)
     {
         if (sidBusDecayCycles > cycles)
@@ -936,6 +968,11 @@ void SID::reset()
 {
     sidBusLatch = 0x00;
     sidBusDecayCycles = 0;
+
+    // Reset potentiometer conversion state.
+    potXValue = 0xFF;
+    potYValue = 0xFF;
+    potCycleCounter = 0;
 
     std::memset(&sidRegisters, 0, sizeof(sidRegisters));
     sidCycleCounter = 0.0;
@@ -1042,9 +1079,7 @@ std::string SID::dumpRegisters(const std::string& group) const
 
     if (group == "filter" || group == "all")
     {
-        const uint16_t cutoff11bit =
-            (static_cast<uint16_t>(sidRegisters.filter.cutoffHigh) << 3) |
-            (sidRegisters.filter.cutoffLow & 0x07);
+        const uint16_t cutoff11bit = (static_cast<uint16_t>(sidRegisters.filter.cutoffHigh) << 3) | (sidRegisters.filter.cutoffLow & 0x07);
 
         const double cutoffNorm = static_cast<double>(cutoff11bit) / 2047.0;
 
@@ -1121,6 +1156,41 @@ std::string SID::dumpRegisters(const std::string& group) const
 
         out << "    Volume:       $" << std::hex << static_cast<int>(volumeNibble)
             << std::dec << " (" << static_cast<int>(volumeNibble) << "/15)\n";
+    }
+
+    if (group == "pot" || group == "all")
+    {
+        out << "\nPotentiometer Conversion:\n";
+
+        out << "  POTX:             $"
+            << std::hex << std::uppercase
+            << std::setw(2) << std::setfill('0')
+            << static_cast<int>(potXValue) << "\n";
+
+        out << "  POTY:             $"
+            << std::setw(2)
+            << static_cast<int>(potYValue) << "\n";
+
+        out << std::dec;
+
+        out << "  Conversion phase: "
+            << potCycleCounter << "/"
+            << POT_CONVERSION_CYCLES << "\n";
+
+        out << "  Cycles remaining: "
+            << (POT_CONVERSION_CYCLES - potCycleCounter)
+            << "\n";
+
+        const int selectedPort = cia1 ? cia1->getSelectedPotPort() : -1;
+
+        out << "  Selected port:    ";
+
+        if (selectedPort >= 0)
+            out << selectedPort + 1;
+        else
+            out << "None";
+
+        out << "\n";
     }
 
     return out.str();
@@ -1325,8 +1395,7 @@ void SID::resetAudioStats()
     // audioBufferedSamples is current state, not just a stat counter.
     const int buffered = audioBufferedSamples.load(std::memory_order_relaxed);
 
-    audioGeneratedSamples.store(static_cast<uint64_t>(std::max(0, buffered)),
-                                std::memory_order_relaxed);
+    audioGeneratedSamples.store(static_cast<uint64_t>(std::max(0, buffered)), std::memory_order_relaxed);
     audioConsumedSamples.store(0, std::memory_order_relaxed);
     audioUnderrunCount.store(0, std::memory_order_relaxed);
 
@@ -1336,18 +1405,42 @@ void SID::resetAudioStats()
     underrunRecoverySamples = 0;
 }
 
-uint8_t SID::readPotX() const
+void SID::updatePotentiometers(uint32_t cycles)
 {
+    const uint64_t elapsed = static_cast<uint64_t>(potCycleCounter) + cycles;
+
+    if (elapsed < POT_CONVERSION_CYCLES)
+    {
+        potCycleCounter = static_cast<uint32_t>(elapsed);
+        return;
+    }
+
+    // Preserve remaining cycles for the next conversion.
+    potCycleCounter = static_cast<uint32_t>(elapsed % POT_CONVERSION_CYCLES);
+
+    // Determine which physical control port is selected.
     const ControlPort* port = getSelectedControlPort();
 
-    return port ? port->readPotX() : 0xFF;
+    if (port)
+    {
+        potXValue = port->readPotX();
+        potYValue = port->readPotY();
+    }
+    else
+    {
+        potXValue = 0xFF;
+        potYValue = 0xFF;
+    }
+}
+
+uint8_t SID::readPotX() const
+{
+    return potXValue;
 }
 
 uint8_t SID::readPotY() const
 {
-    const ControlPort* port = getSelectedControlPort();
-
-    return port ? port->readPotY() : 0xFF;
+    return potYValue;
 }
 
 const ControlPort* SID::getSelectedControlPort() const
