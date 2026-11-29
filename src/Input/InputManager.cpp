@@ -37,6 +37,28 @@ InputManager::~InputManager()
     }
 }
 
+void InputManager::attachCIA1Instance(CIA1* cia1)
+{
+    this->cia1 = cia1;
+
+    if (cia1)
+    {
+        cia1->attachControlPort1Instance(&controlPort1);
+        cia1->attachControlPort2Instance(&controlPort2);
+    }
+}
+
+void InputManager::attachSIDInstance(SID* sid)
+{
+    this->sid = sid;
+
+    if (sid)
+    {
+        sid->attachControlPort1Instance(&controlPort1);
+        sid->attachControlPort2Instance(&controlPort2);
+    }
+}
+
 void InputManager::saveState(StateWriter& wrtr) const
 {
     wrtr.beginChunk("INPT");
@@ -193,6 +215,7 @@ bool InputManager::handleEvent(const SDL_Event& ev)
 
 void InputManager::tick()
 {
+    // Physical gamepad input
     auto drivePort = [&](int port, std::unique_ptr<Joystick>& joyPtr)
     {
         if (!joyPtr)
@@ -213,43 +236,15 @@ void InputManager::tick()
         drivePort(2, joy2);
 
     // Paddle keyboard input
-    if (paddles)
+    if (paddles1 || paddles2)
     {
         const bool* keys = SDL_GetKeyboardState(nullptr);
 
-        for (int port = 0; port < 2; ++port)
-        {
-            if (!paddlesAttached[port])
-                continue;
+        if (paddlesAttached[0] && paddles1)
+            updatePaddlesFromKeyboard(paddles1.get(), paddlesConfig[0], keys);
 
-            const PaddlesMapping& cfg = paddlesConfig[port];
-
-            int x = paddles->getX(port);
-            int y = paddles->getY(port);
-
-            constexpr int paddleStep = 2;
-
-            if (keys[cfg.decreaseX])
-                x -= paddleStep;
-
-            if (keys[cfg.increaseX])
-                x += paddleStep;
-
-            if (keys[cfg.decreaseY])
-                y -= paddleStep;
-
-            if (keys[cfg.increaseY])
-                y += paddleStep;
-
-            x = std::clamp(x, 0, 255);
-            y = std::clamp(y, 0, 255);
-
-            paddles->setX(port, static_cast<uint8_t>(x));
-            paddles->setY(port, static_cast<uint8_t>(y));
-
-            paddles->setButtonX(port, keys[cfg.buttonX]);
-            paddles->setButtonY(port, keys[cfg.buttonY]);
-        }
+        if (paddlesAttached[1] && paddles2)
+            updatePaddlesFromKeyboard(paddles2.get(), paddlesConfig[1], keys);
     }
 }
 
@@ -258,82 +253,40 @@ void InputManager::resetInputState()
     if (keyb)
         keyb->resetKeyboard();
 
-    if (joy1)
-        joy1->setState(0xFF);
-
-    if (joy2)
-        joy2->setState(0xFF);
+    controlPort1.reset();
+    controlPort2.reset();
 }
 
 void InputManager::setJoystickAttached(int port, bool flag)
 {
-    if (!cia1)
+    if (port != 1 && port != 2)
         return;
 
-    switch (port)
+    auto& joystick = (port == 1) ? joy1 : joy2;
+    auto& attached = (port == 1) ? joystick1Attached : joystick2Attached;
+    auto& controlPort = (port == 1) ? controlPort1 : controlPort2;
+
+    if (flag)
     {
-        case 1:
-        {
-            if (flag)
-            {
-                joystick1Attached = true;
-                if (!joy1)
-                {
-                    joy1 = std::make_unique<Joystick>(1);
-                    cia1->attachJoystickInstance(joy1.get());
-                }
-            }
-            else
-            {
-                joystick1Attached = false;
-                try
-                {
-                    if (joy1) cia1->detachJoystickInstance(joy1.get());
-                }
-                catch (const std::runtime_error& e)
-                {
-                    std::cout << "Caught exception: " << e.what() << "\n";
-                }
-                catch (...)
-                {
-                    std::cout << "Caught unknown Joystick exception!\n";
-                }
-                joy1.reset();
-            }
-            break;
-        }
-        case 2:
-        {
-            if (flag)
-            {
-                joystick2Attached = true;
-                if (!joy2)
-                {
-                    joy2 = std::make_unique<Joystick>(2);
-                    cia1->attachJoystickInstance(joy2.get());
-                }
-            }
-            else
-            {
-                joystick2Attached = false;
-                try
-                {
-                    if (joy2) cia1->detachJoystickInstance(joy2.get());
-                }
-                catch (const std::runtime_error& e)
-                {
-                        std::cout << "Caught exception: " << e.what() << "\n";
-                }
-                catch (...)
-                {
-                    std::cout << "Caught unknown Joystick exception!\n";
-                }
-                joy2.reset();
-            }
-            break;
-        }
-        default:
-            break;
+        // Disconnect paddles from this physical port
+        setPaddlesAttached(port - 1, false);
+
+        if (!joystick)
+            joystick = std::make_unique<Joystick>(port);
+
+        controlPort.attachDevice(joystick.get());
+
+        attached = true;
+    }
+    else
+    {
+        if (joystick && controlPort.getDevice() == joystick.get())
+            controlPort.detachDevice();
+
+        joystick.reset();
+        attached = false;
+
+        clearPortPad(port);
     }
 }
 
@@ -357,31 +310,34 @@ void InputManager::setJoystickConfig(int port, const JoystickMapping& cfg)
 
 void InputManager::setPaddlesAttached(int port, bool flag)
 {
-    if (!cia1 || !sid)
-        return;
-
+    // Preserve existing zero-based paddle port API
     if (port < 0 || port >= 2)
         return;
 
-    paddlesAttached[port] = flag;
+    const int physicalPort = port + 1;
+    auto& paddles = (port == 0) ? paddles1 : paddles2;
+    auto& controlPort = (port == 0) ? controlPort1 : controlPort2;
 
     if (flag)
     {
+        // Disconnect joystick from this physical port
+        setJoystickAttached(physicalPort, false);
+
         if (!paddles)
-        {
-            paddles = std::make_unique<Paddles>();
-            cia1->attachPaddlesInstance(paddles.get());
-            sid->attachPaddlesInstance(paddles.get());
-        }
+            paddles = std::make_unique<Paddles>(physicalPort);
+
+        controlPort.attachDevice(paddles.get());
+
+        paddlesAttached[port] = true;
     }
     else
     {
-        if (!paddlesAttached[0] && !paddlesAttached[1])
-        {
-            cia1->detachPaddlesInstance();
-            sid->detachPaddlesInstance();
-            paddles.reset();
-        }
+        if (paddles && controlPort.getDevice() == paddles.get())
+            controlPort.detachDevice();
+
+        paddles.reset();
+
+        paddlesAttached[port] = false;
     }
 }
 
@@ -473,10 +429,20 @@ void InputManager::assignPadToPort(SDL_Gamepad* pad, int port)
 
 void InputManager::unassignPadFromPorts(SDL_JoystickID id)
 {
+    if (id == 0)
+        return;
+
     for (int port = 1; port <= 2; ++port)
     {
         if (portPadId[port] == id)
+        {
             portPadId[port] = 0;
+
+            auto& joystick = (port == 1) ? joy1 : joy2;
+
+            if (joystick)
+                joystick->reset();
+        }
     }
 }
 
@@ -528,4 +494,36 @@ void InputManager::onGamepadRemoved(SDL_JoystickID instanceId)
     // Close pad slot if it matches
     if (pad1 && getInstanceId(pad1) == instanceId) { SDL_CloseGamepad(pad1); pad1 = nullptr; }
     if (pad2 && getInstanceId(pad2) == instanceId) { SDL_CloseGamepad(pad2); pad2 = nullptr; }
+}
+
+void InputManager::updatePaddlesFromKeyboard(Paddles* paddles, const PaddlesMapping& cfg, const bool* keys)
+{
+    if (!paddles || !keys)
+        return;
+
+    int x = paddles->getX();
+    int y = paddles->getY();
+
+    constexpr int paddleStep = 2;
+
+    if (keys[cfg.decreaseX])
+        x -= paddleStep;
+
+    if (keys[cfg.increaseX])
+        x += paddleStep;
+
+    if (keys[cfg.decreaseY])
+        y -= paddleStep;
+
+    if (keys[cfg.increaseY])
+        y += paddleStep;
+
+    x = std::clamp(x, 0, 255);
+    y = std::clamp(y, 0, 255);
+
+    paddles->setX(static_cast<uint8_t>(x));
+    paddles->setY(static_cast<uint8_t>(y));
+
+    paddles->setButtonX(keys[cfg.buttonX]);
+    paddles->setButtonY(keys[cfg.buttonY]);
 }

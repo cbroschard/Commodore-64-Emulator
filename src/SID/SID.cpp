@@ -6,18 +6,19 @@
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
 #include "CIA1.h"
+#include "ControlPort/ControlPort.h"
 #include "CPU.h"
 #include "DataBusLatch.h"
-#include "ControlPort/Paddles.h"
 #include "Vic.h"
 #include "SID/SID.h"
 
 SID::SID(double sampleRate) :
     sidModel_(SIDModel::MOS6581),
     cia1(nullptr),
+    controlPort1(nullptr),
+    controlPort2(nullptr),
     cpu(nullptr),
     dataBus(nullptr),
-    paddles(nullptr),
     traceMgr(nullptr),
     vicII(nullptr),
     sidBusLatch(0x00),
@@ -48,11 +49,6 @@ SID::SID(double sampleRate) :
 }
 
 SID::~SID() = default;
-
-void SID::detachPaddlesInstance()
-{
-    paddles = nullptr;
-}
 
 void SID::saveState(StateWriter& wrtr) const
 {
@@ -1342,26 +1338,32 @@ void SID::resetAudioStats()
 
 uint8_t SID::readPotX() const
 {
-    if (!cia1 || !paddles)
-        return 0xFF;
+    const ControlPort* port = getSelectedControlPort();
 
-    const int port = cia1->getSelectedPaddlePort();
-
-    if (port < 0)
-        return 0xFF;
-
-    return paddles->getX(port);
+    return port ? port->readPotX() : 0xFF;
 }
 
 uint8_t SID::readPotY() const
 {
-    if (!cia1 || !paddles)
-        return 0xFF;
+    const ControlPort* port = getSelectedControlPort();
 
-    const int port = cia1->getSelectedPaddlePort();
+    return port ? port->readPotY() : 0xFF;
+}
 
-    if (port < 0)
-        return 0xFF;
+const ControlPort* SID::getSelectedControlPort() const
+{
+    if (!cia1)
+        return nullptr;
 
-    return paddles->getY(port);
+    switch (cia1->getSelectedPotPort())
+    {
+        case 0:
+            return controlPort1;
+
+        case 1:
+            return controlPort2;
+
+        default:
+            return nullptr;
+    }
 }

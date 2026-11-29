@@ -28,9 +28,9 @@
 
 // Forward declarations
 class CIA1;
+class ControlPort;
 class CPU;
 class DataBusLatch;
-class Paddles;
 class Vic;
 
 class SID
@@ -40,13 +40,12 @@ class SID
         ~SID();
 
         inline void attachCIA1Instance(CIA1* cia1) { this->cia1 = cia1; }
+        inline void attachControlPort1Instance(ControlPort* port) { controlPort1 = port; }
+        inline void attachControlPort2Instance(ControlPort* port) { controlPort2 = port; }
         inline void attachCPUInstance(CPU* cpu) { this->cpu = cpu; }
         inline void attachDataBusLatchInstance(DataBusLatch* dataBus) { this->dataBus = dataBus; }
-        inline void attachPaddlesInstance(Paddles* paddles) { this->paddles = paddles; }
         inline void attachTraceManagerInstance(TraceManager* traceMgr) { this->traceMgr = traceMgr; }
         inline void attachVicInstance(Vic* vicII) { this->vicII = vicII; }
-
-        void detachPaddlesInstance();
 
         // State management
         void saveState(StateWriter& wrtr) const;
@@ -88,9 +87,10 @@ class SID
 
         // Non owning pointers
         CIA1* cia1;
+        ControlPort* controlPort1;
+        ControlPort* controlPort2;
         CPU* cpu;
         DataBusLatch* dataBus;
-        Paddles* paddles;
         TraceManager* traceMgr;
         Vic* vicII;
 
@@ -172,6 +172,8 @@ class SID
         // Paddles
         uint8_t readPotX() const;
         uint8_t readPotY() const;
+
+        const ControlPort* getSelectedControlPort() const;
 
         // Monitor helpers
         static std::string decodeControlRegister(uint8_t control);

@@ -20,6 +20,7 @@ class SID;
 #include <memory>
 #include <SDL3/SDL.h>
 #include <unordered_map>
+#include "ControlPort/ControlPort.h"
 #include "Common/JoystickMapping.h"
 #include "Common/PaddlesMapping.h"
 #include "ControlPort/Joystick.h"
@@ -33,10 +34,10 @@ class InputManager
         InputManager();
         virtual ~InputManager();
 
-        inline void attachCIA1Instance(CIA1* cia1) { this->cia1 = cia1; }
         inline void attachKeyboardInstance(Keyboard* keyb) { this->keyb = keyb; }
         inline void attachMonitorControllerInstance(MonitorController* monitorCtl) { this->monitorCtl = monitorCtl; }
-        inline void attachSIDInstance(SID* sid) { this->sid = sid; }
+        void attachCIA1Instance(CIA1* cia1);
+        void attachSIDInstance(SID* sid);
 
         inline Joystick* getJoy1() const { return joy1.get(); }
         inline Joystick* getJoy2() const { return joy2.get(); }
@@ -67,10 +68,14 @@ class InputManager
         void clearPortPad(int port);
         void swapPortPads();
 
+        inline ControlPort* getControlPort1() { return &controlPort1; }
+        inline ControlPort* getControlPort2() { return &controlPort2; }
+
         SDL_Gamepad* getPad1() const { return pad1; }
         SDL_Gamepad* getPad2() const { return pad2; }
 
-        inline Paddles* getPaddles() const { return paddles.get(); }
+        inline Paddles* getPaddles1() const { return paddles1.get(); }
+        inline Paddles* getPaddles2() const { return paddles2.get(); }
 
     private:
         // Non-owning pointers
@@ -79,12 +84,14 @@ class InputManager
         MonitorController* monitorCtl;
         SID* sid;
 
-        // Joystick pointers
+        ControlPort controlPort1{1};
+        ControlPort controlPort2{2};
+
         std::unique_ptr<Joystick> joy1;
         std::unique_ptr<Joystick> joy2;
 
-        // Paddles pointer
-        std::unique_ptr<Paddles> paddles;
+        std::unique_ptr<Paddles> paddles1;
+        std::unique_ptr<Paddles> paddles2;
 
         // Joystick state
         bool joystick1Attached;
@@ -114,6 +121,8 @@ class InputManager
         void onGamepadRemoved(SDL_JoystickID instanceId);
 
         inline int16_t deadzone(int16_t v, int16_t dz = 8000) { return (std::abs((int)v) < dz) ? 0 : v; }
+
+        void updatePaddlesFromKeyboard(Paddles* paddles, const PaddlesMapping& cfg, const bool* keys);
 };
 
 #endif // INPUTMANAGER_H

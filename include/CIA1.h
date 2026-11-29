@@ -11,10 +11,9 @@
 //Forward declarations
 class Bus;
 class Cassette;
+class ControlPort;
 class IRQLine;
-class Joystick;
 class Keyboard;
-class Paddles;
 class Vic;
 
 #include <cstdint>
@@ -29,16 +28,11 @@ class CIA1 : public CIA6526
         // Pointers
         inline void attachBusInstance(Bus* bus) { this->bus = bus; }
         inline void attachCassetteInstance(Cassette* cass) { this->cass = cass; }
+        inline void attachControlPort1Instance(ControlPort* port) { controlPort1 = port; }
+        inline void attachControlPort2Instance(ControlPort* port) { controlPort2 = port; }
         inline void attachIRQLineInstance(IRQLine* IRQ) { this->IRQ = IRQ; }
         inline void attachKeyboardInstance(Keyboard* keyb) { this->keyb = keyb; }
-        inline void attachPaddlesInstance(Paddles* paddles) { this->paddles = paddles; }
         inline void attachVicInstance(Vic* vic) { this->vic = vic; }
-        void attachJoystickInstance(Joystick* joy);
-
-
-        // Remove the Joystick(s)/Paddles
-        void detachJoystickInstance(Joystick* joy);
-        void detachPaddlesInstance();
 
         // State management
         void saveState(StateWriter& wrtr) const;
@@ -48,7 +42,7 @@ class CIA1 : public CIA6526
         void reset() override;
 
         // Paddles helper
-        int getSelectedPaddlePort() const;
+        int getSelectedPotPort() const;
 
         // ML Monitor access
         std::string dumpRegisters(const std::string& group) const override;
@@ -70,11 +64,10 @@ class CIA1 : public CIA6526
         // Non-owning pointers
         Bus* bus;
         Cassette* cass;
+        ControlPort* controlPort1;
+        ControlPort* controlPort2;
         IRQLine* IRQ;
-        Joystick* joy1;
-        Joystick* joy2;
         Keyboard* keyb;
-        Paddles* paddles;
         Vic* vic;
 
         // Data ports

@@ -9,12 +9,13 @@
 #define PADDLES_H
 
 #include <cstdint>
+#include "ControlPort/ControlPortDevice.h"
 
-class Paddles
+class Paddles : public ControlPortDevice
 {
     public:
-        Paddles();
-        virtual ~Paddles();
+        explicit Paddles(int port);
+        ~Paddles() override;
 
         enum class Action
         {
@@ -26,32 +27,37 @@ class Paddles
             ButtonY
         };
 
-        void reset();
+        // Control port device interface
+        uint8_t readDigital() const override;
+        uint8_t readPotX() const override;
+        uint8_t readPotY() const override;
+        void reset() override;
 
-        void setX(int port, uint8_t value);
-        void setY(int port, uint8_t value);
+        // Paddle position methods
+        void setX(uint8_t value);
+        void setY(uint8_t value);
 
-        uint8_t getX(int port) const;
-        uint8_t getY(int port) const;
+        uint8_t getX() const;
+        uint8_t getY() const;
 
-        void setButtonX(int port, bool pressed);
-        void setButtonY(int port, bool pressed);
+        // Paddle button methods
+        void setButtonX(bool pressed);
+        void setButtonY(bool pressed);
 
-        bool getButtonX(int port) const;
-        bool getButtonY(int port) const;
+        bool getButtonX() const;
+        bool getButtonY() const;
+
+        // Physical control port
+        int getPort() const;
 
     private:
-        static constexpr int NUM_PORTS = 2;
+        int port;
 
-        struct PaddlePair
-        {
-            uint8_t x = 0x80;
-            uint8_t y = 0x80;
-            bool buttonX = false;
-            bool buttonY = false;
-        };
+        uint8_t x;
+        uint8_t y;
 
-        PaddlePair ports[2];
+        bool buttonX;
+        bool buttonY;
 };
 
 #endif // PADDLES_H

@@ -12,58 +12,24 @@
 #include <sstream>
 #include <stdexcept>
 #include "Cassette.h"
+#include "ControlPort/ControlPort.h"
 #include "IRQLine.h"
-#include "ControlPort/Joystick.h"
 #include "Input/Keyboard.h"
-#include "ControlPort/Paddles.h"
 #include "Vic.h"
 
 CIA1::CIA1() :
     bus(nullptr),
     cass(nullptr),
+    controlPort1(nullptr),
+    controlPort2(nullptr),
     IRQ(nullptr),
-    joy1(nullptr),
-    joy2(nullptr),
     keyb(nullptr),
-    paddles(nullptr),
     vic(nullptr)
 {
     setMode(VideoMode::NTSC);
 }
 
 CIA1::~CIA1() = default;
-
-void CIA1::attachJoystickInstance(Joystick* joy)
-{
-    if (!joy)
-    {
-        return;
-    }
-
-    if (joy->getPort() == 1)
-    {
-        this->joy1 = joy;
-    }
-    else
-    {
-        this->joy2 = joy;
-    }
-}
-
-void CIA1::detachJoystickInstance(Joystick* joy)
-{
-    if (joy == joy1)
-        joy1 = nullptr;
-    else if (joy == joy2)
-        joy2 = nullptr;
-    else
-        throw std::runtime_error("ERROR: No such Joystick!");
-}
-
-void CIA1::detachPaddlesInstance()
-{
-    paddles = nullptr;
-}
 
 void CIA1::saveState(StateWriter& wrtr) const
 {
@@ -172,7 +138,7 @@ void CIA1::reset()
     if (IRQ) IRQ->clearIRQ(IRQLine::CIA1);
 }
 
-int CIA1::getSelectedPaddlePort() const
+int CIA1::getSelectedPotPort() const
 {
     const uint8_t portA = getPortAOutput();
     const uint8_t select = portA & 0xC0;
@@ -180,10 +146,10 @@ int CIA1::getSelectedPaddlePort() const
     switch (select)
     {
         case 0x40:
-            return 0; // control port 1
+            return 0; // Physical control port 1
 
         case 0x80:
-            return 1; // control port 2
+            return 1; // Physical control port 2
 
         default:
             return -1;
@@ -192,79 +158,61 @@ int CIA1::getSelectedPaddlePort() const
 
 uint8_t CIA1::readPortA()
 {
-    uint8_t pin = 0xFF;  // pulled-up bus
+    uint8_t pin = 0xFF;
 
-    // Keyboard rows selected by PRB (only when a column is driven low)
+    // Keyboard rows selected by PRB
     if (keyb)
     {
         for (int r = 0; r < 8; ++r)
+        {
             if ((getPortBOutput() & (1u << r)) == 0)
-                pin &= keyb->readRow(r);  // active-low
+                pin &= keyb->readRow(r);
+        }
     }
 
-    // JOY2 (PA0..PA4 active-low). Mask to 5 bits; keep PA5..PA7 high.
-    if (joy2)
-    {
-        uint8_t j2 = static_cast<uint8_t>((joy2->getState() & 0x1F) | 0xE0);
-        pin &= j2;
-    }
+    // Physical control port 2
+    if (controlPort2)
+        pin &= controlPort2->readDigital();
 
-    // Paddles Control port 2 Bit 2 and 3 active-low
-    if (paddles)
-    {
-        if (paddles->getButtonX(1))
-            pin &= static_cast<uint8_t>(~0x04); // PA2 low
-
-        if (paddles->getButtonY(1))
-            pin &= static_cast<uint8_t>(~0x08); // PA3 low
-    }
-
-    // Wire-AND cassette SENSE onto PA4 (low dominates)
+    // Preserve existing cassette SENSE behavior
     const bool senseLow = bus ? bus->getCassetteSenseLow() : false;
-    if (senseLow) pin &= static_cast<uint8_t>(~0x10);
 
-    // Merge with output latch via DDRA…
+    if (senseLow)
+        pin &= static_cast<uint8_t>(~0x10);
+
+    // Merge with output latch
     uint8_t v = static_cast<uint8_t>(getPortAOutput() & pin);
 
     portAValue = v;
+
     return v;
 }
 
 uint8_t CIA1::readPortB()
 {
     uint8_t pa = getPortAOutput();
-    // Calculate the active row
+
+    // Calculate active keyboard rows
     if (pa == 0xFF)
         rowState = 0xFF;
     else
     {
-        // Find the active rows so the keyboard keys work
         uint8_t combinedRowState = 0xFF;
+
         for (uint8_t i = 0; i < 8; i++)
         {
             if ((pa & (1 << i)) == 0 && keyb)
-            {
                 combinedRowState &= keyb->readRow(i);
-            }
         }
+
         rowState = combinedRowState;
     }
 
-    // Add Joystick 1 state if attached
-    if (joy1)
-        rowState &= static_cast<uint8_t>((joy1->getState() & 0x1F) | 0xE0);
+    // Physical control port 1
+    if (controlPort1)
+        rowState &= controlPort1->readDigital();
 
-    // Paddle buttons for physical control port 1
-    if (paddles)
-    {
-        if (paddles->getButtonX(0))
-            rowState &= static_cast<uint8_t>(~0x04); // PB2 low
-
-        if (paddles->getButtonY(0))
-            rowState &= static_cast<uint8_t>(~0x08); // PB3 low
-    }
-
-    // Combine PortB and row state
+    // Combine Port B and external signals
     return getPortBOutput() & rowState;
 }
 

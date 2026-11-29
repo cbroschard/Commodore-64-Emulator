@@ -6,78 +6,98 @@
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
 #include "ControlPort/Paddles.h"
+#include <stdexcept>
 
-Paddles::Paddles() = default;
-
+Paddles::Paddles(int port) :
+    port(port),
+    x(0x80),
+    y(0x80),
+    buttonX(false),
+    buttonY(false)
+{
+    if (port != 1 && port != 2)
+    {
+        throw std::invalid_argument("Paddle port must be either 1 or 2!");
+    }
+}
 
 Paddles::~Paddles() = default;
 
 void Paddles::reset()
 {
-    for (auto& port : ports)
-        port = {};
+    x = 0x80;
+    y = 0x80;
+
+    buttonX = false;
+    buttonY = false;
 }
 
-void Paddles::setX(int port, uint8_t value)
+uint8_t Paddles::readDigital() const
 {
-    if (port < 0 || port >= NUM_PORTS)
-        return;
+    uint8_t state = 0xFF;
 
-    ports[port].x = value;
+    // Paddle X button (bit 2, active-low)
+    if (buttonX)
+        state &= static_cast<uint8_t>(~0x04);
+
+    // Paddle Y button (bit 3, active-low)
+    if (buttonY)
+        state &= static_cast<uint8_t>(~0x08);
+
+    return state;
 }
 
-void Paddles::setY(int port, uint8_t value)
+uint8_t Paddles::readPotX() const
 {
-    if (port < 0 || port >= NUM_PORTS)
-        return;
-
-    ports[port].y = value;
+    return x;
 }
 
-uint8_t Paddles::getX(int port) const
+uint8_t Paddles::readPotY() const
 {
-    if (port < 0 || port >= NUM_PORTS)
-        return 0x80;
-
-    return ports[port].x;
+    return y;
 }
 
-uint8_t Paddles::getY(int port) const
+void Paddles::setX(uint8_t value)
 {
-    if (port < 0 || port >= NUM_PORTS)
-        return 0x80;
-
-    return ports[port].y;
+    x = value;
 }
 
-void Paddles::setButtonX(int port, bool pressed)
+void Paddles::setY(uint8_t value)
 {
-    if (port < 0 || port >= NUM_PORTS)
-        return;
-
-    ports[port].buttonX = pressed;
+    y = value;
 }
 
-void Paddles::setButtonY(int port, bool pressed)
+uint8_t Paddles::getX() const
 {
-    if (port < 0 || port >= NUM_PORTS)
-        return;
-
-    ports[port].buttonY = pressed;
+    return x;
 }
 
-bool Paddles::getButtonX(int port) const
+uint8_t Paddles::getY() const
 {
-    if (port < 0 || port >= NUM_PORTS)
-        return false;
-
-    return ports[port].buttonX;
+    return y;
 }
 
-bool Paddles::getButtonY(int port) const
+void Paddles::setButtonX(bool pressed)
 {
-    if (port < 0 || port >= NUM_PORTS)
-        return false;
+    buttonX = pressed;
+}
 
-    return ports[port].buttonY;
+void Paddles::setButtonY(bool pressed)
+{
+    buttonY = pressed;
+}
+
+bool Paddles::getButtonX() const
+{
+    return buttonX;
+}
+
+bool Paddles::getButtonY() const
+{
+    return buttonY;
+}
+
+int Paddles::getPort() const
+{
+    return port;
 }
