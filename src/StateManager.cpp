@@ -95,7 +95,7 @@ bool StateManager::save(const std::string& path)
             drive->saveState(wrtr);
     }
 
-    // Save joystick state
+    // Save input and control port peripheral state
     components_.inputMgr->saveState(wrtr);
 
     // Save cartridge state if attached
