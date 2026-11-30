@@ -12,6 +12,8 @@
 #include "Debug/CommandUtils.h"
 #include "Drive/Drive.h"
 
+class InputManager;
+
 class MLMonitorBackend
 {
     public:
@@ -29,6 +31,7 @@ class MLMonitorBackend
         inline void attachCPUBusInstance(CPUBus* bus) { this->bus = bus; }
         inline void attachDataBusLatchInstance(DataBusLatch* dataBusLatch) { this->dataBusLatch = dataBusLatch; }
         inline void attachExecutionHistoryInstance(ExecutionHistory* executionHistory) { this->executionHistory = executionHistory; }
+        inline void attachInputManagerInstance(InputManager* inputMgr) { this->inputMgr = inputMgr; }
         inline void attachIRQLineInstance(IRQLine* irq) { this->irq = irq; }
         inline void attachIECBusInstance(IECBus* iecBus) { this->iecBus = iecBus; }
         inline void attachIEEE488BusInstance(IEEE488Bus* ieee488Bus) { this->ieee488Bus = ieee488Bus; }
@@ -238,6 +241,9 @@ class MLMonitorBackend
         inline void writeRAM(uint16_t address, uint8_t value) { if (bus) bus->write(address, value); }
         inline void writeRAMDirect(uint16_t address, uint8_t value) {if (c64Bus) c64Bus->writeDirect(address, value); }
 
+        // ML Monitor Mouse Methods
+        std::string dumpMouseState(int port = 0) const;
+
         // ML Monitor PLA
         inline std::string plaGetState() { return pla ? pla->describeMode() : "PLA not attached\n"; }
         inline std::string plaGetAddressInfo(uint16_t address) { return pla ? pla->describeAddress(address) : "PLA not attached\n"; }
@@ -327,6 +333,7 @@ class MLMonitorBackend
         ExecutionHistory* executionHistory;
         IECBus* iecBus;
         IEEE488Bus* ieee488Bus;
+        InputManager* inputMgr;
         IRQLine* irq;
         Keyboard* keyb;
         PLA* pla;

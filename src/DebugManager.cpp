@@ -23,6 +23,7 @@
 #include "CPUBus.h"
 #include "IEC/IECBus.h"
 #include "IEEE488/IEEE488Bus.h"
+#include "Input/InputManager.h"
 #include "IRQLine.h"
 #include "Input/Keyboard.h"
 #include "PLA.h"
@@ -80,6 +81,7 @@ void DebugManager::wireBackend(Bus* c64Bus,
                               ExecutionHistory* executionHistory,
                               IECBus* iecBus,
                               IEEE488Bus* ieee488Bus,
+                              InputManager* inputMgr,
                               IRQLine* irq,
                               Keyboard* keyb,
                               PLA* pla,
@@ -103,6 +105,7 @@ void DebugManager::wireBackend(Bus* c64Bus,
     backend_->attachExecutionHistoryInstance(executionHistory);
     backend_->attachIECBusInstance(iecBus);
     backend_->attachIEEE488BusInstance(ieee488Bus);
+    backend_->attachInputManagerInstance(inputMgr);
     backend_->attachIRQLineInstance(irq);
     backend_->attachKeyboardInstance(keyb);
     backend_->attachPLAInstance(pla);

@@ -19,6 +19,7 @@ class SID;
 #include <iostream>
 #include <memory>
 #include <SDL3/SDL.h>
+#include <string>
 #include <unordered_map>
 #include "ControlPort/ControlPort.h"
 #include "Common/JoystickMapping.h"
@@ -89,6 +90,9 @@ class InputManager
 
         inline Paddles* getPaddles1() const { return paddles1.get(); }
         inline Paddles* getPaddles2() const { return paddles2.get(); }
+
+        // ML Monitor mouse diagnostics
+        std::string dumpMouseState(int port = 0) const;
 
     private:
         // Non-owning pointers

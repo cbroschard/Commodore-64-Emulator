@@ -13,6 +13,7 @@
 #include "IEC/IECBus.h"
 #include "IEC/IECDevice.h"
 #include "IEC/IECDriveDiagnostics.h"
+#include "Input/InputManager.h"
 #include "MLMonitorBackend.h"
 #include "Peripheral.h"
 
@@ -1139,6 +1140,7 @@ MLMonitorBackend::MLMonitorBackend() :
     executionHistory(nullptr),
     iecBus(nullptr),
     ieee488Bus(nullptr),
+    inputMgr(nullptr),
     irq(nullptr),
     keyb(nullptr),
     pla(nullptr),
@@ -2721,6 +2723,14 @@ void MLMonitorBackend::irqRestore()
     cia2->restoreIRQs(snapshot.cia2);
 
     snapshot.has = false;
+}
+
+std::string MLMonitorBackend::dumpMouseState(int port) const
+{
+    if (!inputMgr)
+        return "InputManager not attached.\n";
+
+    return inputMgr->dumpMouseState(port);
 }
 
 void MLMonitorBackend::setPC(uint16_t value)

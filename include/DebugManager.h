@@ -29,7 +29,7 @@ class DataBusLatch;
 class ExecutionHistory;
 class IECBus;
 class IEEE488Bus;
-class IO;
+class InputManager;
 class IRQLine;
 class Keyboard;
 class PLA;
@@ -66,6 +66,7 @@ class DebugManager
                          ExecutionHistory* executionHistory,
                          IECBus* iecBus,
                          IEEE488Bus* ieee488Bus,
+                         InputManager* inputMgr,
                          IRQLine* irq,
                          Keyboard* keyb,
                          PLA* pla,

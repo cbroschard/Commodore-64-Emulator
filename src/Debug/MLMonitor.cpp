@@ -26,6 +26,7 @@
 #include "Debug/MemoryEditDirectCommand.h"
 #include "Debug/MLMonitor.h"
 #include "Debug/MLMonitorBackend.h"
+#include "Debug/MouseCommand.h"
 #include "Debug/NextCommand.h"
 #include "Debug/OpenBusCommand.h"
 #include "Debug/PLACommand.h"
@@ -67,6 +68,7 @@ MLMonitor::MLMonitor() :
     registerCommand(std::make_unique<MemoryDumpCommand>());
     registerCommand(std::make_unique<MemoryEditCommand>());
     registerCommand(std::make_unique<MemoryEditDirectCommand>());
+    registerCommand(std::make_unique<MouseCommand>());
     registerCommand(std::make_unique<NextCommand>());
     registerCommand(std::make_unique<OpenBusCommand>());
     registerCommand(std::make_unique<PLACommand>());

@@ -5,6 +5,8 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <iomanip>
+#include <sstream>
 #include <stdexcept>
 #include "ControlPort/Mouse1351.h"
 
@@ -105,4 +107,67 @@ uint8_t Mouse1351::getY() const
 int Mouse1351::getPort() const
 {
     return port;
+}
+
+std::string Mouse1351::dumpState() const
+{
+    std::ostringstream oss;
+
+    auto hexByte = [](uint8_t value) -> std::string
+    {
+        std::ostringstream hex;
+
+        hex << "$"
+            << std::hex
+            << std::uppercase
+            << std::setw(2)
+            << std::setfill('0')
+            << static_cast<int>(value);
+
+        return hex.str();
+    };
+
+    oss << "  Device:          Commodore 1351\n";
+    oss << "  Mode:            Proportional\n";
+    oss << "  Attached:        Yes\n";
+
+    // Internal position counters
+    oss << "  Position X:      "
+        << static_cast<int>(x)
+        << " (" << hexByte(x) << ")\n";
+
+    oss << "  Position Y:      "
+        << static_cast<int>(y)
+        << " (" << hexByte(y) << ")\n";
+
+    // Analog outputs
+    oss << "  POTX Output:     "
+        << hexByte(readPotX()) << "\n";
+
+    oss << "  POTY Output:     "
+        << hexByte(readPotY()) << "\n";
+
+    // Digital output
+    oss << "  Digital Output:  "
+        << hexByte(readDigital()) << "\n";
+
+    // Mouse button states
+    oss << "  Left Button:     "
+        << (leftButton ? "Pressed" : "Released")
+        << "\n";
+
+    oss << "  Right Button:    "
+        << (rightButton ? "Pressed" : "Released")
+        << "\n";
+
+    // Decode physical control port signals
+    oss << "  Fire Line:       "
+        << (leftButton ? "LOW" : "HIGH")
+        << "\n";
+
+    oss << "  Up Line:         "
+        << (rightButton ? "LOW" : "HIGH")
+        << "\n";
+
+    return oss.str();
 }

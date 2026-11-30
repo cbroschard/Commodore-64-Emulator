@@ -9,6 +9,7 @@
 #define MOUSE1351_H
 
 #include <cstdint>
+#include <string>
 #include "ControlPort/ControlPortDevice.h"
 
 class Mouse1351 : public ControlPortDevice
@@ -40,6 +41,9 @@ class Mouse1351 : public ControlPortDevice
 
         // Physical control port
         int getPort() const;
+
+        // ML Monitor
+        std::string dumpState() const;
 
     private:
         static constexpr uint8_t POSITION_MASK = 0x3F;

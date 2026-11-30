@@ -5,6 +5,8 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <iomanip>
+#include <sstream>
 #include "CIA1.h"
 #include "Input/InputManager.h"
 #include "Input/Keyboard.h"
@@ -735,4 +737,96 @@ bool InputManager::handleMouseEvent(const SDL_Event& ev)
         default:
             return false;
     }
+}
+
+std::string InputManager::dumpMouseState(int port) const
+{
+    if (port < 0 || port > 2)
+        return "Invalid mouse port. Expected 0, 1 or 2.\n";
+
+    std::ostringstream oss;
+
+    oss << "Commodore 1351 Mouse\n";
+    oss << "------------------------------\n";
+
+    // Host mouse configuration
+    oss << "Active Host Port:  ";
+
+    if (activeMousePort == 0)
+        oss << "Disabled\n";
+    else
+        oss << activeMousePort << "\n";
+
+    oss << std::fixed << std::setprecision(2);
+
+    oss << "Sensitivity:       "
+        << mouseSensitivity << "x\n";
+
+    // Fractional movement diagnostics
+    oss << std::setprecision(4);
+
+    oss << "Fractional X:      "
+        << mouseDeltaX << "\n";
+
+    oss << "Fractional Y:      "
+        << mouseDeltaY << "\n";
+
+    auto dumpPort = [&](int portNum)
+    {
+        const Mouse1351* mouse =
+            (portNum == 1)
+                ? mouse1.get()
+                : mouse2.get();
+
+        const ControlPort& controlPort =
+            (portNum == 1)
+                ? controlPort1
+                : controlPort2;
+
+        oss << "\nControl Port "
+            << portNum << ":\n";
+
+        oss << "------------------------------\n";
+
+        if (!mouse)
+        {
+            oss << "  Mouse Attached:  No\n";
+
+            // Identify the currently attached peripheral.
+            oss << "  Current Device:  ";
+
+            if (controlPort.getDevice() == nullptr)
+                oss << "None\n";
+            else if (portNum == 1 ? joy1 != nullptr : joy2 != nullptr)
+                oss << "Joystick\n";
+            else if (portNum == 1 ? paddles1 != nullptr : paddles2 != nullptr)
+                oss << "Paddles\n";
+            else
+                oss << "Other\n";
+
+            return;
+        }
+
+        oss << mouse->dumpState();
+
+        oss << "  Host Input:      "
+            << (activeMousePort == portNum
+                ? "Active"
+                : "Inactive")
+            << "\n";
+
+        oss << "  Port Connected:  "
+            << (controlPort.getDevice() == mouse
+                ? "Yes"
+                : "No")
+            << "\n";
+    };
+
+    if (port == 0 || port == 1)
+        dumpPort(1);
+
+    if (port == 0 || port == 2)
+        dumpPort(2);
+
+    return oss.str();
 }
