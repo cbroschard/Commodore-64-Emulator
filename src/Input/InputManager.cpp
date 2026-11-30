@@ -16,6 +16,10 @@ InputManager::InputManager() :
     keyb(nullptr),
     monitorCtl(nullptr),
     sid(nullptr),
+    activeMousePort(0),
+    mouseSensitivity(1.0f),
+    mouseDeltaX(0x0f),
+    mouseDeltaY(0.0f),
     joystick1Attached(false),
     joystick2Attached(false)
 {
@@ -154,7 +158,21 @@ bool InputManager::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
 bool InputManager::handleEvent(const SDL_Event& ev)
 {
-    if (monitorCtl && monitorCtl->handleEvent(ev)) return true;
+    // Prevent stuck mouse buttons on focus loss.
+    if (ev.type == SDL_EVENT_WINDOW_FOCUS_LOST)
+    {
+        releaseMouseButtons();
+
+        mouseDeltaX = 0.0f;
+        mouseDeltaY = 0.0f;
+    }
+
+    if (monitorCtl && monitorCtl->handleEvent(ev))
+        return true;
+
+    // Commodore 1351 mouse input
+    if (handleMouseEvent(ev))
+        return true;
 
     if ((ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP) && !ev.key.repeat)
     {
@@ -269,6 +287,10 @@ void InputManager::resetInputState()
 
     controlPort1.reset();
     controlPort2.reset();
+
+    // Reset fractional mouse movement.
+    mouseDeltaX = 0.0f;
+    mouseDeltaY = 0.0f;
 }
 
 void InputManager::setMouseAttached(int port, bool flag)
@@ -276,7 +298,7 @@ void InputManager::setMouseAttached(int port, bool flag)
     if (port != 1 && port != 2)
         return;
 
-    auto& mouse = (port == 1) ? mouse1: mouse2;
+    auto& mouse = (port == 1) ? mouse1 : mouse2;
     auto& controlPort = (port == 1) ? controlPort1 : controlPort2;
 
     if (flag)
@@ -289,16 +311,33 @@ void InputManager::setMouseAttached(int port, bool flag)
         if (!mouse)
             mouse = std::make_unique<Mouse1351>(port);
 
-        // Connect the mouse to the physical control port.
+        // Connect to the physical control port.
         controlPort.attachDevice(mouse.get());
+
+        // Route host mouse input to this device.
+        setActiveMousePort(port);
     }
     else
     {
+        const bool wasActive = (activeMousePort == port);
+
+        if (wasActive)
+            setActiveMousePort(0);
+
         // Disconnect before destroying the device.
         if (mouse && controlPort.getDevice() == mouse.get())
             controlPort.detachDevice();
 
         mouse.reset();
+
+        // Route host input to the remaining mouse.
+        if (wasActive)
+        {
+            if (mouse1)
+                setActiveMousePort(1);
+            else if (mouse2)
+                setActiveMousePort(2);
+        }
     }
 }
 
@@ -574,4 +613,118 @@ void InputManager::updatePaddlesFromKeyboard(Paddles* paddles, const PaddlesMapp
 
     paddles->setButtonX(keys[cfg.buttonX]);
     paddles->setButtonY(keys[cfg.buttonY]);
+}
+
+Mouse1351* InputManager::getActiveMouse() const
+{
+    switch (activeMousePort)
+    {
+        case 1:
+            return mouse1.get();
+
+        case 2:
+            return mouse2.get();
+
+        default:
+            return nullptr;
+    }
+}
+
+void InputManager::releaseMouseButtons()
+{
+    if (mouse1)
+    {
+        mouse1->setLeftButton(false);
+        mouse1->setRightButton(false);
+    }
+
+    if (mouse2)
+    {
+        mouse2->setLeftButton(false);
+        mouse2->setRightButton(false);
+    }
+}
+
+void InputManager::setActiveMousePort(int port)
+{
+    if (port < 0 || port > 2)
+        return;
+
+    if (port == 1 && !mouse1)
+        return;
+
+    if (port == 2 && !mouse2)
+        return;
+
+    if (activeMousePort == port)
+        return;
+
+    releaseMouseButtons();
+
+    mouseDeltaX = 0.0f;
+    mouseDeltaY = 0.0f;
+
+    activeMousePort = port;
+}
+
+void InputManager::setMouseSensitivity(float sensitivity)
+{
+    if (!std::isfinite(sensitivity))
+        return;
+
+    mouseSensitivity = std::clamp(sensitivity, 0.1f, 5.0f);
+}
+
+bool InputManager::handleMouseEvent(const SDL_Event& ev)
+{
+    Mouse1351* mouse = getActiveMouse();
+
+    if (!mouse)
+        return false;
+
+    switch (ev.type)
+    {
+        case SDL_EVENT_MOUSE_MOTION:
+        {
+            // Accumulate relative mouse movement.
+            mouseDeltaX += ev.motion.xrel * mouseSensitivity;
+            mouseDeltaY += ev.motion.yrel * mouseSensitivity;
+
+            // Extract whole movement counts.
+            const int dx = static_cast<int>(mouseDeltaX);
+            const int dy = static_cast<int>(mouseDeltaY);
+
+            // Preserve fractional movement.
+            mouseDeltaX -= static_cast<float>(dx);
+            mouseDeltaY -= static_cast<float>(dy);
+
+            if (dx != 0 || dy != 0)
+                mouse->move(dx, dy);
+
+            return true;
+        }
+
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+        {
+            const bool pressed = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+
+            switch (ev.button.button)
+            {
+                case SDL_BUTTON_LEFT:
+                    mouse->setLeftButton(pressed);
+                    return true;
+
+                case SDL_BUTTON_RIGHT:
+                    mouse->setRightButton(pressed);
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+
+        default:
+            return false;
+    }
 }

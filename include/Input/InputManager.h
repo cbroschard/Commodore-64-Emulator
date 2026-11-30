@@ -45,7 +45,11 @@ class InputManager
         inline Mouse1351* getMouse2() const { return mouse2.get(); }
         inline bool isMouse1Attached() const { return mouse1 != nullptr; }
         inline bool isMouse2Attached() const { return mouse2 != nullptr; }
+        inline int getActiveMousePort() const { return activeMousePort; }
+        inline float getMouseSensitivity() const { return mouseSensitivity; }
         void setMouseAttached(int port, bool flag);
+        void setActiveMousePort(int port);
+        void setMouseSensitivity(float sensitivity);
 
         inline Joystick* getJoy1() const { return joy1.get(); }
         inline Joystick* getJoy2() const { return joy2.get(); }
@@ -104,6 +108,14 @@ class InputManager
         std::unique_ptr<Paddles> paddles1;
         std::unique_ptr<Paddles> paddles2;
 
+        // Host mouse state
+        int activeMousePort;
+        float mouseSensitivity;
+
+        // Fractional mouse movement
+        float mouseDeltaX;
+        float mouseDeltaY;
+
         // Joystick state
         bool joystick1Attached;
         bool joystick2Attached;
@@ -134,6 +146,11 @@ class InputManager
         inline int16_t deadzone(int16_t v, int16_t dz = 8000) { return (std::abs((int)v) < dz) ? 0 : v; }
 
         void updatePaddlesFromKeyboard(Paddles* paddles, const PaddlesMapping& cfg, const bool* keys);
+
+        // Mouse input helpers
+        Mouse1351* getActiveMouse() const;
+        bool handleMouseEvent(const SDL_Event& ev);
+        void releaseMouseButtons();
 };
 
 #endif // INPUTMANAGER_H
