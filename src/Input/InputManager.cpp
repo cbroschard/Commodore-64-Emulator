@@ -293,6 +293,14 @@ void InputManager::resetInputState()
     mouseDeltaY = 0.0f;
 }
 
+void InputManager::clearHostMouseState()
+{
+    releaseMouseButtons();
+
+    mouseDeltaX = 0.0f;
+    mouseDeltaY = 0.0f;
+}
+
 void InputManager::setMouseAttached(int port, bool flag)
 {
     if (port != 1 && port != 2)

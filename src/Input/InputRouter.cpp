@@ -32,23 +32,109 @@ InputRouter::~InputRouter() = default;
 
 bool InputRouter::handleEvent(const SDL_Event& ev)
 {
-    // 1) Controller hotplug should be handled explicitly (matches your boot loop intent)
+    // Validate current mouse capture state.
+    updateMouseCapture();
+
+    // Controller hotplug.
     if (handleControllerHotplug_(ev))
         return true;
 
-    // 2) Global hotkeys BEFORE monitorCtl->handleEvent (this matches your comment)
+    // Mouse capture hotkey.
+    if (handleMouseCaptureHotkey_(ev))
+        return true;
+
+    // Mouse events and focus loss.
+    if (handleMouseEvents_(ev))
+        return true;
+
+    // Global emulator hotkeys.
     if (handleGlobalHotkeys_(ev))
         return true;
 
-    // 3) Let monitor consume events next
+    // Let the monitor consume its events.
     if (monitorCtl_ && monitorCtl_->handleEvent(ev))
         return true;
 
-    // 4) Feed InputManager last (keyboard/joystick mapping)
+    // Prevent non-emulator mouse events from reaching
+    // the emulated control port.
+    if (ev.type == SDL_EVENT_MOUSE_MOTION || ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP)
+        return false;
+
+    // Remaining keyboard and joystick input.
     if (input_)
-        return input_->handleEvent(ev);
+    {
+        const bool consumed = input_->handleEvent(ev);
+
+        // A keyboard shortcut may have detached the mouse.
+        updateMouseCapture();
+
+        return consumed;
+    }
 
     return false;
+}
+
+void InputRouter::attachWindowInstance(SDL_Window* window)
+{
+    if (window_ == window)
+        return;
+
+    if (window_ && !setMouseCaptured(false))
+        return;
+
+    window_ = window;
+}
+
+bool InputRouter::isMouseCaptured() const
+{
+    return window_ && SDL_GetWindowRelativeMouseMode(window_);
+}
+
+bool InputRouter::setMouseCaptured(bool captured)
+{
+    if (!window_)
+        return false;
+
+    if (captured)
+    {
+        if (!input_ || input_->getActiveMousePort() == 0)
+        return false;
+
+        if (SDL_GetKeyboardFocus() != window_)
+            return false;
+
+        if (uiPaused_.load(std::memory_order_relaxed))
+            return false;
+
+        // Do not capture while the ML Monitor is open.
+        if (monitorCtl_ && monitorCtl_->isOpen())
+            return false;
+    }
+    else if (input_)
+        input_->clearHostMouseState();
+
+    if (isMouseCaptured() == captured)
+        return true;
+
+    if (!SDL_SetWindowRelativeMouseMode(window_, captured))
+    {
+        SDL_LogError(SDL_LOG_CATEGORY_INPUT, "Unable to change mouse capture: %s", SDL_GetError());
+        return false;
+    }
+
+    return true;
+}
+
+void InputRouter::updateMouseCapture()
+{
+    if (!isMouseCaptured())
+        return;
+
+    if (!input_ || input_->getActiveMousePort() == 0 || uiPaused_.load(std::memory_order_relaxed) || SDL_GetKeyboardFocus() != window_ ||
+        (monitorCtl_ && monitorCtl_->isOpen()))
+    {
+        setMouseCaptured(false);
+    }
 }
 
 bool InputRouter::handleControllerHotplug_(const SDL_Event& ev)
@@ -82,6 +168,8 @@ bool InputRouter::handleGlobalHotkeys_(const SDL_Event& ev)
     // F12 global monitor toggle
     if (sc == SDL_SCANCODE_F12)
     {
+        setMouseCaptured(false);
+
         if (monitorCtl_)
             monitorCtl_->toggle();
         return true;
@@ -90,6 +178,8 @@ bool InputRouter::handleGlobalHotkeys_(const SDL_Event& ev)
     // CTRL-SPACE pause
     if ((mods & SDL_KMOD_CTRL) && sc == SDL_SCANCODE_SPACE)
     {
+        setMouseCaptured(false);
+
         if (togglePause_) togglePause_();
         return true;
     }
@@ -119,4 +209,75 @@ bool InputRouter::handleGlobalHotkeys_(const SDL_Event& ev)
     }
 
     return false;
+}
+
+bool InputRouter::handleMouseEvents_(const SDL_Event& ev)
+{
+    if (!window_ || !input_)
+        return false;
+
+    const SDL_WindowID mainWindowID = SDL_GetWindowID(window_);
+
+    switch (ev.type)
+    {
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+        {
+            if (ev.window.windowID == mainWindowID)
+                setMouseCaptured(false);
+
+            // Allow other window processing to continue.
+            return false;
+        }
+
+        case SDL_EVENT_MOUSE_MOTION:
+        {
+            // Let other windows handle their own mouse events.
+            if (ev.motion.windowID != mainWindowID)
+                return false;
+
+            // Forward only captured mouse movement.
+            if (isMouseCaptured())
+                input_->handleEvent(ev);
+
+            return true;
+        }
+
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+        {
+            if (ev.button.windowID != mainWindowID)
+                return false;
+
+            if (isMouseCaptured())
+                input_->handleEvent(ev);
+
+            return true;
+        }
+
+        default:
+            return false;
+    }
+}
+
+bool InputRouter::handleMouseCaptureHotkey_(
+    const SDL_Event& ev)
+{
+    if (!window_)
+        return false;
+
+    if (ev.type != SDL_EVENT_KEY_DOWN && ev.type != SDL_EVENT_KEY_UP)
+        return false;
+
+    if (ev.key.windowID != SDL_GetWindowID(window_))
+        return false;
+
+    const SDL_Keymod mods = static_cast<SDL_Keymod>(ev.key.mod);
+
+    if (!(mods & SDL_KMOD_CTRL) || ev.key.scancode != SDL_SCANCODE_M)
+        return false;
+
+    if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat)
+        setMouseCaptured(!isMouseCaptured());
+
+    return true;
 }

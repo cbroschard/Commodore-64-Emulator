@@ -35,13 +35,20 @@ class InputRouter
         // Returns true if consumed (caller should "continue")
         bool handleEvent(const SDL_Event& ev);
 
-    protected:
+        // Main emulator window
+        void attachWindowInstance(SDL_Window* window);
+
+        // Mouse capture
+        bool setMouseCaptured(bool captured);
+        bool isMouseCaptured() const;
+        void updateMouseCapture();
 
     private:
         std::atomic<bool>& uiPaused_;
         MonitorController* monitorCtl_ = nullptr;
         InputManager* input_ = nullptr;
         MediaManager* media_ = nullptr;
+        SDL_Window* window_ = nullptr;
 
         VoidFn warmReset_;
         VoidFn coldReset_;
@@ -49,6 +56,8 @@ class InputRouter
 
         bool handleGlobalHotkeys_(const SDL_Event& ev);
         bool handleControllerHotplug_(const SDL_Event& ev);
+        bool handleMouseEvents_(const SDL_Event& ev);
+        bool handleMouseCaptureHotkey_(const SDL_Event& ev);
 };
 
 #endif // INPUTROUTER_H

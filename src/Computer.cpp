@@ -88,6 +88,13 @@ Computer::~Computer() noexcept
     {
         running = false;
 
+        // Release mouse capture before SDL objects are destroyed.
+        if (components_.inputRouter)
+        {
+            components_.inputRouter->setMouseCaptured(false);
+            components_.inputRouter->attachWindowInstance(nullptr);
+        }
+
         detachVirtualModem();
         detachSwiftLinkVirtualModem();
         detachTurbo232VirtualModem();

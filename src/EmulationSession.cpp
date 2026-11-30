@@ -85,10 +85,11 @@ bool EmulationSession::run()
 
 bool EmulationSession::initializeMachine()
 {
+     // Connect the main SDL window to the input router.
+    inputRouter_.attachWindowInstance(videoOutput_.getWindow());
+
     if (!mem_.Initialize(roms_.basicROM, roms_.kernalROM, roms_.charROM))
-    {
         throw std::runtime_error("Error: Problem encountered initializing memory!");
-    }
 
     iecBus_.reset();
     pla_.reset();
@@ -142,6 +143,13 @@ void EmulationSession::processEvents()
 {
     const bool monitorOpen = debug_.monitorController().isOpen();
 
+    // Release mouse capture whenever host UI requires input.
+    if (monitorOpen || ui_.isFileDialogOpen())
+        inputRouter_.setMouseCaptured(false);
+
+    // Validate current mouse capture state.
+    inputRouter_.updateMouseCapture();
+
     if (monitorOpen && !audioPausedForMonitor_)
     {
         audioOutput_.pauseAudio();
@@ -154,8 +162,24 @@ void EmulationSession::processEvents()
     }
 
     SDL_Event e;
+
     while (SDL_PollEvent(&e))
     {
+        const bool mouseEvent =
+            e.type == SDL_EVENT_MOUSE_MOTION ||
+            e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+            e.type == SDL_EVENT_MOUSE_BUTTON_UP ||
+            e.type == SDL_EVENT_MOUSE_WHEEL;
+
+        // Captured mouse events belong to the C64,
+        // not the emulator's ImGui interface.
+        if (mouseEvent && inputRouter_.isMouseCaptured())
+        {
+            inputRouter_.handleEvent(e);
+            continue;
+        }
+
+        // Normal SDL window and ImGui event processing.
         videoOutput_.handleEvent(e, runtime_.running);
 
         if (inputRouter_.handleEvent(e))
@@ -170,7 +194,15 @@ void EmulationSession::processEvents()
 
     debug_.tick();
 
-    if (!monitorOpen && !ui_.isFileDialogOpen())
+    // Recheck in case the monitor opened during event handling.
+    const bool monitorNowOpen = debug_.monitorController().isOpen();
+
+    if (monitorNowOpen || ui_.isFileDialogOpen())
+        inputRouter_.setMouseCaptured(false);
+
+    inputRouter_.updateMouseCapture();
+
+    if (!monitorNowOpen && !ui_.isFileDialogOpen())
         inputMgr_.tick();
 }
 
@@ -258,6 +290,9 @@ bool EmulationSession::finalizeFrame()
     uiBridge_.processCommands();
     media_.tick();
 
+    // UI commands may have changed control port attachments.
+    inputRouter_.updateMouseCapture();
+
     syncTimingFromRuntimeMode();
 
     ui_.setMediaViewState(uiBridge_.buildMediaViewState());
@@ -322,12 +357,20 @@ bool EmulationSession::finalizeFrame()
 
     videoOutput_.renderFrame(runtime_.running);
 
+    // ImGui may have opened a file dialog during rendering.
+    if (ui_.isFileDialogOpen() || debug_.monitorController().isOpen())
+        inputRouter_.setMouseCaptured(false);
+
     return true;
 }
 
 void EmulationSession::shutdown()
 {
     runtime_.running = false;
+
+    // Release host mouse capture.
+    inputRouter_.setMouseCaptured(false);
+    inputRouter_.attachWindowInstance(nullptr);
 
     audioOutput_.stopAudio();
 

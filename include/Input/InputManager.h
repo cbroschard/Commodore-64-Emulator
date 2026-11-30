@@ -67,6 +67,7 @@ class InputManager
         void tick();
 
         void resetInputState();
+        void clearHostMouseState();
 
         void setJoystickAttached(int port, bool flag);
         void setJoystickConfig(int port, const JoystickMapping& cfg);
