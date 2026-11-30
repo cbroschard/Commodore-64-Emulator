@@ -9,6 +9,8 @@
 #include <sstream>
 #include <stdexcept>
 #include "ControlPort/Mouse1351.h"
+#include "StateReader.h"
+#include "StateWriter.h"
 
 Mouse1351::Mouse1351(int port) :
     port(port),
@@ -24,6 +26,53 @@ Mouse1351::Mouse1351(int port) :
 }
 
 Mouse1351::~Mouse1351() = default;
+
+void Mouse1351::saveState(StateWriter& wrtr) const
+{
+    wrtr.writeU8(x);
+    wrtr.writeU8(y);
+
+    wrtr.writeBool(leftButton);
+    wrtr.writeBool(rightButton);
+}
+
+bool Mouse1351::loadState(StateReader& rdr)
+{
+    uint8_t savedX = 0;
+    uint8_t savedY = 0;
+
+    uint8_t savedLeftButton = 0;
+    uint8_t savedRightButton = 0;
+
+    if (!rdr.readU8(savedX))
+        return false;
+
+    if (!rdr.readU8(savedY))
+        return false;
+
+    if (!rdr.readU8(savedLeftButton))
+        return false;
+
+    if (!rdr.readU8(savedRightButton))
+        return false;
+
+    // Validate 6-bit position counters.
+    if (savedX > POSITION_MASK || savedY > POSITION_MASK)
+        return false;
+
+    // Validate serialized Boolean values.
+    if (savedLeftButton > 1 || savedRightButton > 1)
+        return false;
+
+    // Restore validated hardware state.
+    x = savedX;
+    y = savedY;
+
+    leftButton = savedLeftButton != 0;
+    rightButton = savedRightButton != 0;
+
+    return true;
+}
 
 void Mouse1351::reset()
 {

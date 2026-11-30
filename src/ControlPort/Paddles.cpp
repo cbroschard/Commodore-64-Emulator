@@ -5,8 +5,10 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
-#include "ControlPort/Paddles.h"
 #include <stdexcept>
+#include "ControlPort/Paddles.h"
+#include "StateReader.h"
+#include "StateWriter.h"
 
 Paddles::Paddles(int port) :
     port(port),
@@ -22,6 +24,49 @@ Paddles::Paddles(int port) :
 }
 
 Paddles::~Paddles() = default;
+
+void Paddles::saveState(StateWriter& wrtr) const
+{
+    wrtr.writeU8(x);
+    wrtr.writeU8(y);
+
+    wrtr.writeBool(buttonX);
+    wrtr.writeBool(buttonY);
+}
+
+bool Paddles::loadState(StateReader& rdr)
+{
+    uint8_t savedX = 0;
+    uint8_t savedY = 0;
+
+    uint8_t savedButtonX = 0;
+    uint8_t savedButtonY = 0;
+
+    if (!rdr.readU8(savedX))
+        return false;
+
+    if (!rdr.readU8(savedY))
+        return false;
+
+    if (!rdr.readU8(savedButtonX))
+        return false;
+
+    if (!rdr.readU8(savedButtonY))
+        return false;
+
+    // Validate serialized Boolean values.
+    if (savedButtonX > 1 || savedButtonY > 1)
+        return false;
+
+    // Apply only after the entire payload is validated.
+    x = savedX;
+    y = savedY;
+
+    buttonX = savedButtonX != 0;
+    buttonY = savedButtonY != 0;
+
+    return true;
+}
 
 void Paddles::reset()
 {

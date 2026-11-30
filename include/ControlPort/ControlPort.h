@@ -12,12 +12,18 @@
 #include "Common/ControlPortDeviceType.h"
 
 class ControlPortDevice;
+class StateReader;
+class StateWriter;
 
 class ControlPort
 {
     public:
         explicit ControlPort(int port);
         ~ControlPort();
+
+        // Device save state
+        void saveDeviceState(StateWriter& wrtr) const;
+        bool loadDeviceState(StateReader& rdr);
 
         // Device management
         void attachDevice(ControlPortDevice* device);

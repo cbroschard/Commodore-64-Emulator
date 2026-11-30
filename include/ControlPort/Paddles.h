@@ -30,6 +30,10 @@ class Paddles : public ControlPortDevice
         // Device identification
         inline ControlPortDeviceType getDeviceType() const override { return ControlPortDeviceType::Paddles; }
 
+        // Save state
+        void saveState(StateWriter& wrtr) const override;
+        bool loadState(StateReader& rdr) override;
+
         // Control port device interface
         uint8_t readDigital() const override;
         uint8_t readPotX() const override;

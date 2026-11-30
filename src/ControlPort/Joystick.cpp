@@ -6,6 +6,8 @@
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
 #include "ControlPort/Joystick.h"
+#include "StateReader.h"
+#include "StateWriter.h"
 
 Joystick::Joystick(int port) :
     port(port),
@@ -18,6 +20,24 @@ Joystick::Joystick(int port) :
 }
 
 Joystick::~Joystick() = default;
+
+void Joystick::saveState(StateWriter& wrtr) const
+{
+    wrtr.writeU8(state);
+}
+
+bool Joystick::loadState(StateReader& rdr)
+{
+    uint8_t savedState = 0xFF;
+
+    if (!rdr.readU8(savedState))
+        return false;
+
+    // Only bits 0-4 represent joystick signals.
+    state = static_cast<uint8_t>((savedState & 0x1F) | 0xE0);
+
+    return true;
+}
 
 uint8_t Joystick::getState() const
 {

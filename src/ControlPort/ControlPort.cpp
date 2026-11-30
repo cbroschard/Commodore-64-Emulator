@@ -19,6 +19,20 @@ ControlPort::ControlPort(int port) :
 
 ControlPort::~ControlPort() = default;
 
+void ControlPort::saveDeviceState(StateWriter& wrtr) const
+{
+    if (device)
+        device->saveState(wrtr);
+}
+
+bool ControlPort::loadDeviceState(StateReader& rdr)
+{
+    if (!device)
+        return true;
+
+    return device->loadState(rdr);
+}
+
 void ControlPort::attachDevice(ControlPortDevice* device)
 {
     this->device = device;

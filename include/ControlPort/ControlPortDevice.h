@@ -11,10 +11,17 @@
 #include <cstdint>
 #include "Common/ControlPortDeviceType.h"
 
+class StateReader;
+class StateWriter;
+
 class ControlPortDevice
 {
     public:
         virtual ~ControlPortDevice() = default;
+
+        // Save state interface
+        virtual void saveState(StateWriter& wrtr) const = 0;
+        virtual bool loadState(StateReader& rdr) = 0;
 
         // Device identification
         virtual ControlPortDeviceType getDeviceType() const = 0;
