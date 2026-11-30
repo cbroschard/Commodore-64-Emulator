@@ -18,7 +18,7 @@ InputManager::InputManager() :
     sid(nullptr),
     activeMousePort(0),
     mouseSensitivity(1.0f),
-    mouseDeltaX(0x0f),
+    mouseDeltaX(0.0f),
     mouseDeltaY(0.0f),
     joystick1Attached(false),
     joystick2Attached(false)
