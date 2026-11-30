@@ -6,6 +6,7 @@
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 #include "EmulatorUI.h"
 
@@ -243,6 +244,28 @@ void EmulatorUI::pushSetREU(REUModel model)
     UiCommand c;
     c.type = UiCommand::Type::SetREU;
     c.reuModel = model;
+
+    out_.push_back(std::move(c));
+}
+
+void EmulatorUI::pushSetActiveMousePort(int port)
+{
+    std::lock_guard<std::mutex> lock(outMutex_);
+
+    UiCommand c;
+    c.type = UiCommand::Type::SetActiveMousePort;
+    c.mousePort = port;
+
+    out_.push_back(std::move(c));
+}
+
+void EmulatorUI::pushSetMouseSensitivity(float sensitivity)
+{
+    std::lock_guard<std::mutex> lock(outMutex_);
+
+    UiCommand c;
+    c.type = UiCommand::Type::SetMouseSensitivity;
+    c.mouseSensitivity = sensitivity;
 
     out_.push_back(std::move(c));
 }
@@ -837,6 +860,15 @@ void EmulatorUI::drawGettingStarted()
         "gamepads to Port 1 or Port 2.");
 
     helpSection(
+        "Commodore 1351 Mouse",
+        "Use Input > Mouse (1351) to attach a mouse to "
+        "Control Port 1 or Port 2. Select the active mouse "
+        "port and adjust sensitivity as needed. Press Ctrl+M "
+        "to capture or release the host mouse. Mouse capture "
+        "is released automatically when the emulator loses "
+        "focus or the ML Monitor opens.");
+
+    helpSection(
         "PAL / NTSC",
         "Use the System menu to select the video standard required by the "
         "software being emulated.");
@@ -983,36 +1015,56 @@ void EmulatorUI::installMenu(const MediaViewState& v)
 
         if (ImGui::BeginMenu("Input"))
         {
-            bool j1 = v.joy1Attached;
-            bool j2 = v.joy2Attached;
-            if (ImGui::MenuItem("Joystick 1 Attached", nullptr, j1)) push(UiCommand::Type::ToggleJoy1);
-            if (ImGui::MenuItem("Joystick 2 Attached", nullptr, j2)) push(UiCommand::Type::ToggleJoy2);
+            // Joystick attachment
+            if (ImGui::MenuItem("Joystick 1 Attached", "Alt+J+1", v.joy1Attached))
+                push(UiCommand::Type::ToggleJoy1);
+
+            if (ImGui::MenuItem("Joystick 2 Attached", "Alt+J+2", v.joy2Attached))
+                push(UiCommand::Type::ToggleJoy2);
 
             ImGui::Separator();
 
-            bool p1 = v.paddles1Attached;
-            bool p2 = v.paddles2Attached;
-
-            if (ImGui::MenuItem("Paddles Port 1 Attached", nullptr, p1))
+            // Paddle attachment
+            if (ImGui::MenuItem("Paddles Port 1 Attached", nullptr, v.paddles1Attached))
                 push(UiCommand::Type::TogglePaddles1);
 
-            if (ImGui::MenuItem("Paddles Port 2 Attached", nullptr, p2))
+            if (ImGui::MenuItem("Paddles Port 2 Attached", nullptr, v.paddles2Attached))
                 push(UiCommand::Type::TogglePaddles2);
 
             ImGui::Separator();
 
+            // Commodore 1351 mouse
+            drawMouseMenu(v);
+
+            ImGui::Separator();
+
+            // Gamepad routing
             ImGui::TextUnformatted("Gamepad Routing");
+
             ImGui::Text("Pad1: %s", v.pad1Name.c_str());
             ImGui::Text("Pad2: %s", v.pad2Name.c_str());
 
-            if (ImGui::MenuItem("Assign Pad1 -> Port 1")) push(UiCommand::Type::AssignPad1ToPort1);
-            if (ImGui::MenuItem("Assign Pad1 -> Port 2")) push(UiCommand::Type::AssignPad1ToPort2);
-            if (ImGui::MenuItem("Assign Pad2 -> Port 1")) push(UiCommand::Type::AssignPad2ToPort1);
-            if (ImGui::MenuItem("Assign Pad2 -> Port 2")) push(UiCommand::Type::AssignPad2ToPort2);
+            if (ImGui::MenuItem("Assign Pad1 -> Port 1"))
+                push(UiCommand::Type::AssignPad1ToPort1);
 
-            if (ImGui::MenuItem("Clear Port 1 Pad"))    push(UiCommand::Type::ClearPort1Pad);
-            if (ImGui::MenuItem("Clear Port 2 Pad"))    push(UiCommand::Type::ClearPort2Pad);
-            if (ImGui::MenuItem("Swap Port 1/2 Pads"))  push(UiCommand::Type::SwapPortPads);
+            if (ImGui::MenuItem("Assign Pad1 -> Port 2"))
+                push(UiCommand::Type::AssignPad1ToPort2);
+
+            if (ImGui::MenuItem("Assign Pad2 -> Port 1"))
+                push(UiCommand::Type::AssignPad2ToPort1);
+
+            if (ImGui::MenuItem("Assign Pad2 -> Port 2"))
+                push(UiCommand::Type::AssignPad2ToPort2);
+
+            if (ImGui::MenuItem("Clear Port 1 Pad"))
+                push(UiCommand::Type::ClearPort1Pad);
+
+            if (ImGui::MenuItem("Clear Port 2 Pad"))
+                push(UiCommand::Type::ClearPort2Pad);
+
+            if (ImGui::MenuItem("Swap Port 1/2 Pads"))
+                push(UiCommand::Type::SwapPortPads);
+
             ImGui::EndMenu();
         }
 
@@ -1698,6 +1750,88 @@ void EmulatorUI::drawDriveLights(const DriveStatusView& drive)
 
         if (i + 1 < drive.lights.size())
             ImGui::SameLine();
+    }
+}
+
+void EmulatorUI::drawMouseMenu(const MediaViewState& v)
+{
+    if (ImGui::BeginMenu("Mouse (1351)"))
+    {
+        // Physical control port attachment
+        if (ImGui::MenuItem("Port 1 Attached", "Alt+M+1", v.mouse1Attached))
+            push(UiCommand::Type::ToggleMouse1);
+
+        if (ImGui::MenuItem("Port 2 Attached", "Alt+M+2", v.mouse2Attached))
+            push(UiCommand::Type::ToggleMouse2);
+
+        ImGui::Separator();
+
+        // Host mouse routing
+        if (ImGui::BeginMenu("Active Mouse Port", v.mouse1Attached || v.mouse2Attached))
+        {
+            if (ImGui::MenuItem("Disabled", nullptr, v.activeMousePort == 0))
+                pushSetActiveMousePort(0);
+
+            if (ImGui::MenuItem("Port 1", nullptr, v.activeMousePort == 1, v.mouse1Attached))
+                pushSetActiveMousePort(1);
+
+            if (ImGui::MenuItem("Port 2", nullptr, v.activeMousePort == 2, v.mouse2Attached))
+                pushSetActiveMousePort(2);
+
+            ImGui::EndMenu();
+        }
+
+        // Mouse sensitivity
+        if (ImGui::BeginMenu("Sensitivity"))
+        {
+            static constexpr float sensitivityValues[] =
+            {
+                0.25f,
+                0.50f,
+                0.75f,
+                1.00f,
+                1.25f,
+                1.50f,
+                2.00f,
+                3.00f,
+                5.00f
+            };
+
+            for (float sensitivity : sensitivityValues)
+            {
+                char label[32];
+
+                std::snprintf(label, sizeof(label), "%.2fx", sensitivity);
+
+                const bool selected = std::abs(v.mouseSensitivity - sensitivity) < 0.001f;
+
+                if (ImGui::MenuItem(label, nullptr, selected))
+                    pushSetMouseSensitivity(sensitivity);
+            }
+
+            ImGui::Separator();
+
+            if (ImGui::MenuItem("Reset to Default"))
+                pushSetMouseSensitivity(1.0f);
+
+            ImGui::EndMenu();
+        }
+
+        ImGui::Separator();
+
+        // Display current host mouse routing
+        if (v.activeMousePort != 0)
+            ImGui::TextDisabled("Active Port: %d", v.activeMousePort);
+        else
+            ImGui::TextDisabled("Host Mouse Disabled");
+
+        ImGui::TextDisabled("Sensitivity: %.2fx", v.mouseSensitivity);
+
+        ImGui::Separator();
+
+        ImGui::TextDisabled("Ctrl+M: Capture / Release");
+
+        ImGui::EndMenu();
     }
 }
 

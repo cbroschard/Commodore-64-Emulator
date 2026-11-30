@@ -103,6 +103,13 @@ EmulatorUI::MediaViewState UIBridge::buildMediaViewState() const
         s.paddles1Attached = input_->isPaddles1Attached();
         s.paddles2Attached = input_->isPaddles2Attached();
 
+        // Commodore 1351 mouse
+        s.mouse1Attached = input_->isMouse1Attached();
+        s.mouse2Attached = input_->isMouse2Attached();
+
+        s.activeMousePort = input_->getActiveMousePort();
+        s.mouseSensitivity = input_->getMouseSensitivity();
+
         auto* p1 = input_->getPad1();
         auto* p2 = input_->getPad2();
 
@@ -536,6 +543,26 @@ void UIBridge::processCommands()
 
             case UiCommand::Type::TogglePaddles2:
                 if (input_) input_->setPaddlesAttached(1, !input_->isPaddles2Attached());
+                break;
+
+            case UiCommand::Type::ToggleMouse1:
+                if (input_)
+                    input_->setMouseAttached(1, !input_->isMouse1Attached());
+                break;
+
+            case UiCommand::Type::ToggleMouse2:
+                if (input_)
+                    input_->setMouseAttached(2, !input_->isMouse2Attached());
+                break;
+
+            case UiCommand::Type::SetActiveMousePort:
+                if (input_)
+                    input_->setActiveMousePort(cmd.mousePort);
+                break;
+
+            case UiCommand::Type::SetMouseSensitivity:
+                if (input_)
+                    input_->setMouseSensitivity(cmd.mouseSensitivity);
                 break;
 
             case UiCommand::Type::AssignPad1ToPort1:

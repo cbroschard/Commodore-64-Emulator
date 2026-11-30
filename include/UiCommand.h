@@ -89,6 +89,11 @@ struct UiCommand
         TogglePaddles1,
         TogglePaddles2,
 
+        ToggleMouse1,
+        ToggleMouse2,
+        SetActiveMousePort,
+        SetMouseSensitivity,
+
         SetMOS6581,
         SetMOS8580,
 
@@ -135,6 +140,10 @@ struct UiCommand
     REUModel reuModel               = REUModel::None;
 
     size_t t64EntryIndex            = 0;
+
+    // Mouse configuration
+    int mousePort                   = 0;
+    float mouseSensitivity          = 1.0f;
 };
 
 

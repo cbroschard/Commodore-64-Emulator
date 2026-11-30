@@ -156,6 +156,13 @@ class EmulatorUI
             bool paddles1Attached               = false;
             bool paddles2Attached               = false;
 
+            // Commodore 1351 mouse state
+            bool mouse1Attached                 = false;
+            bool mouse2Attached                 = false;
+
+            int activeMousePort                 = 0;
+            float mouseSensitivity              = 1.0f;
+
             bool paused                         = false;
             bool pal                            = true;
             bool sid8580                        = true;
@@ -277,11 +284,17 @@ class EmulatorUI
 
         void pushSetREU(REUModel model);
 
+        // Mouse commands
+        void pushSetActiveMousePort(int port);
+        void pushSetMouseSensitivity(float sensitivity);
+
         bool isAllowedByExtension(const std::filesystem::path& path) const;
         void emitChosenPath(const std::filesystem::path& path);
 
         void drawDriveStatus(const MediaViewState& v);
         void drawDriveLights(const DriveStatusView& drive);
+
+        void drawMouseMenu(const MediaViewState& v);
 
         ImU32 toImGuiColor(DriveLightColor color, bool on);
         EmulatorUI::DriveLightColor toUiColor(IDriveIndicatorView::DriveIndicatorColor c);
