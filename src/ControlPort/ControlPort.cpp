@@ -39,6 +39,14 @@ bool ControlPort::hasDevice() const
     return device != nullptr;
 }
 
+ControlPortDeviceType ControlPort::getDeviceType() const
+{
+    if (!device)
+        return ControlPortDeviceType::None;
+
+    return device->getDeviceType();
+}
+
 int ControlPort::getPort() const
 {
     return port;

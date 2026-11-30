@@ -28,6 +28,9 @@ class Joystick : public ControlPortDevice
             button = 0x10,
         };
 
+        // Device identification
+        inline ControlPortDeviceType getDeviceType() const override { return ControlPortDeviceType::Joystick; }
+
         // Control port device interface
         uint8_t readDigital() const override;
         void reset() override;

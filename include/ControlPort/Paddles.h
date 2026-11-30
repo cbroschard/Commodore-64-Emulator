@@ -27,6 +27,9 @@ class Paddles : public ControlPortDevice
             ButtonY
         };
 
+        // Device identification
+        inline ControlPortDeviceType getDeviceType() const override { return ControlPortDeviceType::Paddles; }
+
         // Control port device interface
         uint8_t readDigital() const override;
         uint8_t readPotX() const override;

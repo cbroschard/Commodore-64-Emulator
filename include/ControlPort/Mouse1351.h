@@ -18,6 +18,9 @@ class Mouse1351 : public ControlPortDevice
         explicit Mouse1351(int port);
         ~Mouse1351() override;
 
+        // Device identification
+        inline ControlPortDeviceType getDeviceType() const override { return ControlPortDeviceType::Mouse1351; }
+
         // Control port device interface
         uint8_t readDigital() const override;
         uint8_t readPotX() const override;

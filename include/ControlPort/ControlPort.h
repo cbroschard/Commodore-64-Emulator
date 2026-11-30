@@ -9,6 +9,7 @@
 #define CONTROLPORT_H
 
 #include <cstdint>
+#include "Common/ControlPortDeviceType.h"
 
 class ControlPortDevice;
 
@@ -24,6 +25,8 @@ class ControlPort
 
         ControlPortDevice* getDevice() const;
         bool hasDevice() const;
+
+        ControlPortDeviceType getDeviceType() const;
 
         // Port identification
         int getPort() const;

@@ -9,11 +9,15 @@
 #define CONTROLPORTDEVICE_H
 
 #include <cstdint>
+#include "Common/ControlPortDeviceType.h"
 
 class ControlPortDevice
 {
     public:
         virtual ~ControlPortDevice() = default;
+
+        // Device identification
+        virtual ControlPortDeviceType getDeviceType() const = 0;
 
         // Digital input lines (active-low)
         virtual uint8_t readDigital() const { return 0xFF; }

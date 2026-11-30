@@ -773,15 +773,8 @@ std::string InputManager::dumpMouseState(int port) const
 
     auto dumpPort = [&](int portNum)
     {
-        const Mouse1351* mouse =
-            (portNum == 1)
-                ? mouse1.get()
-                : mouse2.get();
-
-        const ControlPort& controlPort =
-            (portNum == 1)
-                ? controlPort1
-                : controlPort2;
+        const Mouse1351* mouse = (portNum == 1) ? mouse1.get() : mouse2.get();
+        const ControlPort& controlPort = (portNum == 1) ? controlPort1 : controlPort2;
 
         oss << "\nControl Port "
             << portNum << ":\n";
@@ -795,14 +788,28 @@ std::string InputManager::dumpMouseState(int port) const
             // Identify the currently attached peripheral.
             oss << "  Current Device:  ";
 
-            if (controlPort.getDevice() == nullptr)
-                oss << "None\n";
-            else if (portNum == 1 ? joy1 != nullptr : joy2 != nullptr)
-                oss << "Joystick\n";
-            else if (portNum == 1 ? paddles1 != nullptr : paddles2 != nullptr)
-                oss << "Paddles\n";
-            else
-                oss << "Other\n";
+            switch (controlPort.getDeviceType())
+            {
+                case ControlPortDeviceType::None:
+                    oss << "None\n";
+                    break;
+
+                case ControlPortDeviceType::Joystick:
+                    oss << "Joystick\n";
+                    break;
+
+                case ControlPortDeviceType::Paddles:
+                    oss << "Paddles\n";
+                    break;
+
+                case ControlPortDeviceType::Mouse1351:
+                    oss << "Commodore 1351\n";
+                    break;
+
+                default:
+                    oss << "Unknown\n";
+                    break;
+            }
 
             return;
         }
