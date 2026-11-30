@@ -164,19 +164,33 @@ bool InputManager::handleEvent(const SDL_Event& ev)
         auto mods = SDL_GetModState();
         const auto* ks = SDL_GetKeyboardState(nullptr);
 
+        // Mouse attachment hotkeys
+        if ((mods & SDL_KMOD_ALT) && (sc == SDL_SCANCODE_M || sc == SDL_SCANCODE_1 || sc == SDL_SCANCODE_2))
+        {
+            if (sc == SDL_SCANCODE_M || ks[SDL_SCANCODE_M])
+            {
+                if (down && ks[SDL_SCANCODE_M])
+                {
+                    if (sc == SDL_SCANCODE_1)
+                        setMouseAttached(1, !isMouse1Attached());
+                    else if (sc == SDL_SCANCODE_2)
+                        setMouseAttached(2, !isMouse2Attached());
+                }
+
+                return true;
+            }
+        }
+
         if ((mods & SDL_KMOD_ALT) && (sc == SDL_SCANCODE_J || sc == SDL_SCANCODE_1 || sc == SDL_SCANCODE_2))
         {
             if (down && ks[SDL_SCANCODE_J])  // only on key-down of 1 or 2
             {
                 if (sc == SDL_SCANCODE_1)
-                {
                     setJoystickAttached(1, !joystick1Attached);
-                }
                 else if (sc == SDL_SCANCODE_2)
-                {
                     setJoystickAttached(2, !joystick2Attached);
-                }
             }
+
             return true; // never pass J,1,2 through to the C-64
         }
 
@@ -257,6 +271,37 @@ void InputManager::resetInputState()
     controlPort2.reset();
 }
 
+void InputManager::setMouseAttached(int port, bool flag)
+{
+    if (port != 1 && port != 2)
+        return;
+
+    auto& mouse = (port == 1) ? mouse1: mouse2;
+    auto& controlPort = (port == 1) ? controlPort1 : controlPort2;
+
+    if (flag)
+    {
+        // Disconnect other devices from this port.
+        setJoystickAttached(port, false);
+        setPaddlesAttached(port - 1, false);
+
+        // Create the mouse if necessary.
+        if (!mouse)
+            mouse = std::make_unique<Mouse1351>(port);
+
+        // Connect the mouse to the physical control port.
+        controlPort.attachDevice(mouse.get());
+    }
+    else
+    {
+        // Disconnect before destroying the device.
+        if (mouse && controlPort.getDevice() == mouse.get())
+            controlPort.detachDevice();
+
+        mouse.reset();
+    }
+}
+
 void InputManager::setJoystickAttached(int port, bool flag)
 {
     if (port != 1 && port != 2)
@@ -268,8 +313,9 @@ void InputManager::setJoystickAttached(int port, bool flag)
 
     if (flag)
     {
-        // Disconnect paddles from this physical port
+        // Disconnect other devices from this port.
         setPaddlesAttached(port - 1, false);
+        setMouseAttached(port, false);
 
         if (!joystick)
             joystick = std::make_unique<Joystick>(port);
@@ -310,18 +356,20 @@ void InputManager::setJoystickConfig(int port, const JoystickMapping& cfg)
 
 void InputManager::setPaddlesAttached(int port, bool flag)
 {
-    // Preserve existing zero-based paddle port API
+    // Preserve existing zero-based paddle port API.
     if (port < 0 || port >= 2)
         return;
 
     const int physicalPort = port + 1;
+
     auto& paddles = (port == 0) ? paddles1 : paddles2;
     auto& controlPort = (port == 0) ? controlPort1 : controlPort2;
 
     if (flag)
     {
-        // Disconnect joystick from this physical port
+        // Disconnect other devices from this port.
         setJoystickAttached(physicalPort, false);
+        setMouseAttached(physicalPort, false);
 
         if (!paddles)
             paddles = std::make_unique<Paddles>(physicalPort);
@@ -480,9 +528,9 @@ void InputManager::onGamepadAdded(SDL_JoystickID instanceId)
         return;
     }
 
-    if (gamepad == pad1 && portPadId[2] == 0)
+    if (gamepad == pad1 && portPadId[2] == 0 && !isMouse2Attached() && !isPaddles2Attached())
         assignPadToPort(pad1, 2);
-    else if (gamepad == pad2 && portPadId[1] == 0)
+    else if (gamepad == pad2 && portPadId[1] == 0 && !isMouse1Attached() && !isPaddles1Attached())
         assignPadToPort(pad2, 1);
 }
 

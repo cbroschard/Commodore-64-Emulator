@@ -23,6 +23,7 @@ class SID;
 #include "ControlPort/ControlPort.h"
 #include "Common/JoystickMapping.h"
 #include "Common/PaddlesMapping.h"
+#include "ControlPort/Mouse1351.h"
 #include "ControlPort/Joystick.h"
 #include "ControlPort/Paddles.h"
 #include "StateReader.h"
@@ -38,6 +39,13 @@ class InputManager
         inline void attachMonitorControllerInstance(MonitorController* monitorCtl) { this->monitorCtl = monitorCtl; }
         void attachCIA1Instance(CIA1* cia1);
         void attachSIDInstance(SID* sid);
+
+        // Mouse attachment
+        inline Mouse1351* getMouse1() const { return mouse1.get(); }
+        inline Mouse1351* getMouse2() const { return mouse2.get(); }
+        inline bool isMouse1Attached() const { return mouse1 != nullptr; }
+        inline bool isMouse2Attached() const { return mouse2 != nullptr; }
+        void setMouseAttached(int port, bool flag);
 
         inline Joystick* getJoy1() const { return joy1.get(); }
         inline Joystick* getJoy2() const { return joy2.get(); }
@@ -86,6 +94,9 @@ class InputManager
 
         ControlPort controlPort1{1};
         ControlPort controlPort2{2};
+
+        std::unique_ptr<Mouse1351> mouse1;
+        std::unique_ptr<Mouse1351> mouse2;
 
         std::unique_ptr<Joystick> joy1;
         std::unique_ptr<Joystick> joy2;
