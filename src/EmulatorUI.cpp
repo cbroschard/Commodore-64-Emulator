@@ -715,83 +715,50 @@ void EmulatorUI::drawFileDialog()
 
 void EmulatorUI::drawKeyboardShortcutsTable()
 {
-    if (ImGui::BeginTable("ShortcutsTable", 2, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+    if (ImGui::BeginTable("ShortcutsTable", 2,
+        ImGuiTableFlags_BordersInnerH |
+        ImGuiTableFlags_RowBg |
+        ImGuiTableFlags_SizingStretchProp))
     {
         ImGui::TableSetupColumn("Shortcut");
         ImGui::TableSetupColumn("Action");
         ImGui::TableHeadersRow();
 
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted("F12");
-        ImGui::TableSetColumnIndex(1);
-        ImGui::TextUnformatted("Open ML Monitor");
+        auto addShortcut = [](const char* shortcut, const char* action)
+        {
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::TextUnformatted(shortcut);
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextUnformatted(action);
+        };
 
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted("Ctrl+S");
-        ImGui::TableSetColumnIndex(1);
-        ImGui::TextUnformatted("Save Emulator State");
+        // Emulator controls
+        addShortcut("F12",          "Toggle ML Monitor");
+        addShortcut("Ctrl+S",       "Save Emulator State");
+        addShortcut("Ctrl+L",       "Load Emulator State");
+        addShortcut("Ctrl+W",       "Warm Reset");
+        addShortcut("Ctrl+Shift+R", "Cold Reset");
+        addShortcut("Ctrl+Space",   "Pause / Resume");
 
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted("Ctrl+L");
-        ImGui::TableSetColumnIndex(1);
-        ImGui::TextUnformatted("Load Emulator State");
+        // Joystick controls
+        addShortcut("Alt+J+1",      "Attach / Detach Joystick (Port 1)");
+        addShortcut("Alt+J+2",      "Attach / Detach Joystick (Port 2)");
 
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted("Ctrl+W");
-        ImGui::TableSetColumnIndex(1);
-        ImGui::TextUnformatted("Warm Reset");
+        // Mouse controls
+        addShortcut("Alt+M+1",      "Attach / Detach 1351 Mouse (Port 1)");
+        addShortcut("Alt+M+2",      "Attach / Detach 1351 Mouse (Port 2)");
+        addShortcut("Ctrl+M",       "Capture / Release Mouse");
 
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted("Ctrl+Shift+R");
-        ImGui::TableSetColumnIndex(1);
-        ImGui::TextUnformatted("Cold Reset");
+        // Datasette controls
+        addShortcut("Alt+P",        "Datasette Play");
+        addShortcut("Alt+S",        "Datasette Stop");
+        addShortcut("Alt+R",        "Datasette Rewind");
+        addShortcut("Alt+F",        "Datasette Skip Forward 5 Seconds");
+        addShortcut("Alt+E",        "Datasette Eject");
 
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted("Ctrl+Space");
-        ImGui::TableSetColumnIndex(1);
-        ImGui::TextUnformatted("Pause / Resume");
-
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted("Alt+P");
-        ImGui::TableSetColumnIndex(1);
-        ImGui::TextUnformatted("Datasette Play");
-
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted("Alt+S");
-        ImGui::TableSetColumnIndex(1);
-        ImGui::TextUnformatted("Datasette Stop");
-
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted("Alt+R");
-        ImGui::TableSetColumnIndex(1);
-        ImGui::TextUnformatted("Datasette Rewind");
-
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted("Alt+F");
-        ImGui::TableSetColumnIndex(1);
-        ImGui::TextUnformatted("Datasette Skip Forward 5 Seconds");
-
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted("Alt+E");
-        ImGui::TableSetColumnIndex(1);
-        ImGui::TextUnformatted("Datasette Eject");
-
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted("Alt+F4");
-        ImGui::TableSetColumnIndex(1);
-        ImGui::TextUnformatted("Quit");
+        // Application controls
+        addShortcut("Alt+F4",       "Quit");
 
         ImGui::EndTable();
     }
