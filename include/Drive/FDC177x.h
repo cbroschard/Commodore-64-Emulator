@@ -64,16 +64,27 @@ class FDC177x : public DriveFDCBase
 
         inline uint16_t getSectorSize() const override { return currentSectorSize; }
 
-    protected:
+        // Input clock configuration
+        void setInputClockHz(uint32_t hz);
+        inline uint32_t getInputClockHz() const { return inputClockHz; }
 
     private:
-
         // Non-owning pointers
         FloppyControllerHost* host;
         Peripheral* parentPeripheral;
 
         static constexpr size_t MaxSectorSize = 1024;
+
+        // Internal FDC timing resolution.
+        // One internal timing cycle represents one microsecond.
+        static constexpr uint32_t FDC_TIMING_HZ = 1000000;
+
+        // Command timing constants.
         static constexpr int32_t FDC_BYTE_DELAY_CYCLES = 32;
+        static constexpr int32_t FDC_ADDRESS_BYTE_DELAY_CYCLES = 64;
+        static constexpr int32_t FDC_COMMAND_FINISH_CYCLES = 16;
+        static constexpr int32_t FDC_TYPE_I_DELAY_CYCLES = 500;
+        static constexpr int32_t FDC_INITIAL_DELAY_CYCLES = 2000;
 
         enum CommandType : uint8_t
         {
@@ -153,6 +164,12 @@ class FDC177x : public DriveFDCBase
 
         CommandType decodeCommandType(uint8_t cmd) const;
 
+        // External clock configuration.
+        uint32_t inputClockHz;
+
+        // Fractional internal clock accumulator.
+        uint64_t clockAccumulator;
+
         // Command execution
         void startCommand(uint8_t cmd);
         void finishCommand(bool interrupt);
@@ -163,6 +180,9 @@ class FDC177x : public DriveFDCBase
 
         void updateTypeIStatusBits();
         void clearCommandStatusBitsForType(CommandType type);
+
+        // Execute one internal FDC timing cycle.
+        void tickInternal();
 };
 
 #endif // FDC177X_H

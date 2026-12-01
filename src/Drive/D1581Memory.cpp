@@ -76,6 +76,7 @@ void D1581Memory::reset()
 
     // Reset chips
     cia.reset();
+    fdc.setInputClockHz(2000000);
     fdc.reset();
     fdc.setSectorSize(512);
 }

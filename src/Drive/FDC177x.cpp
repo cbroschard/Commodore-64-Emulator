@@ -25,7 +25,9 @@ FDC177x::FDC177x() :
     addressIndex(0),
     readAddressInProgress(false),
     readAddressByteDelay(false),
-    addressScanSector(0)
+    addressScanSector(0),
+    inputClockHz(FDC_TIMING_HZ),
+    clockAccumulator(0)
 {
     currentType = CommandType::None;
     transferPhase = TransferPhase::Idle;
@@ -179,105 +181,22 @@ void FDC177x::reset()
     readAddressByteDelay    = false;
     addressScanSector       = 1;
 
-    currentType = CommandType::None;
-    transferPhase = TransferPhase::Idle;
+    clockAccumulator        = 0;
+
+    currentType             = CommandType::None;
+    transferPhase           = TransferPhase::Idle;
 
     std::memset(addressBuffer, 0x00, sizeof(addressBuffer));
 }
 
 void FDC177x::tick(uint32_t cycles)
 {
-    while (cycles-- > 0)
+    clockAccumulator += static_cast<uint64_t>(cycles) * FDC_TIMING_HZ;
+
+    while (clockAccumulator >= inputClockHz)
     {
-        if (cyclesUntilEvent <= 0)
-            continue;
-
-        --cyclesUntilEvent;
-
-        if (cyclesUntilEvent != 0)
-            continue;
-
-        switch (currentType)
-        {
-            case CommandType::TypeI:
-            {
-                updateTypeIStatusBits();
-                finishCommand(true);
-                break;
-            }
-
-            case CommandType::TypeII:
-            {
-                if (readSectorInProgress)
-                {
-                    if (transferPhase == TransferPhase::InitialDelay || transferPhase == TransferPhase::ByteGap)
-                    {
-                        if (dataIndex < currentSectorSize)
-                        {
-                            registers.data = sectorBuffer[dataIndex];
-
-                            setDRQ(true);
-
-                            transferPhase = TransferPhase::ByteReady;
-                        }
-                        else
-                        {
-                            transferPhase = TransferPhase::FinishDelay;
-                            cyclesUntilEvent = 16;
-                        }
-                    }
-                    else if (transferPhase == TransferPhase::FinishDelay)
-                    {
-                        finishCommand(true);
-                        transferPhase = TransferPhase::Idle;
-                    }
-                }
-                else if (writeSectorInProgress)
-                {
-                    if (transferPhase == TransferPhase::InitialDelay || transferPhase == TransferPhase::ByteGap)
-                    {
-                        if (dataIndex < currentSectorSize)
-                        {
-                            // Ask the CPU for the next write byte.
-                            setDRQ(true);
-
-                            transferPhase = TransferPhase::ByteReady;
-                        }
-                    }
-                }
-
-                break;
-            }
-
-            case CommandType::TypeIII:
-            {
-                if (readAddressInProgress)
-                {
-                    if (readAddressByteDelay)
-                        readAddressByteDelay = false;
-
-                    if (addressIndex < sizeof(addressBuffer))
-                    {
-                        registers.data = addressBuffer[addressIndex];
-                        setBusy(true);
-                        setDRQ(true);
-                    }
-                    else
-                    {
-                        finishCommand(true);
-                    }
-                }
-                else
-                {
-                    finishCommand(true);
-                }
-
-                break;
-            }
-
-            default:
-                break;
-        }
+        clockAccumulator -= inputClockHz;
+        tickInternal();
     }
 }
 
@@ -793,5 +712,111 @@ void FDC177x::clearCommandStatusBitsForType(CommandType type)
         // For Type II/III, bit 2 is Lost Data, not TRK0.
         // Also clear bit 7 so the ROM does not see Not Ready.
         registers.status &= static_cast<uint8_t>(~(lostDataOrNotT0 | crcError | recordNotFound | spinUpOrDelData | writeProtect | motorOn));
+    }
+}
+
+void FDC177x::setInputClockHz(uint32_t hz)
+{
+    if (hz == 0 || hz == inputClockHz)
+        return;
+
+    // Preserve the fractional clock phase when
+    // switching between input clock frequencies.
+    clockAccumulator = (clockAccumulator * hz) / inputClockHz;
+
+    inputClockHz = hz;
+}
+
+void FDC177x::tickInternal()
+{
+    if (cyclesUntilEvent <= 0)
+        return;
+
+    --cyclesUntilEvent;
+
+    if (cyclesUntilEvent != 0)
+        return;
+
+    switch (currentType)
+    {
+        case CommandType::TypeI:
+        {
+            updateTypeIStatusBits();
+            finishCommand(true);
+            break;
+        }
+
+        case CommandType::TypeII:
+        {
+            if (readSectorInProgress)
+            {
+                if (transferPhase == TransferPhase::InitialDelay || transferPhase == TransferPhase::ByteGap)
+                {
+                    if (dataIndex < currentSectorSize)
+                    {
+                        registers.data = sectorBuffer[dataIndex];
+                        setDRQ(true);
+
+                        transferPhase = TransferPhase::ByteReady;
+                    }
+                    else
+                    {
+                        transferPhase = TransferPhase::FinishDelay;
+
+                        cyclesUntilEvent = FDC_COMMAND_FINISH_CYCLES;
+                    }
+                }
+                else if (transferPhase == TransferPhase::FinishDelay)
+                {
+                    finishCommand(true);
+
+                    transferPhase = TransferPhase::Idle;
+                }
+            }
+            else if (writeSectorInProgress)
+            {
+                if (transferPhase == TransferPhase::InitialDelay || transferPhase == TransferPhase::ByteGap)
+                {
+                    if (dataIndex < currentSectorSize)
+                    {
+                        setDRQ(true);
+
+                        transferPhase = TransferPhase::ByteReady;
+                    }
+                }
+            }
+
+            break;
+        }
+
+        case CommandType::TypeIII:
+        {
+            if (readAddressInProgress)
+            {
+                if (readAddressByteDelay)
+                    readAddressByteDelay = false;
+
+                if (addressIndex < sizeof(addressBuffer))
+                {
+                    registers.data = addressBuffer[addressIndex];
+
+                    setBusy(true);
+                    setDRQ(true);
+                }
+                else
+                {
+                    finishCommand(true);
+                }
+            }
+            else
+            {
+                finishCommand(true);
+            }
+
+            break;
+        }
+
+        default:
+            break;
     }
 }

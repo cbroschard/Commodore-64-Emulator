@@ -76,6 +76,12 @@ void D1571Memory::reset()
 
 void D1571Memory::tick(uint32_t cycles)
 {
+    if (parentPeripheral)
+    {
+        auto* drive = static_cast<D1571*>(parentPeripheral);
+        fdc.setInputClockHz(drive->isTwoMHzMode() ? 2000000 : 1000000);
+    }
+
     via1.tick(cycles);
     via2.tick(cycles);
     cia.tick(cycles);
@@ -84,7 +90,10 @@ void D1571Memory::tick(uint32_t cycles)
     if (parentPeripheral)
     {
         auto* drive = static_cast<D1571*>(parentPeripheral);
-        if (!drive->isGCRMode()) drive->syncTrackFromFDC();
+
+        if (!drive->isGCRMode())
+            drive->syncTrackFromFDC();
+
         drive->updateIRQ();
     }
 }
