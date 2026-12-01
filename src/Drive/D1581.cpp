@@ -36,6 +36,11 @@ D1581::D1581(int deviceNumber, const std::string& romName) :
     d1581Bus.attachMemoryInstance(&d1581mem);
     driveCPU.attachCPUBusInstance(&d1581Bus);
 
+    driveCPU.attachExecutionHistoryInstance(&executionHistory);
+
+    // Disabled by default to minimize overhead.
+    executionHistory.setEnabled(false);
+
     driveCPU.attachIRQLineInstance(&irq);
 
     if (!d1581mem.initialize(romName))
@@ -283,6 +288,8 @@ void D1581::reset()
 
     d1581mem.reset();
     driveCPU.reset();
+
+    executionHistory.clear();
 
     forceSyncIEC();
     updateIRQ();

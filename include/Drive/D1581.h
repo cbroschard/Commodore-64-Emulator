@@ -8,6 +8,7 @@
 #ifndef D1581_H
 #define D1581_H
 
+#include "Common/ExecutionHistory.h"
 #include "CPU.h"
 #include "Drive/Drive.h"
 #include "Drive/D1581Bus.h"
@@ -192,6 +193,7 @@ class D1581 : public Drive, public IECDevice, public IECDriveDiagnostics, public
         CPU         driveCPU;
         D1581Bus    d1581Bus;
         D1581Memory d1581mem;
+        ExecutionHistory executionHistory{4096};
         IRQLine     irq;
 
         std::unique_ptr<CBMImage> diskImage;
