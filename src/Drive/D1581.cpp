@@ -292,6 +292,13 @@ void D1581::tick(uint32_t cycles)
 {
     while (cycles-- > 0)
     {
+        // First CPU cycle.
+        if (checkBreakpoint())
+            return;
+
+        executeCPUCycle();
+
+        // The 1581 always operates at 2 MHz.
         if (checkBreakpoint())
             return;
 
