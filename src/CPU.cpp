@@ -2147,22 +2147,27 @@ void CPU::ISC(uint8_t opcode)
 
 void CPU::JAM()
 {
+    // Preserve execution history when the CPU jams.
+    if (jamMode != JamMode::NopCompat)
+    {
+        if (executionHistory && executionHistory->isEnabled())
+            executionHistory->setEnabled(false);
+    }
+
     switch (jamMode)
     {
         case JamMode::Halt:
-            // Strict NMOS behavior: CPU stops executing
+            // Strict NMOS behavior: CPU stops executing.
             halted = true;
             break;
 
         case JamMode::FreezePC:
             // Stay stuck on this opcode forever.
-            // Decrement PC so next fetch will re-read the JAM.
             PC = (PC - 1) & 0xFFFF;
             break;
 
         case JamMode::NopCompat:
-            // Compatibility hack: do nothing (acts like a NOP).
-            // PC already incremented by fetchOperand().
+            // Compatibility mode.
             break;
     }
 }
@@ -8373,7 +8378,7 @@ void CPU::recordExecutionHistory(uint16_t instructionPC)
     if (executionHistory == nullptr || !executionHistory->isEnabled() || bus == nullptr)
         return;
 
-    ExecutionHistoryEntry entry;
+    ExecutionHistoryEntry entry{};
 
     entry.pc = instructionPC;
 

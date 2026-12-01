@@ -520,6 +520,9 @@ class CPU
         // ML Monitor
         inline uint32_t getTotalCycles() const { return totalCycles; }
 
+        inline ExecutionHistory* getExecutionHistory() { return executionHistory; }
+        inline const ExecutionHistory* getExecutionHistory() const { return executionHistory; }
+
         void postLoadState();
 
     private:
