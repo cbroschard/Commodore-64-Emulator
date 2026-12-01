@@ -4718,6 +4718,201 @@ void MLMonitorBackend::dumpDriveVIA2(int id, DriveBusType busType)
     dumpDriveVIARegisters(via, "Drive " + std::to_string(id) + " (" + busName + ") VIA2");
 }
 
+void MLMonitorBackend::driveExecutionHistory(int id, const std::string& option, DriveBusType busType, uint32_t cpuId)
+{
+    const ResolvedDrive resolved = resolveDrive(id, busType);
+
+    if (!resolved)
+    {
+        std::cout
+            << "Unable to resolve drive "
+            << id << ".\n";
+        return;
+    }
+
+    Drive* drive = resolved.drive;
+
+    CPU* cpu = drive->getHardwareCPU(cpuId);
+
+    // Backward compatibility for older drives.
+    if (!cpu && cpuId == 0)
+    {
+        if (drive->enumerateDriveHardware().empty())
+            cpu = drive->getDriveCPU();
+    }
+
+    if (!cpu)
+    {
+        std::cout
+            << "Drive " << id
+            << " does not have CPU hardware ID "
+            << cpuId << ".\n";
+        return;
+    }
+
+    ExecutionHistory* history = cpu->getExecutionHistory();
+
+    if (!history)
+    {
+        std::cout
+            << "Execution history is not available "
+            << "for this drive CPU.\n";
+        return;
+    }
+
+    if (option == "on")
+    {
+        history->setEnabled(true);
+
+        std::cout
+            << "Drive execution history enabled.\n";
+        return;
+    }
+
+    if (option == "off")
+    {
+        history->setEnabled(false);
+
+        std::cout
+            << "Drive execution history disabled.\n";
+        return;
+    }
+
+    if (option == "clear")
+    {
+        history->clear();
+
+        std::cout
+            << "Drive execution history cleared.\n";
+        return;
+    }
+
+    if (option == "status")
+    {
+        std::cout
+            << "Drive execution history: "
+            << (history->isEnabled()
+                ? "enabled"
+                : "disabled")
+            << "\n";
+
+        std::cout
+            << "Entries: "
+            << history->size()
+            << " / "
+            << history->capacity()
+            << "\n";
+
+        return;
+    }
+
+    std::size_t requestedCount = 20;
+
+    if (!option.empty())
+    {
+        try
+        {
+            if (option.find_first_not_of("0123456789") != std::string::npos)
+                throw std::invalid_argument("Invalid count");
+
+            std::size_t parsed = 0;
+
+            const unsigned long value = std::stoul(option, &parsed, 10);
+
+            if (parsed != option.size() || value == 0)
+                throw std::invalid_argument("Invalid count");
+
+            requestedCount = static_cast<std::size_t>(value);
+        }
+        catch (const std::exception&)
+        {
+            std::cout
+                << "Usage: drive <id> history "
+                << "[count|on|off|clear|status]\n";
+            return;
+        }
+    }
+
+    if (history->empty())
+    {
+        std::cout
+            << "Drive execution history is empty.\n";
+        return;
+    }
+
+    const std::size_t available = history->size();
+    const std::size_t count = std::min(requestedCount, available);
+    const std::size_t first = available - count;
+
+    std::ostringstream out;
+
+    out << "Drive " << id
+        << " CPU [" << cpuId << "]"
+        << " Execution History\n\n";
+
+    out << "PC    BYTES       A  X  Y  SP SR  "
+        << "CYCLES\n";
+
+    out << "----  ---------   -- -- -- -- --  "
+        << "----------\n";
+
+    for (std::size_t i = first;
+         i < available;
+         ++i)
+    {
+        const ExecutionHistoryEntry& entry =
+            (*history)[i];
+
+        out << std::uppercase
+            << std::hex
+            << std::setfill('0');
+
+        out << std::setw(4)
+            << static_cast<unsigned>(entry.pc)
+            << "  ";
+
+        out << std::setw(2)
+            << static_cast<unsigned>(entry.opcode)
+            << ' ';
+
+        out << std::setw(2)
+            << static_cast<unsigned>(entry.operand1)
+            << ' ';
+
+        out << std::setw(2)
+            << static_cast<unsigned>(entry.operand2)
+            << "   ";
+
+        out << std::setw(2)
+            << static_cast<unsigned>(entry.a)
+            << ' ';
+
+        out << std::setw(2)
+            << static_cast<unsigned>(entry.x)
+            << ' ';
+
+        out << std::setw(2)
+            << static_cast<unsigned>(entry.y)
+            << ' ';
+
+        out << std::setw(2)
+            << static_cast<unsigned>(entry.sp)
+            << ' ';
+
+        out << std::setw(2)
+            << static_cast<unsigned>(entry.sr)
+            << "  ";
+
+        out << std::dec
+            << std::setfill(' ')
+            << std::setw(10)
+            << entry.totalCycles
+            << '\n';
+    }
+
+    std::cout << out.str();
+}
+
 void MLMonitorBackend::mountDriveMechanism(int id, uint32_t mechanismId, const std::string& path, DriveBusType busType)
 {
     const ResolvedDrive resolved = resolveDrive(id, busType);

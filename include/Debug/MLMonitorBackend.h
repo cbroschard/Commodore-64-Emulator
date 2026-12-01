@@ -160,6 +160,7 @@ class MLMonitorBackend
         void dumpDriveMemory(int id, uint16_t startAddress, uint16_t count, DriveBusType busType = DriveBusType::Auto, uint32_t cpuId = 0);
         void dumpDriveVIA1(int id, DriveBusType busType = DriveBusType::Auto);
         void dumpDriveVIA2(int id, DriveBusType busType = DriveBusType::Auto);
+        void driveExecutionHistory(int id, const std::string& option, DriveBusType busType = DriveBusType::Auto, uint32_t cpuId = 0);
 
         // Drive mechanism disk management
         void mountDriveMechanism(int id, uint32_t mechanismId, const std::string& path, DriveBusType busType = DriveBusType::Auto);
