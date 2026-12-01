@@ -64,6 +64,8 @@ class InputManager
         void saveState(StateWriter& wrtr) const;
         bool loadState(const StateReader::Chunk& chunk, StateReader& rdr);
 
+        void postLoadState();
+
         bool handleEvent(const SDL_Event& ev);
         void tick();
 

@@ -154,8 +154,13 @@ bool StateManager::load(const std::string& path)
         // Attempt the real load.
         if (loadInternal(path))
         {
+            // Reconcile host input after a successful user-requested load.
+            if (components_.inputMgr)
+                components_.inputMgr->postLoadState();
+
             std::error_code ec;
             std::filesystem::remove(rollbackPath, ec);
+
             return true;
         }
 

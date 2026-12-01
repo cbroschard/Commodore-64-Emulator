@@ -51,11 +51,21 @@ class ControlPort
         void tick(uint32_t cyclesElapsed);
         void reset();
 
+        // CIA output signal synchronization
+        void syncDeviceOutputs();
+
+        uint8_t getOutputLatch() const;
+        uint8_t getOutputDDR() const;
+
     private:
         // Non-owning pointer
         ControlPortDevice* device;
 
         int port;
+
+        // Cached CIA output signals
+        uint8_t outputLatch;
+        uint8_t outputDDR;
 };
 
 #endif // CONTROLPORT_H

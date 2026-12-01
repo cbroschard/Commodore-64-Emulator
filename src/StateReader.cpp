@@ -44,8 +44,12 @@ bool StateReader::loadFromFile(const std::string& path)
 bool StateReader::loadFromMemory(std::vector<uint8_t> bytes)
 {
     buffer = std::move(bytes);
+
     pos = 0;
     fileVersion = 0;
+
+    limitStack.clear();
+
     return true;
 }
 

@@ -11,7 +11,9 @@
 
 ControlPort::ControlPort(int port) :
     device(nullptr),
-    port(port)
+    port(port),
+    outputLatch(0x1F),
+    outputDDR(0x00)
 {
     if (port != 1 && port != 2)
         throw std::invalid_argument("Control port must be either 1 or 2!");
@@ -36,6 +38,8 @@ bool ControlPort::loadDeviceState(StateReader& rdr)
 void ControlPort::attachDevice(ControlPortDevice* device)
 {
     this->device = device;
+
+    syncDeviceOutputs();
 }
 
 void ControlPort::detachDevice()
@@ -89,6 +93,8 @@ void ControlPort::portChanged(uint8_t value, uint8_t ddr)
 {
     if (device)
         device->portChanged(value & 0x1F, ddr & 0x1F);
+
+    syncDeviceOutputs();
 }
 
 void ControlPort::tick(uint32_t cyclesElapsed)
@@ -101,4 +107,24 @@ void ControlPort::reset()
 {
     if (device)
         device->reset();
+
+    syncDeviceOutputs();
+}
+
+void ControlPort::syncDeviceOutputs()
+{
+    if (device)
+    {
+        device->portChanged(outputLatch, outputDDR);
+    }
+}
+
+uint8_t ControlPort::getOutputLatch() const
+{
+    return outputLatch;
+}
+
+uint8_t ControlPort::getOutputDDR() const
+{
+    return outputDDR;
 }

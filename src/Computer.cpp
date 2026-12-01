@@ -180,7 +180,17 @@ bool Computer::saveStateToFile(const std::string& path)
 
 bool Computer::loadStateFromFile(const std::string& path)
 {
-    return components_.stateMgr ? components_.stateMgr->load(path) : false;
+    if (!components_.stateMgr)
+        return false;
+
+    // Release SDL host mouse capture before loading.
+    if (components_.inputRouter && components_.inputRouter->isMouseCaptured())
+    {
+        if (!components_.inputRouter->setMouseCaptured(false))
+            return false;
+    }
+
+    return components_.stateMgr->load(path);
 }
 
 void Computer::requestColdReset()

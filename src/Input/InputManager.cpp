@@ -395,6 +395,48 @@ bool InputManager::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     return true;
 }
 
+void InputManager::postLoadState()
+{
+    // Synchronize attached peripherals with CIA output levels.
+    controlPort1.syncDeviceOutputs();
+    controlPort2.syncDeviceOutputs();
+
+    // Prevent restored host keyboard keys from remaining pressed.
+    if (keyb)
+        keyb->resetKeyboard();
+
+    // Release joystick buttons and directions.
+    // Do not reset the entire control port.
+    if (joy1)
+        joy1->setState(0xFF);
+
+    if (joy2)
+        joy2->setState(0xFF);
+
+    // Release paddle buttons without resetting their positions.
+    if (paddles1)
+    {
+        paddles1->setButtonX(false);
+        paddles1->setButtonY(false);
+    }
+
+    if (paddles2)
+    {
+        paddles2->setButtonX(false);
+        paddles2->setButtonY(false);
+    }
+
+    // Release mouse buttons without resetting position counters.
+    releaseMouseButtons();
+
+    // Validate active mouse routing.
+    if (activeMousePort == 1 && !mouse1)
+        activeMousePort = 0;
+
+    if (activeMousePort == 2 && !mouse2)
+        activeMousePort = 0;
+}
+
 bool InputManager::handleEvent(const SDL_Event& ev)
 {
     // Prevent stuck mouse buttons on focus loss.
