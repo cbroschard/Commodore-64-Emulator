@@ -76,6 +76,15 @@ CPU Execution:
   drive <id> cycle             Advance one cycle on CPU 0
   drive <id> cycle <cpu-id>    Advance one cycle on selected CPU
 
+CPU Execution History:
+  drive <id> history              Show last 20 instructions
+  drive <id> history <count>      Show recent instructions
+  drive <id> history on           Enable recording
+  drive <id> history off          Disable recording
+  drive <id> history clear        Clear stored history
+  drive <id> history status       Show recording status
+  drive <id> history cpu <id>     Select CPU history
+
 Disk Management:
   drive <id> mount <unit> <path>   Mount disk image in mechanism
   drive <id> unmount <unit>        Unmount disk from mechanism
@@ -153,6 +162,14 @@ Examples - Dual-CPU Breakpoints (4040):
   drive ieee488 8 bp list
   drive ieee488 8 clearbp cpu 1 $FF8C
   drive ieee488 8 clearbp all
+
+Examples - CPU Execution History:
+  drive 8 history on
+  drive 8 history 256
+  drive 8 history status
+  drive 8 history clear
+  drive iec 8 history 100
+  drive ieee488 8 history cpu 1 100
 
 Examples - IEC Drives:
   drive iec 8
@@ -691,6 +708,70 @@ void DriveCommand::execute(MLMonitor& mon, const std::vector<std::string>& rawAr
         }
 
         backend->dumpDriveCPU(id, busType, cpuId);
+        return;
+    }
+
+    if (subcmd == "history")
+    {
+        uint32_t cpuId = 0;
+        std::size_t optionArg = 3;
+
+        // Optional CPU selection:
+        // drive 8 history cpu 1 100
+        if (args.size() >= 4 && args[3] == "cpu")
+        {
+            if (args.size() < 5)
+            {
+                std::cout
+                    << "Usage: drive <id> history "
+                    << "cpu <cpu-id> [option]\n";
+                return;
+            }
+
+            try
+            {
+                std::size_t parsed = 0;
+
+                if (args[4].find_first_not_of("0123456789") != std::string::npos)
+                    throw std::invalid_argument("Invalid CPU ID");
+
+                const unsigned long value = std::stoul(args[4], &parsed, 10);
+
+                if (parsed != args[4].size() || value > UINT32_MAX)
+                    throw std::out_of_range("Invalid CPU ID");
+
+                cpuId = static_cast<uint32_t>(value);
+            }
+            catch (const std::exception&)
+            {
+                std::cout
+                    << "Invalid CPU hardware ID.\n";
+                return;
+            }
+
+            optionArg = 5;
+        }
+
+        if (args.size() > optionArg + 1)
+        {
+            std::cout
+                << "Usage: drive <id> history "
+                << "[cpu <cpu-id>] "
+                << "[count|on|off|clear|status]\n";
+            return;
+        }
+
+        std::string option;
+
+        if (args.size() > optionArg)
+            option = args[optionArg];
+
+        backend->driveExecutionHistory(
+            id,
+            option,
+            busType,
+            cpuId);
+
         return;
     }
 
