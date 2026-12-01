@@ -6,7 +6,10 @@
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
 #include <iomanip>
+#include <cmath>
+#include <cstring>
 #include <sstream>
+#include <utility>
 #include "CIA1.h"
 #include "Input/InputManager.h"
 #include "Input/Keyboard.h"
@@ -68,24 +71,63 @@ void InputManager::attachSIDInstance(SID* sid)
 void InputManager::saveState(StateWriter& wrtr) const
 {
     wrtr.beginChunk("INPT");
-    wrtr.writeU32(1);
+    wrtr.writeU32(2);
+
+    // -----------------------------------------
+    // Legacy version 1 fields
+    // -----------------------------------------
 
     wrtr.writeU8(joystick1Attached ? 1 : 0);
     wrtr.writeU8(joystick2Attached ? 1 : 0);
 
-    // Port 1 mapping
-    wrtr.writeI32(static_cast<int32_t>(joy1Config.up));
-    wrtr.writeI32(static_cast<int32_t>(joy1Config.down));
-    wrtr.writeI32(static_cast<int32_t>(joy1Config.left));
-    wrtr.writeI32(static_cast<int32_t>(joy1Config.right));
-    wrtr.writeI32(static_cast<int32_t>(joy1Config.fire));
+    auto saveJoystickMapping =
+        [&](const JoystickMapping& cfg)
+    {
+        wrtr.writeI32(static_cast<int32_t>(cfg.up));
+        wrtr.writeI32(static_cast<int32_t>(cfg.down));
+        wrtr.writeI32(static_cast<int32_t>(cfg.left));
+        wrtr.writeI32(static_cast<int32_t>(cfg.right));
+        wrtr.writeI32(static_cast<int32_t>(cfg.fire));
+    };
 
-    // Port 2 mapping
-    wrtr.writeI32(static_cast<int32_t>(joy2Config.up));
-    wrtr.writeI32(static_cast<int32_t>(joy2Config.down));
-    wrtr.writeI32(static_cast<int32_t>(joy2Config.left));
-    wrtr.writeI32(static_cast<int32_t>(joy2Config.right));
-    wrtr.writeI32(static_cast<int32_t>(joy2Config.fire));
+    saveJoystickMapping(joy1Config);
+    saveJoystickMapping(joy2Config);
+
+    // -----------------------------------------
+    // Version 2: Paddle keyboard mappings
+    // -----------------------------------------
+
+    auto savePaddlesMapping =
+        [&](const PaddlesMapping& cfg)
+    {
+        wrtr.writeI32(static_cast<int32_t>(cfg.decreaseX));
+        wrtr.writeI32(static_cast<int32_t>(cfg.increaseX));
+        wrtr.writeI32(static_cast<int32_t>(cfg.decreaseY));
+        wrtr.writeI32(static_cast<int32_t>(cfg.increaseY));
+        wrtr.writeI32(static_cast<int32_t>(cfg.buttonX));
+        wrtr.writeI32(static_cast<int32_t>(cfg.buttonY));
+    };
+
+    savePaddlesMapping(paddlesConfig[0]);
+    savePaddlesMapping(paddlesConfig[1]);
+
+    // -----------------------------------------
+    // Version 2: Host mouse configuration
+    // -----------------------------------------
+
+    wrtr.writeU8(static_cast<uint8_t>(activeMousePort));
+
+    wrtr.writeF64(static_cast<double>(mouseSensitivity));
+
+    wrtr.writeF64(static_cast<double>(mouseDeltaX));
+    wrtr.writeF64(static_cast<double>(mouseDeltaY));
+
+    // -----------------------------------------
+    // Version 2: Physical control port devices
+    // -----------------------------------------
+
+    saveControlPortState(wrtr, controlPort1);
+    saveControlPortState(wrtr, controlPort2);
 
     wrtr.endChunk();
 }
@@ -97,64 +139,259 @@ bool InputManager::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
     rdr.enterChunkPayload(chunk);
 
+    auto fail = [&]() -> bool
+    {
+        rdr.exitChunkPayload(chunk);
+        return false;
+    };
+
+    // -----------------------------------------
+    // Validate chunk version
+    // -----------------------------------------
+
     uint32_t ver = 0;
-    if (!rdr.readU32(ver)) { rdr.exitChunkPayload(chunk); return false; }
-    if (ver != 1) { rdr.exitChunkPayload(chunk); return false; }
 
-    uint8_t j1 = 0, j2 = 0;
-    if (!rdr.readU8(j1)) { rdr.exitChunkPayload(chunk); return false; }
-    if (!rdr.readU8(j2)) { rdr.exitChunkPayload(chunk); return false; }
+    if (!rdr.readU32(ver))
+        return fail();
 
-    int32_t tmp = 0;
+    if (ver != 1 && ver != 2)
+        return fail();
 
-    // joy1
-    if (!rdr.readI32(tmp)) { rdr.exitChunkPayload(chunk); return false; }
-    joy1Config.up = static_cast<SDL_Scancode>(tmp);
+    // -----------------------------------------
+    // Temporary restoration state
+    // -----------------------------------------
 
-    if (!rdr.readI32(tmp)) { rdr.exitChunkPayload(chunk); return false; }
-    joy1Config.down = static_cast<SDL_Scancode>(tmp);
+    uint8_t j1 = 0;
+    uint8_t j2 = 0;
 
-    if (!rdr.readI32(tmp)) { rdr.exitChunkPayload(chunk); return false; }
-    joy1Config.left = static_cast<SDL_Scancode>(tmp);
+    JoystickMapping savedJoy1 = joy1Config;
+    JoystickMapping savedJoy2 = joy2Config;
 
-    if (!rdr.readI32(tmp)) { rdr.exitChunkPayload(chunk); return false; }
-    joy1Config.right = static_cast<SDL_Scancode>(tmp);
+    PaddlesMapping savedPaddles1 = paddlesConfig[0];
+    PaddlesMapping savedPaddles2 = paddlesConfig[1];
 
-    if (!rdr.readI32(tmp)) { rdr.exitChunkPayload(chunk); return false; }
-    joy1Config.fire = static_cast<SDL_Scancode>(tmp);
+    uint8_t savedActiveMousePort = 0;
 
-    // joy2
-    if (!rdr.readI32(tmp)) { rdr.exitChunkPayload(chunk); return false; }
-    joy2Config.up = static_cast<SDL_Scancode>(tmp);
+    double savedSensitivity = 1.0;
+    double savedDeltaX = 0.0;
+    double savedDeltaY = 0.0;
 
-    if (!rdr.readI32(tmp)) { rdr.exitChunkPayload(chunk); return false; }
-    joy2Config.down = static_cast<SDL_Scancode>(tmp);
+    std::unique_ptr<ControlPortDevice> savedDevice1;
+    std::unique_ptr<ControlPortDevice> savedDevice2;
 
-    if (!rdr.readI32(tmp)) { rdr.exitChunkPayload(chunk); return false; }
-    joy2Config.left = static_cast<SDL_Scancode>(tmp);
+    // -----------------------------------------
+    // Read validated SDL scancode
+    // -----------------------------------------
 
-    if (!rdr.readI32(tmp)) { rdr.exitChunkPayload(chunk); return false; }
-    joy2Config.right = static_cast<SDL_Scancode>(tmp);
+    auto readScancode = [&](SDL_Scancode& scancode) -> bool
+    {
+        int32_t value = 0;
 
-    if (!rdr.readI32(tmp)) { rdr.exitChunkPayload(chunk); return false; }
-    joy2Config.fire = static_cast<SDL_Scancode>(tmp);
+        if (!rdr.readI32(value))
+            return false;
 
-    setJoystickConfig(1, joy1Config);
-    setJoystickConfig(2, joy2Config);
+        if (value < 0 || value >= static_cast<int32_t>(SDL_SCANCODE_COUNT))
+            return false;
 
-    setJoystickAttached(1, j1 != 0);
-    setJoystickAttached(2, j2 != 0);
+        scancode = static_cast<SDL_Scancode>(value);
 
-    clearPortPad(1);
-    clearPortPad(2);
+        return true;
+    };
 
-    if (pad1 && joystick2Attached)
-        assignPadToPort(pad1, 2);
+    // -----------------------------------------
+    // Legacy joystick attachment flags
+    // -----------------------------------------
 
-    if (pad2 && joystick1Attached)
-        assignPadToPort(pad2, 1);
+    if (!rdr.readU8(j1))
+        return fail();
+
+    if (!rdr.readU8(j2))
+        return fail();
+
+    if (j1 > 1 || j2 > 1)
+        return fail();
+
+    // -----------------------------------------
+    // Joystick mappings
+    // -----------------------------------------
+
+    auto readJoystickMapping = [&](JoystickMapping& cfg) -> bool
+    {
+        return
+            readScancode(cfg.up) &&
+            readScancode(cfg.down) &&
+            readScancode(cfg.left) &&
+            readScancode(cfg.right) &&
+            readScancode(cfg.fire);
+    };
+
+    if (!readJoystickMapping(savedJoy1))
+        return fail();
+
+    if (!readJoystickMapping(savedJoy2))
+        return fail();
+
+    // -----------------------------------------
+    // Version 1 compatibility
+    // -----------------------------------------
+
+    if (ver == 1)
+    {
+        // Version 1 contains joystick attachment
+        // flags, but no internal peripheral state.
+
+        if (j1 != 0)
+            savedDevice1 = std::make_unique<Joystick>(1);
+
+        if (j2 != 0)
+            savedDevice2 = std::make_unique<Joystick>(2);
+    }
+
+    // -----------------------------------------
+    // Version 2 peripheral state
+    // -----------------------------------------
+
+    if (ver == 2)
+    {
+        auto readPaddlesMapping = [&](PaddlesMapping& cfg) -> bool
+        {
+            return
+                readScancode(cfg.decreaseX) &&
+                readScancode(cfg.increaseX) &&
+                readScancode(cfg.decreaseY) &&
+                readScancode(cfg.increaseY) &&
+                readScancode(cfg.buttonX) &&
+                readScancode(cfg.buttonY);
+        };
+
+        if (!readPaddlesMapping(savedPaddles1))
+            return fail();
+
+        if (!readPaddlesMapping(savedPaddles2))
+            return fail();
+
+        // -------------------------------------
+        // Host mouse configuration
+        // -------------------------------------
+
+        if (!rdr.readU8(savedActiveMousePort))
+            return fail();
+
+        if (savedActiveMousePort > 2)
+            return fail();
+
+        if (!rdr.readF64(savedSensitivity))
+            return fail();
+
+        if (!rdr.readF64(savedDeltaX))
+            return fail();
+
+        if (!rdr.readF64(savedDeltaY))
+            return fail();
+
+        // Validate floating-point values.
+
+        if (!std::isfinite(savedSensitivity) || !std::isfinite(savedDeltaX) || !std::isfinite(savedDeltaY))
+            return fail();
+
+        if (savedSensitivity < static_cast<double>(0.1f) || savedSensitivity > 5.0)
+            return fail();
+
+        // Fractional movement must be within
+        // the range (-1.0, +1.0).
+
+        if (std::abs(savedDeltaX) >= 1.0 || std::abs(savedDeltaY) >= 1.0)
+            return fail();
+
+        // -------------------------------------
+        // Restore devices into temporary objects
+        // -------------------------------------
+
+        if (!readControlPortState(rdr, 1, savedDevice1))
+            return fail();
+
+        if (!readControlPortState(rdr, 2, savedDevice2))
+            return fail();
+
+        // -------------------------------------
+        // Validate device configuration
+        // -------------------------------------
+
+        auto isMouse = [](const std::unique_ptr<ControlPortDevice>& device)
+        {
+            return device && device->getDeviceType() == ControlPortDeviceType::Mouse1351;
+        };
+
+        auto isJoystick = [](const std::unique_ptr<ControlPortDevice>& device)
+        {
+            return device && device->getDeviceType() == ControlPortDeviceType::Joystick;
+        };
+
+        // Ensure legacy flags match the new
+        // authoritative device identifiers.
+
+        if ((j1 != 0) != isJoystick(savedDevice1))
+            return fail();
+
+        if ((j2 != 0) != isJoystick(savedDevice2))
+            return fail();
+
+        // Active mouse port must contain a mouse.
+
+        if (savedActiveMousePort == 1 && !isMouse(savedDevice1))
+            return fail();
+
+        if (savedActiveMousePort == 2 && !isMouse(savedDevice2))
+            return fail();
+    }
+
+    // -----------------------------------------
+    // Validate complete chunk consumption
+    // -----------------------------------------
+
+    if (rdr.cursor() != chunk.payloadOffset + chunk.length)
+        return fail();
 
     rdr.exitChunkPayload(chunk);
+
+    // =========================================
+    // All serialized data has been validated.
+    // Apply the restored configuration.
+    // =========================================
+
+    setJoystickConfig(1, savedJoy1);
+    setJoystickConfig(2, savedJoy2);
+
+    setPaddlesConfig(0, savedPaddles1);
+    setPaddlesConfig(1, savedPaddles2);
+
+    // Restore physical control port peripherals.
+
+    restoreControlPortDevice(1, std::move(savedDevice1));
+    restoreControlPortDevice(2, std::move(savedDevice2));
+
+    // Restore host mouse configuration directly.
+    // Do not use setActiveMousePort() here because
+    // it resets buttons and fractional movement.
+
+    activeMousePort = static_cast<int>(savedActiveMousePort);
+    mouseSensitivity = static_cast<float>(savedSensitivity);
+    mouseDeltaX = static_cast<float>(savedDeltaX);
+    mouseDeltaY = static_cast<float>(savedDeltaY);
+
+    // -----------------------------------------
+    // Restore host gamepad routing
+    // -----------------------------------------
+
+    // Match the existing default gamepad routing.
+    // Do not replace restored mice or paddles.
+
+    if (pad1 && joystick2Attached)
+        portPadId[2] = getInstanceId(pad1);
+
+    if (pad2 && joystick1Attached)
+        portPadId[1] = getInstanceId(pad2);
+
     return true;
 }
 
@@ -836,4 +1073,111 @@ std::string InputManager::dumpMouseState(int port) const
         dumpPort(2);
 
     return oss.str();
+}
+
+void InputManager::saveControlPortState(StateWriter& wrtr, const ControlPort& controlPort) const
+{
+    const ControlPortDeviceType type = controlPort.getDeviceType();
+    wrtr.writeU8(static_cast<uint8_t>(type));
+    controlPort.saveDeviceState(wrtr);
+}
+
+bool InputManager::readControlPortState(StateReader& rdr, int port, std::unique_ptr<ControlPortDevice>& device)
+{
+    uint8_t savedType = 0;
+
+    if (!rdr.readU8(savedType))
+        return false;
+
+    const auto type = static_cast<ControlPortDeviceType>(savedType);
+
+    std::unique_ptr<ControlPortDevice> restoredDevice;
+
+    switch (type)
+    {
+        case ControlPortDeviceType::None:
+            device.reset();
+            return true;
+
+        case ControlPortDeviceType::Joystick:
+            restoredDevice = std::make_unique<Joystick>(port);
+            break;
+
+        case ControlPortDeviceType::Paddles:
+            restoredDevice = std::make_unique<Paddles>(port);
+            break;
+
+        case ControlPortDeviceType::Mouse1351:
+            restoredDevice = std::make_unique<Mouse1351>(port);
+            break;
+
+        default:
+            // Unknown or unsupported peripheral.
+            return false;
+    }
+
+    // Deserialize before attaching to the machine.
+    if (!restoredDevice->loadState(rdr))
+        return false;
+
+    device = std::move(restoredDevice);
+
+    return true;
+}
+
+void InputManager::restoreControlPortDevice(int port, std::unique_ptr<ControlPortDevice> device)
+{
+    if (port != 1 && port != 2)
+        return;
+
+    auto& controlPort = (port == 1) ? controlPort1 : controlPort2;
+    auto& joystick = (port == 1) ? joy1 : joy2;
+    auto& paddles = (port == 1) ? paddles1 : paddles2;
+    auto& mouse = (port == 1) ? mouse1 : mouse2;
+    auto& joystickAttached = (port == 1) ? joystick1Attached : joystick2Attached;
+
+    // Disconnect before destroying existing devices.
+    controlPort.detachDevice();
+
+    clearPortPad(port);
+
+    joystick.reset();
+    paddles.reset();
+    mouse.reset();
+
+    joystickAttached = false;
+    paddlesAttached[port - 1] = false;
+
+    // Nothing was attached in the saved state.
+    if (!device)
+        return;
+
+    switch (device->getDeviceType())
+    {
+        case ControlPortDeviceType::Joystick:
+        {
+            joystick.reset(static_cast<Joystick*>(device.release()));
+            controlPort.attachDevice(joystick.get());
+            joystickAttached = true;
+            break;
+        }
+
+        case ControlPortDeviceType::Paddles:
+        {
+            paddles.reset(static_cast<Paddles*>(device.release()));
+            controlPort.attachDevice(paddles.get());
+            paddlesAttached[port - 1] = true;
+            break;
+        }
+
+        case ControlPortDeviceType::Mouse1351:
+        {
+            mouse.reset(static_cast<Mouse1351*>(device.release()));
+            controlPort.attachDevice(mouse.get());
+            break;
+        }
+
+        default:
+            break;
+    }
 }

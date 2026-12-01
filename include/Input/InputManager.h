@@ -156,6 +156,11 @@ class InputManager
         Mouse1351* getActiveMouse() const;
         bool handleMouseEvent(const SDL_Event& ev);
         void releaseMouseButtons();
+
+        // Save state helpers
+        void saveControlPortState(StateWriter& wrtr, const ControlPort& controlPort) const;
+        bool readControlPortState(StateReader& rdr, int port, std::unique_ptr<ControlPortDevice>& device);
+        void restoreControlPortDevice(int port, std::unique_ptr<ControlPortDevice> device);
 };
 
 #endif // INPUTMANAGER_H
