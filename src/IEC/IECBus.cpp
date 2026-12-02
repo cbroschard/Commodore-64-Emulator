@@ -681,11 +681,44 @@ void IECBus::tick(uint64_t cyclesPassed)
             if (!drive)
                 continue;
 
-            // Preserve existing drive timing behavior.
-            drive->tick(1);
+            // Independent clock scheduling for the 1581.
+            if (drive->getDriveModel() == DriveModel::D1581)
+            {
+                double& accumulator =
+                    driveCycleAccumulators[peripheral];
 
-            updateSrqLine();
-            recalcAndNotify();
+                accumulator += drive->clockHz() / hostCpuHz;
+
+                while (accumulator >= 1.0)
+                {
+                    if (drive->isBreakpointHit() ||
+                        drive->isWatchpointHit())
+                    {
+                        return;
+                    }
+
+                    accumulator -= 1.0;
+
+                    drive->tick(1);
+
+                    updateSrqLine();
+                    recalcAndNotify();
+
+                    if (drive->isBreakpointHit() ||
+                        drive->isWatchpointHit())
+                    {
+                        return;
+                    }
+                }
+            }
+            else
+            {
+                // Preserve existing timing for all other drives.
+                drive->tick(1);
+
+                updateSrqLine();
+                recalcAndNotify();
+            }
         }
     }
 
