@@ -233,10 +233,8 @@ static void dumpDriveCIARegisters(const DriveCIABase* cia, const std::string& na
     // Recent IEC writes
     oss << "\n  Last IEC writes:\n";
 
-    for (int i = 0; i < 8; ++i)
+    for (const auto& w : iec.writeHistory)
     {
-        const auto& w = iec.writeHistory[i];
-
         if (!w.valid)
             continue;
 
@@ -253,10 +251,8 @@ static void dumpDriveCIARegisters(const DriveCIABase* cia, const std::string& na
     // Recent IEC reads
     oss << "\n  Last IEC reads:\n";
 
-    for (int i = 0; i < 8; ++i)
+    for (const auto& r : iec.readHistory)
     {
-        const auto& r = iec.readHistory[i];
-
         if (!r.valid)
             continue;
 
@@ -264,8 +260,21 @@ static void dumpDriveCIARegisters(const DriveCIABase* cia, const std::string& na
             << " return=$" << hex4(r.retTarget)
             << " $" << hex4(r.address)
             << " reg=" << int(r.reg)
-            << " value=$" << hex2(r.value)
-            << "\n";
+            << " value=$" << hex2(r.value);
+
+        if (r.timingAvailable)
+        {
+            oss << " cycle=" << r.cycle
+                << " PRB=$" << hex2(r.portB)
+                << " DDR=$" << hex2(r.ddrB)
+                << " PINS=$" << hex2(r.rawPins)
+                << " ATN=" << (r.atnLow ? "L" : "H")
+                << " CLK=" << (r.clkLow ? "L" : "H")
+                << " DATA=" << (r.dataLow ? "L" : "H")
+                << " SRQ=" << (r.srqLow ? "L" : "H");
+        }
+
+        oss << "\n";
     }
 
     // Repeated-read diagnostics

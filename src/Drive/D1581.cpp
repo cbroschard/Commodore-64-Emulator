@@ -345,18 +345,17 @@ void D1581::unloadDisk()
 
 void D1581::forceSyncIEC()
 {
-    if (!iecBus) return;
+    if (!iecBus)
+        return;
 
-    const bool newAtnLow  = !iecBus->readAtnLine();
-    const bool newClkLow  = !iecBus->readClkLine();
-    const bool newDataLow = !iecBus->readDataLine();
+    atnLineLow  = !iecBus->readAtnLine();
+    clkLineLow  = !iecBus->readClkLine();
+    dataLineLow = !iecBus->readDataLine();
 
-    atnLineLow  = newAtnLow;
-    clkLineLow  = newClkLow;
-    dataLineLow = newDataLow;
+    const bool srqInLow = !iecBus->readSrqLine();
 
     d1581mem.getCIA().primeAtnLevel(atnLineLow);
-    d1581mem.getCIA().setIECInputs(atnLineLow, clkLineLow, dataLineLow, srqAsserted);
+    d1581mem.getCIA().setIECInputs(atnLineLow, clkLineLow, dataLineLow, srqInLow);
 }
 
 void D1581::atnChanged(bool atnLow)
@@ -799,9 +798,9 @@ void D1581::syncLiveIECInputs()
     atnLineLow  = !iecBus->readAtnLine();
     clkLineLow  = !iecBus->readClkLine();
     dataLineLow = !iecBus->readDataLine();
-    srqAsserted = !iecBus->readSrqLine();
+    const bool srqInLow = !iecBus->readSrqLine();
 
-    d1581mem.getCIA().setIECInputs(atnLineLow, clkLineLow, dataLineLow, srqAsserted);
+    d1581mem.getCIA().setIECInputs(atnLineLow, clkLineLow, dataLineLow, srqInLow);
 }
 
 void D1581::executeCPUCycle()

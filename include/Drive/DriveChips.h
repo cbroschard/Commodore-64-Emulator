@@ -58,12 +58,29 @@ class DriveCIABase
             struct ciaIECReadHistoryEntry
             {
                 bool valid = false;
+
                 uint16_t pc = 0xFFFF;
                 uint16_t retTarget = 0xFFFF;
                 uint16_t address = 0;
+
                 uint8_t reg = 0;
                 uint8_t value = 0;
+
+                bool timingAvailable = false;
+                uint64_t cycle = 0;
+
+                uint8_t portB = 0;
+                uint8_t ddrB = 0;
+                uint8_t rawPins = 0;
+
+                bool atnLow = false;
+                bool clkLow = false;
+                bool dataLow = false;
+                bool srqLow = false;
             };
+
+            static constexpr uint32_t IEC_WRITE_HISTORY_CAPACITY = 16;
+            static constexpr uint32_t IEC_READ_HISTORY_CAPACITY = 256;
 
             struct ciaIECDecodeView
             {
@@ -93,8 +110,8 @@ class DriveCIABase
                 bool finalDataLow = false;
                 bool finalClkLow = false;
 
-                ciaIECWriteHistoryEntry writeHistory[8]{};
-                ciaIECReadHistoryEntry readHistory[8]{};
+                ciaIECWriteHistoryEntry writeHistory[IEC_WRITE_HISTORY_CAPACITY]{};
+                ciaIECReadHistoryEntry readHistory[IEC_READ_HISTORY_CAPACITY]{};
 
                 uint32_t sameReadCount = 0;
                 uint8_t lastReadValue = 0xFF;

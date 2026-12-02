@@ -29,8 +29,6 @@ class D1581CIA : public DriveCIA
 
         void primeAtnLevel(bool atnLow);
 
-        inline uint8_t samplePortBPins() const { return makePortBPins(); }
-
         // ML Monitor
         ciaIECDecodeView getIECDecodeView() const override;
         inline void recordDebugCIAWrite(uint16_t pc, uint16_t retTarget, uint16_t address, uint8_t reg, uint8_t value)
@@ -87,27 +85,8 @@ class D1581CIA : public DriveCIA
 
         D1581* drive() const;
 
-        struct IECWriteTrace
-        {
-            bool valid = false;
-            uint16_t pc = 0;
-            uint16_t retTarget = 0xFFFF;
-            uint16_t address = 0;
-            uint8_t reg = 0;
-            uint8_t value = 0;
-            uint8_t prAfter = 0;
-            uint8_t ddrAfter = 0;
-        };
-
-        struct IECReadTrace
-        {
-            bool valid = false;
-            uint16_t pc = 0;
-            uint16_t retTarget = 0;
-            uint16_t address = 0;
-            uint8_t reg = 0;
-            uint8_t value = 0;
-        };
+        using IECReadTrace = DriveCIABase::ciaIECReadHistoryEntry;
+        using IECWriteTrace = DriveCIABase::ciaIECWriteHistoryEntry;
 
         struct IECOutputDecode
         {
@@ -121,11 +100,13 @@ class D1581CIA : public DriveCIA
 
         IECOutputDecode decodeIECOutputs() const;
 
-        IECWriteTrace iecWriteHistory[16]{};
-        uint8_t iecWriteHistoryPos = 0;
+        IECWriteTrace iecWriteHistory[IEC_WRITE_HISTORY_CAPACITY]{};
 
-        IECReadTrace iecReadHistory[8]{};
-        uint8_t iecReadHistoryPos = 0;
+        uint32_t iecWriteHistoryPos = 0;
+
+        IECReadTrace iecReadHistory[IEC_READ_HISTORY_CAPACITY]{};
+
+        uint32_t iecReadHistoryPos = 0;
 
         uint8_t lastReadValue = 0xFF;
         uint32_t sameReadCount = 0;

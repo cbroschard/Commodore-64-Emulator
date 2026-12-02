@@ -36,48 +36,68 @@ void D1581CIA::reset()
 
     setPortAPins(0xFF);
     setPortBPins(0xFF);
+
+    // Clear IEC diagnostic history.
+    for (auto& entry : iecWriteHistory)
+        entry = {};
+
+    for (auto& entry : iecReadHistory)
+        entry = {};
+
+    iecWriteHistoryPos = 0;
+    iecReadHistoryPos = 0;
+
+    lastReadValue = 0xFF;
+    sameReadCount = 0;
 }
 
 void D1581CIA::setIECInputs(bool atnLow, bool clkLow, bool dataLow, bool srqLow)
 {
-    const bool oldAtnLow = iecAtnInLow;
-    const bool atnChanged = (atnLow != oldAtnLow);
+    const bool atnChanged = (atnLow != iecAtnInLow);
 
+    // Update cached electrical input states.
     iecAtnInLow  = atnLow;
     iecClkInLow  = clkLow;
     iecDataInLow = dataLow;
     iecSrqInLow  = srqLow;
 
+    // ATN drives the CIA FLAG input.
     if (atnChanged)
     {
-        const bool falling = (!lastAtnLow &&  iecAtnInLow);
-        const bool rising  = ( lastAtnLow && !iecAtnInLow);
-
-        if (falling)
+        if (!lastAtnLow && iecAtnInLow)
             setFlagLine(false);
-        else if (rising)
+        else if (lastAtnLow && !iecAtnInLow)
             setFlagLine(true);
 
         lastAtnLow = iecAtnInLow;
     }
 
+    // Update hardware serial inputs.
     setSPLine(!iecDataInLow);
     setCNTLine(!iecSrqInLow);
 
-    refreshIECPortState();
+    // Input changes must always reach the CIA pins,
+    // even during an output update.
+    updateInputPins();
+
+    // ATN can affect the hardware acknowledgment
+    // circuitry and therefore the DATA output.
+    if (atnChanged)
+        refreshIECPortState();
 }
 
 void D1581CIA::refreshIECPortState()
 {
-    if (updating)
-        return;
+    if (!updating)
+    {
+        updating = true;
+        applyIECOutputs();
+        updating = false;
+    }
 
-    updating = true;
-
-    applyIECOutputs();
+    // Input refresh must not be suppressed
+    // by the output recursion guard.
     updateInputPins();
-
-    updating = false;
 }
 
 void D1581CIA::primeAtnLevel(bool atnLow)
@@ -286,30 +306,18 @@ DriveCIABase::ciaIECDecodeView D1581CIA::getIECDecodeView() const
     v.finalDataLow = v.atnAckDataLow || v.datOutAssertLow;
     v.finalClkLow  = v.clkOutAssertLow;
 
-    for (int i = 0; i < 8; ++i)
+    // Copy write history in chronological order.
+    for (uint32_t i = 0; i < IEC_WRITE_HISTORY_CAPACITY; ++i)
     {
-        const int src = (iecWriteHistoryPos + i) & 7;
-
-        v.writeHistory[i].valid = iecWriteHistory[src].valid;
-        v.writeHistory[i].pc = iecWriteHistory[src].pc;
-        v.writeHistory[i].retTarget = iecWriteHistory[src].retTarget;
-        v.writeHistory[i].address = iecWriteHistory[src].address;
-        v.writeHistory[i].reg = iecWriteHistory[src].reg;
-        v.writeHistory[i].value = iecWriteHistory[src].value;
-        v.writeHistory[i].prAfter = iecWriteHistory[src].prAfter;
-        v.writeHistory[i].ddrAfter = iecWriteHistory[src].ddrAfter;
+        const uint32_t src = (iecWriteHistoryPos + i) % IEC_WRITE_HISTORY_CAPACITY;
+        v.writeHistory[i] = iecWriteHistory[src];
     }
 
-    for (int i = 0; i < 8; ++i)
+    // Copy read history in chronological order.
+    for (uint32_t i = 0; i < IEC_READ_HISTORY_CAPACITY; ++i)
     {
-        const int src = (iecReadHistoryPos + i) & 7;
-
-        v.readHistory[i].valid = iecReadHistory[src].valid;
-        v.readHistory[i].address = iecReadHistory[src].address;
-        v.readHistory[i].reg = iecReadHistory[src].reg;
-        v.readHistory[i].value = iecReadHistory[src].value;
-        v.readHistory[i].pc = iecReadHistory[src].pc;
-        v.readHistory[i].retTarget = iecReadHistory[src].retTarget;
+        const uint32_t src = (iecReadHistoryPos + i) % IEC_READ_HISTORY_CAPACITY;
+        v.readHistory[i] = iecReadHistory[src];
     }
 
     v.sameReadCount = sameReadCount;
@@ -363,7 +371,7 @@ void D1581CIA::recordIECWrite(uint16_t pc, uint16_t retTarget, uint16_t address,
     e.prAfter = getPortBOutputRegister();
     e.ddrAfter = getDDRB();
 
-    iecWriteHistoryPos = static_cast<uint8_t>((iecWriteHistoryPos + 1) & 15);
+    iecWriteHistoryPos = (iecWriteHistoryPos + 1) % IEC_WRITE_HISTORY_CAPACITY;
 }
 
 void D1581CIA::recordDebugCIARead(uint16_t pc, uint16_t retTarget, uint16_t address, uint8_t reg, uint8_t value)
@@ -378,6 +386,9 @@ void D1581CIA::recordDebugCIARead(uint16_t pc, uint16_t retTarget, uint16_t addr
 
     IECReadTrace& e = iecReadHistory[iecReadHistoryPos];
 
+    // Clear previously recorded data in this slot.
+    e = {};
+
     e.valid = true;
     e.pc = pc;
     e.retTarget = retTarget;
@@ -385,5 +396,34 @@ void D1581CIA::recordDebugCIARead(uint16_t pc, uint16_t retTarget, uint16_t addr
     e.reg = reg;
     e.value = value;
 
-    iecReadHistoryPos = static_cast<uint8_t>((iecReadHistoryPos + 1) & 7);
+    // CIA register and electrical pin state.
+    e.portB = getPortBOutputRegister();
+    e.ddrB = getDDRB();
+    e.rawPins = getPortBPinsDebug();
+
+    // Default to cached IEC inputs.
+    e.atnLow = iecAtnInLow;
+    e.clkLow = iecClkInLow;
+    e.dataLow = iecDataInLow;
+    e.srqLow = iecSrqInLow;
+
+    // Capture resolved electrical bus levels.
+    if (auto* d = drive())
+    {
+        e.atnLow = d->getAtnLineLow();
+        e.clkLow = d->getClkLineLow();
+        e.dataLow = d->getDataLineLow();
+
+        if (d->iecBus)
+            e.srqLow = !d->iecBus->readSrqLine();
+
+        if (auto* cpu = d->getDriveCPU())
+        {
+            e.cycle = cpu->getCycleDebugState().totalCycles;
+            e.timingAvailable = true;
+        }
+    }
+
+    // Advance circular buffer.
+    iecReadHistoryPos = (iecReadHistoryPos + 1) % IEC_READ_HISTORY_CAPACITY;
 }
