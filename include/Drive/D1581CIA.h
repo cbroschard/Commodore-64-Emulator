@@ -29,6 +29,8 @@ class D1581CIA : public DriveCIA
 
         void primeAtnLevel(bool atnLow);
 
+        inline uint8_t samplePortBPins() const { return makePortBPins(); }
+
         // ML Monitor
         ciaIECDecodeView getIECDecodeView() const override;
         inline void recordDebugCIAWrite(uint16_t pc, uint16_t retTarget, uint16_t address, uint8_t reg, uint8_t value)

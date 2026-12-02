@@ -16,6 +16,7 @@
 #include "Drive/D4040Mechanism.h"
 #include "Drive/D4040Memory.h"
 #include "Drive/Drive.h"
+#include "Common/ExecutionHistory.h"
 #include "Drive/IDriveIndicatorView.h"
 #include "Drive/IDrivePositionView.h"
 #include "Drive/IDriveUiView.h"
@@ -143,6 +144,8 @@ class D4040 : public Drive, public IDriveIndicatorView, public IDrivePositionVie
         D4040Bus d4040Bus6504;
         CPU driveCPU;
         CPU controllerCPU;
+        ExecutionHistory dosExecutionHistory{4096};
+        ExecutionHistory controllerExecutionHistory{4096};
         GCRCodec gcrCodec;
         IEEE488Device ieee488Device;
         IRQLine driveIRQ;

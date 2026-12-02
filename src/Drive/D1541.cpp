@@ -39,6 +39,12 @@ D1541::D1541(int deviceNumber, const std::string& loRom, const std::string& hiRo
     d1541Bus.attachMemoryInstance(&d1541mem);
 
     driveCPU.attachCPUBusInstance(&d1541Bus);
+
+    driveCPU.attachExecutionHistoryInstance(&executionHistory);
+
+    // Disabled by default to minimize overhead.
+    executionHistory.setEnabled(false);
+
     driveCPU.attachIRQLineInstance(&IRQ);
 
     if (!d1541mem.initialize(loRom, hiRom))
@@ -296,6 +302,8 @@ void D1541::reset()
 
     d1541mem.reset();
     driveCPU.reset();
+
+    executionHistory.clear();
 
     // UI activity
     uiTrack                     = currentTrack;

@@ -10,10 +10,10 @@
 
 #include <array>
 #include <vector>
-
 #include "Drive/D1541Bus.h"
 #include "Drive/Drive.h"
 #include "Drive/D1541Memory.h"
+#include "Common/ExecutionHistory.h"
 #include "Drive/IDriveIndicatorView.h"
 #include "Drive/IDrivePositionView.h"
 #include "Drive/IDriveUiView.h"
@@ -185,6 +185,7 @@ class D1541 : public Drive, public IECDevice, public IECDriveDiagnostics, public
         D1541Bus d1541Bus;
         D1541Memory d1541mem;
         CPU driveCPU;
+        ExecutionHistory executionHistory{4096};
         GCRCodec gcrCodec;
         IRQLine IRQ;
 

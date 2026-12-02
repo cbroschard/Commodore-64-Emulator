@@ -45,6 +45,12 @@ D1571::D1571(int deviceNumber, const std::string& romName) :
     d1571mem.attachPeripheralInstance(this);
     d1571Bus.attachMemoryInstance(&d1571mem);
     driveCPU.attachCPUBusInstance(&d1571Bus);
+
+    driveCPU.attachExecutionHistoryInstance(&executionHistory);
+
+    // Disabled by default to minimize overhead.
+    executionHistory.setEnabled(false);
+
     driveCPU.attachIRQLineInstance(&IRQ);
 
     if (!d1571mem.initialize(romName))
@@ -460,6 +466,10 @@ void D1571::reset()
 
     d1571mem.reset();
     driveCPU.reset();
+
+    executionHistory.clear();
+
+    updateIRQ();
 }
 
 void D1571VIA::resetShift()

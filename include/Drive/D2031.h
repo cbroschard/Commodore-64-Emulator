@@ -14,6 +14,7 @@
 #include "Drive/D2031Bus.h"
 #include "Drive/D2031Memory.h"
 #include "Drive/Drive.h"
+#include "Common/ExecutionHistory.h"
 #include "Drive/IDriveIndicatorView.h"
 #include "Drive/IDrivePositionView.h"
 #include "Drive/IDriveUiView.h"
@@ -142,6 +143,7 @@ class D2031 : public Drive, public IDriveIndicatorView, public IDrivePositionVie
         D2031Bus d2031Bus;
         D2031Memory d2031mem;
         CPU driveCPU;
+        ExecutionHistory executionHistory{4096};
         GCRTrackStream gcrTrack;
         GCRCodec gcrCodec;
         IEEE488Device ieee488Device;

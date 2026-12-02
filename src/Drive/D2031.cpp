@@ -14,6 +14,12 @@ D2031::D2031(int deviceNumber, const std::string& loRom, const std::string& hiRo
     d2031mem.attachPeripheralInstance(this);
     d2031Bus.attachMemoryInstance(&d2031mem);
     driveCPU.attachCPUBusInstance(&d2031Bus);
+
+    driveCPU.attachExecutionHistoryInstance(&executionHistory);
+
+    // Disabled by default to minimize overhead.
+    executionHistory.setEnabled(false);
+
     driveCPU.attachIRQLineInstance(&IRQ);
 
     if (!d2031mem.initialize(loRom, hiRom))
@@ -80,6 +86,8 @@ void D2031::reset()
 
     d2031mem.reset();
     driveCPU.reset();
+
+    executionHistory.clear();
 
     updateIRQ();
 }

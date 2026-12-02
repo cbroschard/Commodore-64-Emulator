@@ -31,6 +31,14 @@ D4040::D4040(int deviceNumber, const std::string& fdcROM, const std::string& loR
     controllerCPU.attachCPUBusInstance(&d4040Bus6504);
     controllerCPU.attachIRQLineInstance(&controllerIRQ);
 
+    driveCPU.attachExecutionHistoryInstance(&dosExecutionHistory);
+
+    controllerCPU.attachExecutionHistoryInstance(&controllerExecutionHistory);
+
+    // Disabled by default.
+    dosExecutionHistory.setEnabled(false);
+    controllerExecutionHistory.setEnabled(false);
+
     if (!d4040mem.initialize(fdcROM, loROM, hiROM1, hiROM2))
         throw std::runtime_error("Unable to start drive, ROM not loaded!\n");
 
@@ -76,6 +84,9 @@ void D4040::reset()
 
     // Reset the controller CPU
     controllerCPU.reset();
+
+    dosExecutionHistory.clear();
+    controllerExecutionHistory.clear();
 
     // Refresh motor and stepper signals.
     updateMechanisms();

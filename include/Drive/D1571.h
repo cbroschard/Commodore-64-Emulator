@@ -21,6 +21,7 @@
 #include "Drive/IDriveUiView.h"
 #include "Floppy/Disk.h"
 #include "Floppy/DiskFactory.h"
+#include "Common/ExecutionHistory.h"
 #include "Floppy/G64.h"
 #include "GCR/GCRCodec.h"
 #include "GCR/GCRTrackStream.h"
@@ -192,6 +193,7 @@ class D1571 : public Drive, public IECDevice, public IECDriveDiagnostics, public
         D1571Bus d1571Bus;
         D1571Memory d1571mem;
         CPU driveCPU;
+        ExecutionHistory executionHistory{4096};
         IRQLine IRQ;
 
         // Floppy factory
