@@ -194,8 +194,13 @@ uint8_t CIA2::readPortA()
         {
             const uint16_t pc = cpu->getPC();
 
-            // Only record reads from the KERNAL serial receive loop.
-            if (pc >= 0xEE5A && pc <= 0xEE74)
+            // Record KERNAL serial receive activity.
+            const bool kernalReceive = pc >= 0xEE5A && pc <= 0xEE74;
+
+            // Record GEOS fastloader IEC activity.
+            const bool geosFastloader = pc >= 0x97D9 && pc <= 0x98D8;
+
+            if (kernalReceive || geosFastloader)
                 iecBus->recordC64Read(cpu->getTotalCycles(), pc, result);
         }
     }

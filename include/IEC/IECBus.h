@@ -30,7 +30,7 @@ class IECBus
         // State of IEC bus
         enum class State {IDLE, ATTENTION, TALK, LISTEN, UNLISTEN, UNTALK} currentState;
 
-        static constexpr size_t IEC_TRACE_CAPACITY = 4096;
+        static constexpr size_t IEC_TRACE_CAPACITY = 16384;
 
         enum class TraceType
         {

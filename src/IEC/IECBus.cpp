@@ -1199,21 +1199,22 @@ void IECBus::recordTrace(TraceType type, uint64_t cpuCycle, uint16_t pc, int dev
 
 void IECBus::recordC64Read(uint64_t cpuCycle, uint16_t pc, uint8_t value)
 {
-    // Do not let an endless C64 polling loop overwrite the
-    // useful IEC transitions that occurred immediately before it.
+    // Suppress repeated identical polling reads,
+    // but preserve reads from different instructions.
     if (traceCount > 0)
     {
         const size_t capacity = traceHistory.size();
         const size_t lastIndex = (traceWriteIndex + capacity - 1) % capacity;
-
         const TraceEntry& last = traceHistory[lastIndex];
 
         if (last.valid &&
             last.type == TraceType::C64Read &&
+            last.pc == pc &&
             last.value == value &&
             last.atnHigh == busLines.atn &&
             last.clkHigh == busLines.clk &&
-            last.dataHigh == busLines.data)
+            last.dataHigh == busLines.data &&
+            last.srqHigh == line_srqin)
         {
             return;
         }
