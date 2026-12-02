@@ -30,13 +30,16 @@ class IECBus
         // State of IEC bus
         enum class State {IDLE, ATTENTION, TALK, LISTEN, UNLISTEN, UNTALK} currentState;
 
+        static constexpr size_t IEC_TRACE_CAPACITY = 4096;
+
         enum class TraceType
         {
             C64Read,
             C64Output,
             PeripheralClk,
             PeripheralData,
-            BusChange
+            BusChange,
+            DriveCIARead
         };
 
         struct DeviceElectricalSnapshot
@@ -64,9 +67,34 @@ class IECBus
 
             int deviceNumber = -1;
 
+            // Common event ordering
+            uint64_t sequence = 0;
+
+            // Resolved electrical levels
             bool atnHigh = true;
             bool clkHigh = true;
             bool dataHigh = true;
+            bool srqHigh = true;
+
+            // C64 output contributions
+            bool c64AtnLow = false;
+            bool c64ClkLow = false;
+            bool c64DataLow = false;
+
+            // Peripheral output contributions
+            bool peripheralAtnLow = false;
+            bool peripheralClkLow = false;
+            bool peripheralDataLow = false;
+
+            // C64 CIA2 registers
+            bool c64PortValid = false;
+            uint8_t c64PRA = 0;
+            uint8_t c64DDRA = 0;
+
+            // Drive CIA registers
+            uint8_t drivePRB = 0;
+            uint8_t driveDDRB = 0;
+            uint8_t drivePins = 0;
 
             uint8_t value = 0;
         };
@@ -173,12 +201,13 @@ class IECBus
         Drive* getDriveWithWatchpointHit();
 
         // Logging
-        inline const std::array<TraceEntry, 64>& getTraceHistory() const { return traceHistory; }
+        inline const std::array<TraceEntry, IEC_TRACE_CAPACITY>& getTraceHistory() const { return traceHistory; }
         inline size_t getTraceWriteIndex() const { return traceWriteIndex; }
         inline size_t getTraceCount() const { return traceCount; }
 
         void recordC64Read(uint64_t cpuCycle, uint16_t pc, uint8_t value);
-        void recordC64Output(uint64_t cpuCycle, uint16_t pc, uint8_t value);
+        void recordC64Output(uint64_t cpuCycle, uint16_t pc, uint8_t value, uint8_t ddra);
+        void recordDriveCIARead(int deviceNumber, uint64_t cpuCycle, uint16_t pc, uint8_t value, uint8_t prb, uint8_t ddrb, uint8_t pins);
         void clearTraceHistory();
 
         // Compatibility helpers
@@ -228,8 +257,9 @@ class IECBus
         std::vector<Peripheral*> currentListeners;
 
         // Logging
-        std::array<TraceEntry, 64> traceHistory{};
+        std::array<TraceEntry, IEC_TRACE_CAPACITY> traceHistory{};
 
+        uint64_t traceSequence;
         size_t traceWriteIndex;
         size_t traceCount;
 

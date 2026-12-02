@@ -27,6 +27,7 @@ IECBus::IECBus() :
     peripheralDrivesAtnLow(false),
     lastClk(true),
     romControlledIEC(false),
+    traceSequence(0),
     traceWriteIndex(0),
     traceCount(0)
 {
@@ -1136,15 +1137,32 @@ void IECBus::recordTrace(TraceType type, uint64_t cpuCycle, uint16_t pc, int dev
 {
     TraceEntry& e = traceHistory[traceWriteIndex];
 
+    // Clear previously recorded information.
+    e = {};
+
     e.valid = true;
     e.type = type;
     e.cpuCycle = cpuCycle;
     e.pc = pc;
     e.deviceNumber = deviceNumber;
 
+    e.sequence = traceSequence++;
+
+    // Resolved electrical bus levels.
     e.atnHigh = busLines.atn;
     e.clkHigh = busLines.clk;
     e.dataHigh = busLines.data;
+    e.srqHigh = line_srqin;
+
+    // C64 output contributions.
+    e.c64AtnLow = c64DrivesAtnLow;
+    e.c64ClkLow = c64DrivesClkLow;
+    e.c64DataLow = c64DrivesDataLow;
+
+    // Peripheral output contributions.
+    e.peripheralAtnLow = peripheralDrivesAtnLow;
+    e.peripheralClkLow = peripheralDrivesClkLow;
+    e.peripheralDataLow = peripheralDrivesDataLow;
 
     e.value = value;
 
@@ -1179,26 +1197,53 @@ void IECBus::recordC64Read(uint64_t cpuCycle, uint16_t pc, uint8_t value)
     recordTrace(TraceType::C64Read, cpuCycle, pc, -1, value);
 }
 
-void IECBus::recordC64Output(uint64_t cpuCycle, uint16_t pc, uint8_t value)
+void IECBus::recordC64Output(uint64_t cpuCycle, uint16_t pc, uint8_t value, uint8_t ddra)
 {
+    const size_t capacity = traceHistory.size();
+
     if (traceCount > 0)
     {
-        const size_t capacity = traceHistory.size();
         const size_t lastIndex = (traceWriteIndex + capacity - 1) % capacity;
         const TraceEntry& last = traceHistory[lastIndex];
 
         if (last.valid &&
             last.type == TraceType::C64Output &&
-            last.value == value &&
+            last.c64PRA == value &&
+            last.c64DDRA == ddra &&
+            last.c64AtnLow == c64DrivesAtnLow &&
+            last.c64ClkLow == c64DrivesClkLow &&
+            last.c64DataLow == c64DrivesDataLow &&
             last.atnHigh == busLines.atn &&
             last.clkHigh == busLines.clk &&
-            last.dataHigh == busLines.data)
+            last.dataHigh == busLines.data &&
+            last.srqHigh == line_srqin)
         {
             return;
         }
     }
 
     recordTrace(TraceType::C64Output, cpuCycle, pc, -1, value);
+    const size_t index = (traceWriteIndex + capacity - 1) % capacity;
+
+    TraceEntry& e = traceHistory[index];
+
+    e.c64PortValid = true;
+    e.c64PRA = value;
+    e.c64DDRA = ddra;
+}
+
+void IECBus::recordDriveCIARead(int deviceNumber, uint64_t cpuCycle, uint16_t pc, uint8_t value, uint8_t prb, uint8_t ddrb, uint8_t pins)
+{
+    recordTrace(TraceType::DriveCIARead, cpuCycle, pc, deviceNumber, value);
+
+    const size_t capacity = traceHistory.size();
+    const size_t index = (traceWriteIndex + capacity - 1) % capacity;
+
+    TraceEntry& e = traceHistory[index];
+
+    e.drivePRB = prb;
+    e.driveDDRB = ddrb;
+    e.drivePins = pins;
 }
 
 void IECBus::clearTraceHistory()
@@ -1208,4 +1253,5 @@ void IECBus::clearTraceHistory()
 
     traceWriteIndex = 0;
     traceCount = 0;
+    traceSequence = 0;
 }

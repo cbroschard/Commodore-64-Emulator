@@ -738,12 +738,10 @@ void CIA2::recomputeIEC()
     const bool clkReleased  = released(MASK_CLK_OUT);
     const bool dataReleased = released(MASK_DATA_OUT);
 
-    // Apply the new electrical output states first.
     iecBus->setC64IECOutputs(atnReleased, clkReleased, dataReleased);
 
-    // Record the resulting resolved IEC bus state.
     if (CPU* cpu = getCPU())
-        iecBus->recordC64Output(cpu->getTotalCycles(), cpu->getPC(), getPortALatch());
+        iecBus->recordC64Output(cpu->getTotalCycles(), cpu->getPC(), getPortALatch(), getPortADDR());
 
     TraceManager* traceMgr = getTraceManager();
 

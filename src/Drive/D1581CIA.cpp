@@ -7,6 +7,7 @@
 // strictly prohibited without the prior written consent of the author.
 #include "Drive/D1581CIA.h"
 #include "Drive/D1581.h"
+#include "IEC/IECBus.h"
 
 D1581CIA::D1581CIA() :
     parentPeripheral(nullptr),
@@ -421,8 +422,12 @@ void D1581CIA::recordDebugCIARead(uint16_t pc, uint16_t retTarget, uint16_t addr
         {
             e.cycle = cpu->getCycleDebugState().totalCycles;
             e.timingAvailable = true;
+
+            // Record Port B reads in the shared IEC timeline.
+            if (d->iecBus && reg == 1)
+                d->iecBus->recordDriveCIARead(d->getDeviceNumber(), e.cycle, pc, value, e.portB, e.ddrB, e.rawPins);
         }
-    }
+            }
 
     // Advance circular buffer.
     iecReadHistoryPos = (iecReadHistoryPos + 1) % IEC_READ_HISTORY_CAPACITY;
