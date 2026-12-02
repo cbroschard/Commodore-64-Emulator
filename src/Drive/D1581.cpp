@@ -436,13 +436,12 @@ void D1581::onSecondaryAddress(uint8_t sa)
 
 void D1581::updateIRQ()
 {
-    bool ciaIRQ = d1581mem.getCIA().checkIRQActive();
-    bool fdcIRQ = d1581mem.getFDC().checkIRQActive();
+    const bool ciaIRQ = d1581mem.getCIA().checkIRQActive();
 
-    bool any = ciaIRQ || fdcIRQ;
-
-    if (any) irq.raiseIRQ(IRQLine::D1581_IRQ);
-    else irq.clearIRQ(IRQLine::D1581_IRQ);
+    if (ciaIRQ)
+        irq.raiseIRQ(IRQLine::D1581_IRQ);
+    else
+        irq.clearIRQ(IRQLine::D1581_IRQ);
 }
 
 bool D1581::fdcReadSector(uint8_t track, uint8_t sector, uint8_t* buffer, size_t length)
