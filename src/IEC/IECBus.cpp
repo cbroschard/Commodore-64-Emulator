@@ -309,9 +309,6 @@ void IECBus::reset()
     const bool clkLow  = !busLines.clk;
     const bool dataLow = !busLines.data;
 
-    // Reset compatibility mode
-    romControlledIEC = false;
-
     // Synchronize CIA2 first
     if (cia2)
     {
