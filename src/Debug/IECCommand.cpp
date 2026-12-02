@@ -5,7 +5,9 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <algorithm>
 #include <iomanip>
+#include <stdexcept>
 #include "Debug/IECCommand.h"
 #include "Debug/MLMonitor.h"
 #include "Debug/MLMonitorBackend.h"
@@ -65,7 +67,10 @@ Subcommands:
 
   device <n>    Show detailed info for device number <n> (if attached)
 
-  history       Show the most recent IEC timing events
+  history          Show all recorded IEC timing events
+  history <count>  Show the most recent N IEC timing events
+  history clear    Clear IEC timing history
+  history status   Show IEC history utilization
 )";
 }
 
@@ -224,29 +229,107 @@ void IECCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
     {
         const auto& history = iecBus->getTraceHistory();
         const size_t count = iecBus->getTraceCount();
+        const size_t capacity = history.size();
         const size_t writeIndex = iecBus->getTraceWriteIndex();
 
-        std::cout << "IEC history (" << count << " events):\n";
+        size_t requestedCount = count;
 
-        if (count == 0)
+        if (args.size() > 3)
+        {
+            std::cout << "Usage: iec history [count|clear|status]\n";
+            return;
+        }
+
+        if (args.size() >= 3)
+        {
+            const std::string& option = args[2];
+
+            if (option == "clear")
+            {
+                iecBus->clearTraceHistory();
+
+                std::cout << "IEC trace history cleared.\n";
+                return;
+            }
+
+            if (option == "status")
+            {
+                std::cout
+                    << "IEC trace history:\n"
+                    << "  Capacity: " << capacity << "\n"
+                    << "  Recorded: " << count << "\n"
+                    << "  Available: " << (capacity - count) << "\n"
+                    << "  Write index: " << writeIndex << "\n";
+
+                return;
+            }
+
+            try
+            {
+                size_t parsed = 0;
+
+                if (option.empty() ||
+                    option.find_first_not_of("0123456789")
+                        != std::string::npos)
+                {
+                    throw std::invalid_argument("count");
+                }
+
+                const auto n = std::stoull(option, &parsed);
+
+                if (parsed != option.size() || n == 0)
+                    throw std::invalid_argument("count");
+
+                requestedCount = static_cast<size_t>(
+                    std::min<unsigned long long>(n, count));
+            }
+            catch (...)
+            {
+                std::cout
+                    << "Usage: iec history [count|clear|status]\n";
+
+                return;
+            }
+        }
+
+        std::cout << "IEC history ("
+                  << requestedCount << " of "
+                  << count << " events):\n";
+
+        if (requestedCount == 0)
         {
             std::cout << "  No events recorded.\n";
             return;
         }
 
-        const size_t capacity = history.size();
+        const size_t start = (writeIndex + capacity - requestedCount) % capacity;
 
-        const size_t start =
-            (writeIndex + capacity - count) % capacity;
+        // Resolved electrical wire level.
+        auto hl = [](bool high)
+        {
+            return high ? 'H' : 'L';
+        };
 
-        for (size_t i = 0; i < count; ++i)
+        // Individual driver contribution.
+        auto driver = [](bool low)
+        {
+            return low ? 'L' : 'R';
+        };
+
+        std::cout
+            << "  Bus: H=high, L=low\n"
+            << "  Drivers: R=released, L=pulling low\n"
+            << "  Cycles are local to the source CPU.\n"
+            << "  SEQ identifies chronological event order.\n\n";
+
+        for (size_t i = 0; i < requestedCount; ++i)
         {
             const auto& e = history[(start + i) % capacity];
 
             if (!e.valid)
                 continue;
 
-            const char* type = "?";
+            const char* type = "UNKNOWN";
 
             switch (e.type)
             {
@@ -269,29 +352,55 @@ void IECCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
                 case IECBus::TraceType::BusChange:
                     type = "BUS";
                     break;
+
+                case IECBus::TraceType::DriveCIARead:
+                    type = "DRV CIA READ";
+                    break;
             }
 
             std::cout
-                << "  " << type
-                << " cyc=" << std::dec << e.cpuCycle
-                << " PC=$"
-                << std::hex << std::uppercase
-                << std::setw(4) << std::setfill('0')
-                << e.pc
                 << std::dec
-                << std::setfill(' ');
+                << "  SEQ=" << e.sequence
+                << " " << type;
 
-            if (e.deviceNumber >= 0)
+            // CPU timestamps are meaningful for CPU-originated
+            // events, not generic electrical bus changes.
+            if (e.type == IECBus::TraceType::C64Read ||
+                e.type == IECBus::TraceType::C64Output ||
+                e.type == IECBus::TraceType::DriveCIARead)
             {
                 std::cout
-                    << " dev="
-                    << e.deviceNumber;
+                    << " cyc=" << e.cpuCycle
+                    << " PC=$"
+                    << std::hex << std::uppercase
+                    << std::setw(4) << std::setfill('0')
+                    << e.pc
+                    << std::dec << std::setfill(' ');
             }
 
+            if (e.deviceNumber >= 0)
+                std::cout << " dev=" << e.deviceNumber;
+
+            // Resolved bus levels.
             std::cout
-                << " ATN=" << (e.atnHigh ? 'H' : 'L')
-                << " CLK=" << (e.clkHigh ? 'H' : 'L')
-                << " DATA=" << (e.dataHigh ? 'H' : 'L');
+                << " ATN=" << hl(e.atnHigh)
+                << " CLK=" << hl(e.clkHigh)
+                << " DATA=" << hl(e.dataHigh)
+                << " SRQ=" << hl(e.srqHigh);
+
+            // C64-side electrical contributions.
+            std::cout
+                << " C64[A=" << driver(e.c64AtnLow)
+                << " C=" << driver(e.c64ClkLow)
+                << " D=" << driver(e.c64DataLow)
+                << "]";
+
+            // Peripheral-side electrical contributions.
+            std::cout
+                << " PER[A=" << driver(e.peripheralAtnLow)
+                << " C=" << driver(e.peripheralClkLow)
+                << " D=" << driver(e.peripheralDataLow)
+                << "]";
 
             if (e.type == IECBus::TraceType::C64Read)
             {
@@ -299,12 +408,48 @@ void IECCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
                     << " DD00=$"
                     << std::hex << std::uppercase
                     << std::setw(2) << std::setfill('0')
-                    << static_cast<unsigned>(e.value)
-                    << std::dec
-                    << std::setfill(' ');
+                    << static_cast<unsigned>(e.value);
             }
 
-            std::cout << "\n";
+            if (e.type == IECBus::TraceType::C64Output &&
+                e.c64PortValid)
+            {
+                std::cout
+                    << " PRA=$"
+                    << std::hex << std::uppercase
+                    << std::setw(2) << std::setfill('0')
+                    << static_cast<unsigned>(e.c64PRA)
+
+                    << " DDRA=$"
+                    << std::setw(2)
+                    << static_cast<unsigned>(e.c64DDRA);
+            }
+
+            if (e.type == IECBus::TraceType::DriveCIARead)
+            {
+                std::cout
+                    << " READ=$"
+                    << std::hex << std::uppercase
+                    << std::setw(2) << std::setfill('0')
+                    << static_cast<unsigned>(e.value)
+
+                    << " PRB=$"
+                    << std::setw(2)
+                    << static_cast<unsigned>(e.drivePRB)
+
+                    << " DDRB=$"
+                    << std::setw(2)
+                    << static_cast<unsigned>(e.driveDDRB)
+
+                    << " PINS=$"
+                    << std::setw(2)
+                    << static_cast<unsigned>(e.drivePins);
+            }
+
+            std::cout
+                << std::dec
+                << std::setfill(' ')
+                << "\n";
         }
 
         return;
