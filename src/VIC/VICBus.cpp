@@ -474,7 +474,7 @@ Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
     slot.aecLow = slot.cpuBusStolen;
     slot.rasterIrqSample = isRasterIRQCompareCycle(cycle);
     slot.latchRasterState = cycle == 0;
-    slot.sampleBadline = cycle == 14;
+    slot.sampleBadline = cycle == (cfg_->DMAStartCycle - 1);
     slot.startSpriteDmaCheck = cycle == cfg_->spriteDmaCheckCycle1 || cycle == cfg_->spriteDmaCheckCycle2;
     slot.transferDisplayState = cycle == 58;
     slot.startBadlineFetch = cycle == cfg_->DMAStartCycle;

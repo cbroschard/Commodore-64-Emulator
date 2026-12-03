@@ -115,11 +115,18 @@ void Vic::updateLiveBadLineCondition()
 
     const bool badNow = isBadLine(raster);
 
-    const bool beforeCycle14 = currentCycle < 14;
-    const bool beforeOrAtCycle14Sample = currentCycle <= 14;
+    const int dmaStartCycle = cfg_->DMAStartCycle;
+    const int dmaEndCycle = cfg_->DMAEndCycle;
 
-    // c-access/BA sequencing only applies through cycle 54.
-    if (currentCycle < 12 || currentCycle > 54)
+    const int baWarningStartCycle = dmaStartCycle - 3;
+    const int badLineSampleCycle = dmaStartCycle - 1;
+
+    const bool beforeOrAtBadLineSample =
+        currentCycle <= badLineSampleCycle;
+
+    // Process live badline conditions during the
+    // BA warning and character DMA window.
+    if (currentCycle < baWarningStartCycle || currentCycle > dmaEndCycle)
         return;
 
     if (!badNow)
@@ -135,7 +142,7 @@ void Vic::updateLiveBadLineCondition()
             // The cycle-14 sample occurs after this live-condition update,
             // so a condition removed during cycle 14 can still cancel the
             // pending c-access sequence.
-            if (beforeOrAtCycle14Sample)
+            if (beforeOrAtBadLineSample)
             {
                 vicState.cAccessActive = false;
                 vicState.badLineDmaStartCycle = -1;
@@ -154,10 +161,8 @@ void Vic::updateLiveBadLineCondition()
         // BA must be low for three cycles before Phi2 can be taken
         // from the CPU. A normal bad line detected by cycle 12 can
         // therefore begin c-access at the configured DMA start.
-        if (beforeCycle14)
-        {
+        if (currentCycle <= baWarningStartCycle)
             vicState.badLineDmaStartCycle = cfg_->DMAStartCycle;
-        }
         else
         {
             // Late-created Bad Line Condition: takeover cannot occur

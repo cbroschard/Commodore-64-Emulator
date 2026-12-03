@@ -77,11 +77,11 @@ inline constexpr ModeConfig NTSC_CONFIG =
     40,    // badLineCycles
     51,    // firstVisibleLine
     250,   // lastVisibleLine
-    15,    // DMAStartCycle
-    54,    // DMAEndCycle
+    14,    // DMAStartCycle
+    53,    // DMAEndCycle
     24,    // hardware_X
-    15,    // bgFetchStartCycle
-    54,    // bgFetchEndCycle
+    14,    // bgFetchStartCycle
+    53,    // bgFetchEndCycle
     10,    // refreshStartCycle
 
     55,    // spriteDmaCheckCycle1
