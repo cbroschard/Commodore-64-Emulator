@@ -91,9 +91,12 @@ uint8_t ControlPort::readPotY() const
 
 void ControlPort::portChanged(uint8_t value, uint8_t ddr)
 {
-    if (device)
-        device->portChanged(value & 0x1F, ddr & 0x1F);
+    // Cache the current CIA output signals,
+    // even when no peripheral is attached.
+    outputLatch = static_cast<uint8_t>(value & 0x1F);
+    outputDDR = static_cast<uint8_t>(ddr & 0x1F);
 
+    // Synchronize the attached peripheral.
     syncDeviceOutputs();
 }
 
@@ -114,9 +117,7 @@ void ControlPort::reset()
 void ControlPort::syncDeviceOutputs()
 {
     if (device)
-    {
         device->portChanged(outputLatch, outputDDR);
-    }
 }
 
 uint8_t ControlPort::getOutputLatch() const
