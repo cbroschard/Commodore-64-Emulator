@@ -15,3 +15,19 @@ Peripheral::Peripheral() :
 }
 
 Peripheral::~Peripheral() = default;
+
+const std::string& Peripheral::getLoadedDiskName() const
+{
+    static const std::string empty;
+    return empty;
+}
+
+const char* Peripheral::getDriveTypeName() const noexcept
+{
+    return "None";
+}
+
+const char* Peripheral::getPrinterModelName() const noexcept
+{
+    return "None";
+}

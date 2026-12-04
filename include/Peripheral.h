@@ -10,6 +10,7 @@
 
 // Forward declarations
 class Drive;
+class Printer;
 
 #include <cstdint>
 #include <vector>
@@ -31,11 +32,20 @@ class Peripheral
         // Helper methods for derived classes to control bus lines
         inline void setDeviceNumber(int num) { deviceNumber = num; }
 
-        // ML Monitor
+        // Peripheral identification
         virtual bool isDrive() const { return false; }
+        virtual bool isPrinter() const { return false; }
+
+        // Peripheral type access
         virtual Drive* asDrive() { return nullptr; }
-        virtual const std::string& getLoadedDiskName() const = 0;
-        virtual const char* getDriveTypeName() const noexcept = 0;
+        virtual Printer* asPrinter() { return nullptr; }
+
+        // Drive-specific information
+        virtual const std::string& getLoadedDiskName() const;
+        virtual const char* getDriveTypeName() const noexcept;
+
+        // Printer-specific information
+        virtual const char* getPrinterModelName() const noexcept;
 
     protected:
         int deviceNumber;
