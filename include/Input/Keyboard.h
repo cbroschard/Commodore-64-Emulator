@@ -8,11 +8,12 @@
 #ifndef KEYBOARD_H
 #define KEYBOARD_H
 
+#include <array>
+#include <bitset>
+#include <iostream>
 #include <SDL3/sdl.h>
 #include <unordered_map>
 #include <vector>
-#include <bitset>
-#include <iostream>
 
 class NMILine;
 
@@ -39,6 +40,12 @@ class Keyboard
     private:
         // non-owning pointers
         NMILine* nmiLine;
+
+        // Authoritative host keyboard state.
+        std::array<bool, SDL_SCANCODE_COUNT> pressedHostKeys{};
+
+        // Rebuild the C64 keyboard matrix from active host keys.
+        void rebuildKeyMatrix();
 
         void initKeyboard();
         void processKey(SDL_Scancode scancode, bool isKeyDown); // Helper for Key up and Key down methods

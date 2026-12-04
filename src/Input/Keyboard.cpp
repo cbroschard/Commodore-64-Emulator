@@ -19,8 +19,75 @@ Keyboard::Keyboard() :
 
 Keyboard::~Keyboard() = default;
 
+void Keyboard::rebuildKeyMatrix()
+{
+    // Release all physical matrix positions.
+    for (size_t i = 0; i < 8; ++i)
+        keyMatrix[i] = 0xFF;
+
+    auto isPressed = [this](SDL_Scancode key) -> bool
+    {
+        return pressedHostKeys[static_cast<size_t>(key)];
+    };
+
+    auto pressMatrixKey = [this](uint8_t row, uint8_t col)
+    {
+        keyMatrix[row] &= static_cast<uint8_t>(~(1u << col));
+    };
+
+    // Apply directly mapped host keys.
+    for (const auto& [scancode, position] : keyMap)
+    {
+        if (isPressed(scancode))
+        {
+            const auto& [row, col] = position;
+            pressMatrixKey(row, col);
+        }
+    }
+
+    // Horizontal cursor keys.
+    if (isPressed(SDL_SCANCODE_RIGHT) || isPressed(SDL_SCANCODE_LEFT))
+        pressMatrixKey(0, 2);
+
+    // Vertical cursor keys.
+    if (isPressed(SDL_SCANCODE_DOWN) || isPressed(SDL_SCANCODE_UP))
+        pressMatrixKey(0, 7);
+
+    // Even-numbered function keys share the
+    // preceding odd-numbered physical C64 key.
+    if (isPressed(SDL_SCANCODE_F2))
+        pressMatrixKey(0, 4);
+
+    if (isPressed(SDL_SCANCODE_F4))
+        pressMatrixKey(0, 5);
+
+    if (isPressed(SDL_SCANCODE_F6))
+        pressMatrixKey(0, 6);
+
+    if (isPressed(SDL_SCANCODE_F8))
+        pressMatrixKey(0, 3);
+
+    // Determine whether a host key requires
+    // synthetic C64 left Shift.
+    const bool syntheticShift =
+        isPressed(SDL_SCANCODE_LEFT) ||
+        isPressed(SDL_SCANCODE_UP)   ||
+        isPressed(SDL_SCANCODE_F2)   ||
+        isPressed(SDL_SCANCODE_F4)   ||
+        isPressed(SDL_SCANCODE_F6)   ||
+        isPressed(SDL_SCANCODE_F8);
+
+    if (syntheticShift)
+        pressMatrixKey(1, 7);
+
+    // Reflect the effective emulated Shift state.
+    shiftPressed = isPressed(SDL_SCANCODE_LSHIFT) || isPressed(SDL_SCANCODE_RSHIFT) || syntheticShift;
+}
+
 void Keyboard::initKeyboard()
 {
+    pressedHostKeys.fill(false);
+
     //Initialize the keyboard so that no keys are pressed
      for(size_t i=0 ; i < 8 ; i++)
     {
@@ -105,99 +172,48 @@ void Keyboard::processKey(SDL_Scancode scancode, bool isKeyDown)
 {
     keyProcessed = false;
 
-    auto it = keyMap.find(scancode);
+    const int index = static_cast<int>(scancode);
 
-    if (it == keyMap.end())
+    if (index < 0 || index >= SDL_SCANCODE_COUNT)
         return;
 
-    const auto [row, col] = it->second;
+    const bool directlyMapped = keyMap.find(scancode) != keyMap.end();
 
-    if (isKeyDown)
-        keyMatrix[row] &= ~(1 << col);
-    else
-        keyMatrix[row] |= (1 << col);
+    const bool compositeKey =
+        scancode == SDL_SCANCODE_LEFT  ||
+        scancode == SDL_SCANCODE_RIGHT ||
+        scancode == SDL_SCANCODE_UP    ||
+        scancode == SDL_SCANCODE_DOWN  ||
+        scancode == SDL_SCANCODE_F2    ||
+        scancode == SDL_SCANCODE_F4    ||
+        scancode == SDL_SCANCODE_F6    ||
+        scancode == SDL_SCANCODE_F8;
+
+    if (!directlyMapped && !compositeKey)
+        return;
 
     keyProcessed = true;
+
+    if (pressedHostKeys[index] == isKeyDown)
+        return;
+
+    pressedHostKeys[index] = isKeyDown;
+
+    rebuildKeyMatrix();
 }
 
 void Keyboard::handleKeyDown(SDL_Scancode key)
 {
-    // C64 RESTORE directly asserts the CPU NMI line.
+    // RESTORE is connected to NMI rather than
+    // the physical keyboard matrix.
     if (key == SDL_SCANCODE_PAGEUP)
     {
-        if (nmiLine)
-            nmiLine->raiseNMI(NMILine::RESTORE);
-
-        return;
-    }
-
-    // C64 cursor-right key.
-    if (key == SDL_SCANCODE_RIGHT)
-    {
-        keyMatrix[0] &= ~(1 << 2);
-        return;
-    }
-
-    // C64 cursor-left is Shift + cursor-right.
-    if (key == SDL_SCANCODE_LEFT)
-    {
-        keyMatrix[0] &= ~(1 << 2);
-        keyMatrix[1] &= ~(1 << 7);
-        return;
-    }
-
-    // C64 cursor-down key.
-    if (key == SDL_SCANCODE_DOWN)
-    {
-        keyMatrix[0] &= ~(1 << 7);
-        return;
-    }
-
-    // C64 cursor-up is Shift + cursor-down.
-    if (key == SDL_SCANCODE_UP)
-    {
-        keyMatrix[0] &= ~(1 << 7);
-        keyMatrix[1] &= ~(1 << 7);
-        return;
-    }
-
-    // C64 even function keys are Shift + preceding odd function key.
-    if (key == SDL_SCANCODE_F2)
-    {
-        keyMatrix[0] &= ~(1 << 4); // F1
-        keyMatrix[1] &= ~(1 << 7); // Left Shift
-        return;
-    }
-
-    if (key == SDL_SCANCODE_F4)
-    {
-        keyMatrix[0] &= ~(1 << 5); // F3
-        keyMatrix[1] &= ~(1 << 7); // Left Shift
-        return;
-    }
-
-    if (key == SDL_SCANCODE_F6)
-    {
-        keyMatrix[0] &= ~(1 << 6); // F5
-        keyMatrix[1] &= ~(1 << 7); // Left Shift
-        return;
-    }
-
-    if (key == SDL_SCANCODE_F8)
-    {
-        keyMatrix[0] &= ~(1 << 3); // F7
-        keyMatrix[1] &= ~(1 << 7); // Left Shift
-        return;
-    }
-
-    if (key == SDL_SCANCODE_LSHIFT || key == SDL_SCANCODE_RSHIFT)
-    {
-        shiftPressed = true;
-
-        if (keyMap.find(key) != keyMap.end())
+        if (!pressedHostKeys[SDL_SCANCODE_PAGEUP])
         {
-            auto [row, col] = keyMap[key];
-            keyMatrix[row] &= ~(1 << col);
+            pressedHostKeys[SDL_SCANCODE_PAGEUP] = true;
+
+            if (nmiLine)
+                nmiLine->raiseNMI(NMILine::RESTORE);
         }
 
         return;
@@ -210,143 +226,10 @@ void Keyboard::handleKeyUp(SDL_Scancode key)
 {
     if (key == SDL_SCANCODE_PAGEUP)
     {
+        pressedHostKeys[SDL_SCANCODE_PAGEUP] = false;
+
         if (nmiLine)
             nmiLine->clearNMI(NMILine::RESTORE);
-
-        return;
-    }
-
-    const bool* keyboardState = SDL_GetKeyboardState(nullptr);
-
-    if (key == SDL_SCANCODE_F2)
-    {
-        // F2 shares the physical C64 F1 matrix position.
-        if (!keyboardState[SDL_SCANCODE_F1] &&
-            !keyboardState[SDL_SCANCODE_F2])
-        {
-            keyMatrix[0] |= (1 << 4);
-        }
-
-        // Release virtual Shift only if nothing else still needs it.
-        if (!keyboardState[SDL_SCANCODE_F4] &&
-            !keyboardState[SDL_SCANCODE_F6] &&
-            !keyboardState[SDL_SCANCODE_F8] &&
-            !keyboardState[SDL_SCANCODE_LSHIFT] &&
-            !keyboardState[SDL_SCANCODE_LEFT] &&
-            !keyboardState[SDL_SCANCODE_UP])
-        {
-            keyMatrix[1] |= (1 << 7);
-        }
-
-        return;
-    }
-
-    if (key == SDL_SCANCODE_F4)
-    {
-        // F4 shares the physical C64 F3 matrix position.
-        if (!keyboardState[SDL_SCANCODE_F3] &&
-            !keyboardState[SDL_SCANCODE_F4])
-        {
-            keyMatrix[0] |= (1 << 5);
-        }
-
-        if (!keyboardState[SDL_SCANCODE_F2] &&
-            !keyboardState[SDL_SCANCODE_F6] &&
-            !keyboardState[SDL_SCANCODE_F8] &&
-            !keyboardState[SDL_SCANCODE_LSHIFT] &&
-            !keyboardState[SDL_SCANCODE_LEFT] &&
-            !keyboardState[SDL_SCANCODE_UP])
-        {
-            keyMatrix[1] |= (1 << 7);
-        }
-
-        return;
-    }
-
-    if (key == SDL_SCANCODE_F6)
-    {
-        // F6 shares the physical C64 F5 matrix position.
-        if (!keyboardState[SDL_SCANCODE_F5] &&
-            !keyboardState[SDL_SCANCODE_F6])
-        {
-            keyMatrix[0] |= (1 << 6);
-        }
-
-        if (!keyboardState[SDL_SCANCODE_F2] &&
-            !keyboardState[SDL_SCANCODE_F4] &&
-            !keyboardState[SDL_SCANCODE_F8] &&
-            !keyboardState[SDL_SCANCODE_LSHIFT] &&
-            !keyboardState[SDL_SCANCODE_LEFT] &&
-            !keyboardState[SDL_SCANCODE_UP])
-        {
-            keyMatrix[1] |= (1 << 7);
-        }
-
-        return;
-    }
-
-    if (key == SDL_SCANCODE_F8)
-    {
-        // F8 shares the physical C64 F7 matrix position.
-        if (!keyboardState[SDL_SCANCODE_F7] &&
-            !keyboardState[SDL_SCANCODE_F8])
-        {
-            keyMatrix[0] |= (1 << 3);
-        }
-
-        if (!keyboardState[SDL_SCANCODE_F2] &&
-            !keyboardState[SDL_SCANCODE_F4] &&
-            !keyboardState[SDL_SCANCODE_F6] &&
-            !keyboardState[SDL_SCANCODE_LSHIFT] &&
-            !keyboardState[SDL_SCANCODE_LEFT] &&
-            !keyboardState[SDL_SCANCODE_UP])
-        {
-            keyMatrix[1] |= (1 << 7);
-        }
-
-        return;
-    }
-
-    if (key == SDL_SCANCODE_RIGHT || key == SDL_SCANCODE_LEFT)
-    {
-        // Release the C64 horizontal cursor key only when neither
-        // host horizontal-arrow key remains held.
-        if (!keyboardState[SDL_SCANCODE_RIGHT] && !keyboardState[SDL_SCANCODE_LEFT])
-           keyMatrix[0] |= (1 << 2);
-
-        // Release the virtual left shift only when no shifted cursor
-        // key or physical left shift remains held.
-        if (!keyboardState[SDL_SCANCODE_LEFT] && !keyboardState[SDL_SCANCODE_UP] && !keyboardState[SDL_SCANCODE_LSHIFT])
-            keyMatrix[1] |= (1 << 7);
-
-        return;
-    }
-
-    if (key == SDL_SCANCODE_DOWN ||
-        key == SDL_SCANCODE_UP)
-    {
-        // Release the C64 vertical cursor key only when neither
-        // host vertical-arrow key remains held.
-        if (!keyboardState[SDL_SCANCODE_DOWN] && !keyboardState[SDL_SCANCODE_UP])
-            keyMatrix[0] |= (1 << 7);
-
-        if (!keyboardState[SDL_SCANCODE_LEFT] && !keyboardState[SDL_SCANCODE_UP] && !keyboardState[SDL_SCANCODE_LSHIFT])
-            keyMatrix[1] |= (1 << 7);
-
-        return;
-    }
-
-    if (key == SDL_SCANCODE_LSHIFT || key == SDL_SCANCODE_RSHIFT)
-    {
-        if (keyMap.find(key) != keyMap.end())
-        {
-            auto [row, col] = keyMap[key];
-            keyMatrix[row] |= (1 << col);
-        }
-
-        const bool* keyboardState = SDL_GetKeyboardState(nullptr);
-
-        shiftPressed = keyboardState[SDL_SCANCODE_LSHIFT] || keyboardState[SDL_SCANCODE_RSHIFT];
 
         return;
     }
@@ -361,10 +244,11 @@ uint8_t Keyboard::readRow(uint8_t rowIndex) const
 
 void Keyboard::resetKeyboard()
 {
-    for (size_t i = 0; i < 8; ++i)
-        keyMatrix[i] = 0xFF;
+    pressedHostKeys.fill(false);
 
-    shiftPressed = false;
+    rebuildKeyMatrix();
+
+    keyProcessed = false;
 
     if (nmiLine)
         nmiLine->clearNMI(NMILine::RESTORE);
