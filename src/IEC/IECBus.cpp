@@ -10,6 +10,7 @@
 #include "IEC/IECBus.h"
 #include "IEC/IECDevice.h"
 #include "IEC/IECDriveDiagnostics.h"
+#include "Printer/Printer.h"
 
 IECBus::IECBus() :
     //Initialize to defaults
@@ -672,6 +673,17 @@ void IECBus::tick(uint64_t cyclesPassed)
 
             if (!peripheral)
                 continue;
+
+            // Advance IEC printer using elapsed emulated time.
+            if (Printer* printer = peripheral->asPrinter())
+            {
+                const double elapsedMicroseconds =
+                    1000000.0 / hostCpuHz;
+
+                printer->tick(elapsedMicroseconds);
+
+                continue;
+            }
 
             Drive* drive = peripheral->asDrive();
 

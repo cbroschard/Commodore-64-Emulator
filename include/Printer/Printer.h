@@ -22,6 +22,9 @@ class Printer : public IECDevice, public Peripheral
         // Peripheral interface
         void reset() override;
 
+        // Cycle-timed IEC processing
+        void tick(double elapsedMicroseconds);
+
         // Incoming IEC electrical signals
         void atnChanged(bool asserted) override;
         void clkChanged(bool asserted) override;
@@ -71,6 +74,42 @@ class Printer : public IECDevice, public Peripheral
         bool iecAtnLow;
         bool iecClkLow;
         bool iecDataLow;
+
+    private:
+        // IEC timing in microseconds.
+        static constexpr double ATN_SETTLE_TIME = 100.0;
+        static constexpr double EOI_TIMEOUT = 200.0;
+        static constexpr double EOI_RESPONSE_TIME = 60.0;
+
+        enum class IECReceiveState : uint8_t
+        {
+            Idle,
+            AttentionDelay,
+            WaitClockLow,
+            WaitClockRelease,
+            ReadyForData,
+            EOIResponse,
+            WaitAfterEOI,
+            ReceiveBit,
+            WaitBitEnd,
+            Ignore
+        };
+
+        IECReceiveState receiveState;
+
+        double iecElapsedTime;
+
+        bool attentionActive;
+        bool attentionAddressReceived;
+        bool endOfInformation;
+
+        // IEC protocol helpers
+        void beginAttention();
+        void endAttention();
+        void resetIECReceiver();
+
+        bool processIECCommand(uint8_t command);
+        bool processReceivedByte(uint8_t value);
 };
 
 #endif // PRINTER_H
