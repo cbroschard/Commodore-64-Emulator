@@ -1417,6 +1417,7 @@ void MediaManager::fillPrinterStatusView(EmulatorUI::PrinterStatusView& out) con
     out.romLoaded = printer->isROMLoaded();
     out.deviceNum = printer->getDeviceNumber();
     out.modelName = printer->getPrinterModelName();
+    out.bytesReceived = printer->getPrintBuffer().size();
 }
 
 bool MediaManager::loadIDE64Image(uint32_t deviceIndex, const std::string& path, bool readOnly)

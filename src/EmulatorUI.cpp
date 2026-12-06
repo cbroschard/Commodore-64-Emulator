@@ -1870,6 +1870,7 @@ void EmulatorUI::drawPrinterMenu(const MediaViewState& v)
         // Printer identification.
         ImGui::Text("%s - Device %d", printer.modelName.c_str(),  printer.deviceNum);
         ImGui::TextDisabled("ROM: %s", printer.romLoaded ? "Loaded" : "Not loaded");
+        ImGui::Text("Bytes received: %zu", printer.bytesReceived);
 
         ImGui::Separator();
 
@@ -2192,6 +2193,7 @@ const char* EmulatorUI::mediaTypeName(MediaType type)
         case MediaType::Cartridge: return "Cartridge";
         case MediaType::Program:   return "Program";
         case MediaType::IDE64:     return "IDE64";
+        case MediaType::Printer:   return "Printer";
     }
 
     return "Media";
@@ -2201,17 +2203,11 @@ const char* EmulatorUI::mediaOperationName(MediaOperation operation)
 {
     switch (operation)
     {
-        case MediaOperation::Load:
-            return "loaded";
-
-        case MediaOperation::Create:
-            return "created";
-
-        case MediaOperation::Save:
-            return "saved";
-
-        case MediaOperation::Eject:
-            return "ejected";
+        case MediaOperation::Load:   return "loaded";
+        case MediaOperation::Create: return "created";
+        case MediaOperation::Save:   return "saved";
+        case MediaOperation::Eject:  return "ejected";
+        case MediaOperation::Attach: return "attached";
     }
 
     return "processed";

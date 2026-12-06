@@ -128,6 +128,8 @@ class EmulatorUI
             int deviceNum = 4;
 
             std::string modelName;
+
+            std::size_t bytesReceived = 0;
         };
 
         struct MediaViewState
