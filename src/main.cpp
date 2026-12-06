@@ -27,7 +27,7 @@ static JoystickMapping parseJoystickConfig(const std::string& config);
 static PaddlesMapping parsePaddlesConfig(const std::string& config);
 static std::vector<std::string> splitCSV(const std::string& input);
 
-po::options_description get_options()
+static po::options_description get_options()
 {
     po::options_description desc("Command line options");
     desc.add_options()
@@ -39,7 +39,7 @@ po::options_description get_options()
     return desc;
 }
 
-po::options_description get_config_file_options()
+static po::options_description get_config_file_options()
 {
     po::options_description desc("Configuration File Options");
     desc.add_options()
