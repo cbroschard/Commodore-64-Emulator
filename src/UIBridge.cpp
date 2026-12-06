@@ -516,6 +516,34 @@ void UIBridge::processCommands()
                 break;
             }
 
+            case UiCommand::Type::PrinterLineFeed:
+            {
+                if (media_)
+                    media_->printerLineFeed();
+                break;
+            }
+
+            case UiCommand::Type::PrinterFormFeed:
+            {
+                if (media_)
+                    media_->printerFormFeed();
+                break;
+            }
+
+            case UiCommand::Type::PrinterClearCurrentPage:
+            {
+                if (media_)
+                    media_->printerClearCurrentPage();
+                break;
+            }
+
+            case UiCommand::Type::PrinterClearAllPages:
+            {
+                if (media_)
+                    media_->printerClearAllPages();
+                break;
+            }
+
             case UiCommand::Type::EjectCRT:
             {
                 if (media_ && !media_->detachCRTImage())

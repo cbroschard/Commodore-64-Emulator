@@ -198,6 +198,32 @@ void MPS803::onSecondaryAddress(uint8_t sa)
     resetCharacterMode();
 }
 
+void MPS803::feedLine()
+{
+    lineFeed();
+}
+
+void MPS803::formFeed()
+{
+    advancePage();
+}
+
+void MPS803::clearCurrentPage()
+{
+    output.clearCurrentPage();
+
+    printHeadX = 0;
+    printHeadY = 0;
+}
+
+void MPS803::clearAllPages()
+{
+    output.clearAllPages();
+
+    printHeadX = 0;
+    printHeadY = 0;
+}
+
 void MPS803::printGraphicsColumn(uint8_t value)
 {
     // Bit 7 identifies graphics data.

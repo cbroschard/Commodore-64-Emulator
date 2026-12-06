@@ -49,7 +49,8 @@ EmulatorUI::EmulatorUI() :
     printerPreviewTexture(nullptr),
     printerTextureWidth(0),
     printerTextureHeight(0),
-    printerTexturePage(0)
+    printerTexturePage(0),
+    printerFollowCurrentPage(true)
 {
     fileDlg.open = false;
     fileDlg.currentDir = std::filesystem::current_path();
@@ -1923,6 +1924,11 @@ void EmulatorUI::drawPrinterPreview(const MediaViewState& v, SDL_Renderer* rende
     {
         printerPreviewOpen = false;
         printerPreviewPage = 0;
+
+        printerFollowCurrentPage = true;
+
+        printerClearAction = PrinterClearAction::None;
+
         releasePrinterPreviewTexture();
         return;
     }
@@ -1941,6 +1947,11 @@ void EmulatorUI::drawPrinterPreview(const MediaViewState& v, SDL_Renderer* rende
         {
             const std::size_t pageCount = printer.pages->size();
 
+            // Follow the current printing page.
+            if (printerFollowCurrentPage)
+                printerPreviewPage = pageCount - 1;
+
+            // Validate selected page.
             if (printerPreviewPage >= pageCount)
                 printerPreviewPage = pageCount - 1;
 
@@ -1948,7 +1959,10 @@ void EmulatorUI::drawPrinterPreview(const MediaViewState& v, SDL_Renderer* rende
             ImGui::BeginDisabled(printerPreviewPage == 0);
 
             if (ImGui::Button("Previous"))
+            {
                 --printerPreviewPage;
+                printerFollowCurrentPage = false;
+            }
 
             ImGui::EndDisabled();
 
@@ -1962,9 +1976,15 @@ void EmulatorUI::drawPrinterPreview(const MediaViewState& v, SDL_Renderer* rende
             ImGui::BeginDisabled(printerPreviewPage + 1 >= pageCount);
 
             if (ImGui::Button("Next"))
+            {
                 ++printerPreviewPage;
+                printerFollowCurrentPage = printerPreviewPage == pageCount - 1;
+            }
 
             ImGui::EndDisabled();
+
+            // Automatically follow printed output.
+            ImGui::Checkbox("Follow Printing Page", &printerFollowCurrentPage);
 
             // Zoom controls.
             ImGui::SetNextItemWidth(180.0f);
@@ -1975,6 +1995,11 @@ void EmulatorUI::drawPrinterPreview(const MediaViewState& v, SDL_Renderer* rende
 
             if (ImGui::Button("Reset Zoom"))
                 printerPreviewZoom = 1.0f;
+
+            ImGui::Separator();
+
+            // Paper management controls.
+            drawPrinterPaperControls();
 
             ImGui::Separator();
 
@@ -2060,6 +2085,77 @@ bool EmulatorUI::updatePrinterPreviewTexture(SDL_Renderer* renderer, const Print
     printerTexturePage = printerPreviewPage;
 
     return true;
+}
+
+void EmulatorUI::drawPrinterPaperControls()
+{
+    if (ImGui::Button("Line Feed"))
+    {
+        push(UiCommand::Type::PrinterLineFeed);
+        printerFollowCurrentPage = true;
+    }
+
+    ImGui::SameLine();
+
+    if (ImGui::Button("Form Feed"))
+    {
+        push(UiCommand::Type::PrinterFormFeed);
+        printerFollowCurrentPage = true;
+    }
+
+    if (ImGui::Button("Clear Printing Page"))
+    {
+        printerClearAction = PrinterClearAction::CurrentPage;
+        ImGui::OpenPopup("Clear Printer Paper");
+    }
+
+    ImGui::SameLine();
+
+    if (ImGui::Button("Clear All Pages"))
+    {
+        printerClearAction = PrinterClearAction::AllPages;
+        ImGui::OpenPopup("Clear Printer Paper");
+    }
+
+    if (ImGui::BeginPopupModal("Clear Printer Paper", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        if (printerClearAction == PrinterClearAction::CurrentPage)
+            ImGui::TextWrapped("Clear the current printing page?");
+        else
+            ImGui::TextWrapped("Clear all printed pages?");
+
+        ImGui::TextDisabled("This action cannot be undone.");
+
+        ImGui::Separator();
+
+        if (ImGui::Button("Clear", ImVec2(120.0f, 0.0f)))
+        {
+            if (printerClearAction == PrinterClearAction::CurrentPage)
+            {
+                push(UiCommand::Type::PrinterClearCurrentPage);
+                printerFollowCurrentPage = true;
+            }
+            else if (printerClearAction == PrinterClearAction::AllPages)
+            {
+                push(UiCommand::Type::PrinterClearAllPages);
+                printerPreviewPage = 0;
+                printerFollowCurrentPage = true;
+            }
+
+            printerClearAction = PrinterClearAction::None;
+            ImGui::CloseCurrentPopup();
+        }
+
+        ImGui::SameLine();
+
+        if (ImGui::Button("Cancel", ImVec2(120.0f, 0.0f)))
+        {
+            printerClearAction = PrinterClearAction::None;
+            ImGui::CloseCurrentPopup();
+        }
+
+        ImGui::EndPopup();
+    }
 }
 
 ImU32 EmulatorUI::toImGuiColor(EmulatorUI::DriveLightColor color, bool on)

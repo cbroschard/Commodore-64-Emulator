@@ -63,6 +63,10 @@ struct UiCommand
         DetachPrinter,
         ResetPrinter,
         SetPrinterOnline,
+        PrinterLineFeed,
+        PrinterFormFeed,
+        PrinterClearCurrentPage,
+        PrinterClearAllPages,
 
         EjectDisk,
         EjectCRT,

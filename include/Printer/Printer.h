@@ -79,6 +79,12 @@ class Printer : public IECDevice, public Peripheral
         inline PrinterOutput& getOutput() { return output; }
         inline const PrinterOutput& getOutput() const { return output; }
 
+        // Paper management interface
+        virtual void feedLine() = 0;
+        virtual void formFeed() = 0;
+        virtual void clearCurrentPage() = 0;
+        virtual void clearAllPages() = 0;
+
     protected:
         PrinterOutput output;
         PrinterCharset charset;

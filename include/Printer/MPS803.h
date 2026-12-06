@@ -28,6 +28,12 @@ class MPS803 : public Printer
 
         void onSecondaryAddress(uint8_t sa) override;
 
+        // Paper management
+        void feedLine() override;
+        void formFeed() override;
+        void clearCurrentPage() override;
+        void clearAllPages() override;
+
         inline int getPrintHeadX() const { return printHeadX; }
         inline int getPrintHeadY() const { return printHeadY; }
 

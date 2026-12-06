@@ -1441,6 +1441,46 @@ void MediaManager::fillPrinterStatusView(EmulatorUI::PrinterStatusView& out) con
     out.pages = printerPaperSnapshot_;
 }
 
+bool MediaManager::printerLineFeed()
+{
+    if (!components_.printer)
+        return false;
+
+    components_.printer->feedLine();
+
+    return true;
+}
+
+bool MediaManager::printerFormFeed()
+{
+    if (!components_.printer)
+        return false;
+
+    components_.printer->formFeed();
+
+    return true;
+}
+
+bool MediaManager::printerClearCurrentPage()
+{
+    if (!components_.printer)
+        return false;
+
+    components_.printer->clearCurrentPage();
+
+    return true;
+}
+
+bool MediaManager::printerClearAllPages()
+{
+    if (!components_.printer)
+        return false;
+
+    components_.printer->clearAllPages();
+
+    return true;
+}
+
 bool MediaManager::loadIDE64Image(uint32_t deviceIndex, const std::string& path, bool readOnly)
 {
     if (!components_.cart)

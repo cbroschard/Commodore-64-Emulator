@@ -286,6 +286,19 @@ class EmulatorUI
 
         std::shared_ptr<const std::vector<PrinterOutput::Page>> printerTextureSnapshot;
 
+        // Printer paper controls
+        bool printerFollowCurrentPage;
+
+        // Paper deletion confirmation
+        enum class PrinterClearAction
+        {
+            None,
+            CurrentPage,
+            AllPages
+        };
+
+        PrinterClearAction printerClearAction = PrinterClearAction::None;
+
         void installMenu(const MediaViewState& v);
         void startFileDialog(const char* title, std::initializer_list<const char*> exts, UiCommand::Type type);
         void startSaveFileDialog(const char* title, std::initializer_list<const char*> exts, UiCommand::Type type, bool allowOverwrite = false);
@@ -342,6 +355,8 @@ class EmulatorUI
         // Printer preview methods
         void drawPrinterPreview(const MediaViewState& v, SDL_Renderer* renderer);
         bool updatePrinterPreviewTexture(SDL_Renderer* renderer, const PrinterStatusView& printer);
+
+        void drawPrinterPaperControls();
 
         ImU32 toImGuiColor(DriveLightColor color, bool on);
         EmulatorUI::DriveLightColor toUiColor(IDriveIndicatorView::DriveIndicatorColor c);
