@@ -5,17 +5,27 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
-#include <SDL3/SDL_main.h>
 #include <boost/version.hpp>
+#include <boost/program_options.hpp>
 #include <fstream>
 #include <iostream>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
 #include <sstream>
 #include <stdexcept>
+#include <string>
+#include <vector>
+#include "Common/JoystickMapping.h"
+#include "Common/PaddlesMapping.h"
 #include "Computer.h"
-#include "main.h"
 #include "Version.h"
 
 namespace po = boost::program_options;
+
+// Forward declarations
+static JoystickMapping parseJoystickConfig(const std::string& config);
+static PaddlesMapping parsePaddlesConfig(const std::string& config);
+static std::vector<std::string> splitCSV(const std::string& input);
 
 po::options_description get_options()
 {
