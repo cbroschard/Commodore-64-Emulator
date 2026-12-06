@@ -12,11 +12,12 @@
 #include <vector>
 #include "IEC/IECDevice.h"
 #include "Peripheral.h"
+#include "Printer/PrinterOutput.h"
 
 class Printer : public IECDevice, public Peripheral
 {
     public:
-        Printer(int devicenumber);
+        Printer(int devicenumber, int paperWidth, int paperHeight);
         virtual ~Printer();
 
         // Peripheral interface
@@ -67,6 +68,8 @@ class Printer : public IECDevice, public Peripheral
         bool isOnline() const;
 
     protected:
+        PrinterOutput output;
+
         std::vector<uint8_t> printBuffer;
 
         bool online;
@@ -110,6 +113,10 @@ class Printer : public IECDevice, public Peripheral
 
         bool processIECCommand(uint8_t command);
         bool processReceivedByte(uint8_t value);
+
+        // Virtual paper access
+        PrinterOutput& getOutput();
+        const PrinterOutput& getOutput() const;
 };
 
 #endif // PRINTER_H

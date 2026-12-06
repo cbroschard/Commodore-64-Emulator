@@ -7,12 +7,25 @@
 // strictly prohibited without the prior written consent of the author.
 #include "Printer/MPS803.h"
 
-MPS803::MPS803()
+MPS803::MPS803(int deviceNumber) :
+    Printer(deviceNumber, PRINTABLE_WIDTH, PAGE_HEIGHT)
 {
-    //ctor
+
 }
 
-MPS803::~MPS803()
+MPS803::~MPS803() = default;
+
+void MPS803::reset()
 {
-    //dtor
+    Printer::reset();
+}
+
+void MPS803::receiveByte(uint8_t value)
+{
+    Printer::receiveByte(value);
+}
+
+const char* MPS803::getPrinterModelName() const noexcept
+{
+    return "MPS-803";
 }

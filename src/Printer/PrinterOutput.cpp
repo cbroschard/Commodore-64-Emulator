@@ -7,12 +7,141 @@
 // strictly prohibited without the prior written consent of the author.
 #include "Printer/PrinterOutput.h"
 
-PrinterOutput::PrinterOutput()
+#include <algorithm>
+#include <limits>
+#include <stdexcept>
+
+PrinterOutput::PrinterOutput(int width, int height) :
+    pageWidth(width),
+    pageHeight(height),
+    dirty(true)
 {
-    //ctor
+    if (width <= 0 || height <= 0)
+        throw std::invalid_argument("Invalid printer paper dimensions!");
+
+    if (static_cast<std::size_t>(width) > std::numeric_limits<std::size_t>::max() /  static_cast<std::size_t>(height))
+        throw std::overflow_error("Printer paper dimensions overflow!");
+
+    newPage();
 }
 
-PrinterOutput::~PrinterOutput()
+PrinterOutput::~PrinterOutput() = default;
+
+PrinterOutput::Page PrinterOutput::createBlankPage() const
 {
-    //dtor
+    Page page;
+
+    page.width = pageWidth;
+    page.height = pageHeight;
+
+    // White paper = 255.
+    const std::size_t pixelCount = static_cast<std::size_t>(pageWidth) * static_cast<std::size_t>(pageHeight);
+
+    page.pixels.resize(pixelCount, 0xFF);
+
+    return page;
+}
+
+void PrinterOutput::newPage()
+{
+    pages.push_back(createBlankPage());
+
+    dirty = true;
+}
+
+void PrinterOutput::clearCurrentPage()
+{
+    auto& page = pages.back();
+
+    std::fill(page.pixels.begin(), page.pixels.end(), 0xFF);
+
+    dirty = true;
+}
+
+void PrinterOutput::clearAllPages()
+{
+    pages.clear();
+
+    newPage();
+}
+
+void PrinterOutput::setDot(int x, int y)
+{
+    if (x < 0 || x >= pageWidth || y < 0 || y >= pageHeight)
+        return;
+
+    auto& page = pages.back();
+
+    const std::size_t index = static_cast<std::size_t>(y) * pageWidth + x;
+
+    // Black ink = 0.
+    if (page.pixels[index] != 0x00)
+    {
+        page.pixels[index] = 0x00;
+
+        dirty = true;
+    }
+}
+
+bool PrinterOutput::getDot(int x, int y) const
+{
+    if (x < 0 || x >= pageWidth || y < 0 || y >= pageHeight)
+        return false;
+
+    const auto& page = pages.back();
+
+    const std::size_t index = static_cast<std::size_t>(y) * pageWidth + x;
+
+    return page.pixels[index] == 0x00;
+}
+
+void PrinterOutput::drawColumn(int x, int y, uint8_t pattern, int pinCount)
+{
+    pinCount = std::clamp(pinCount, 0, 8);
+
+    for (int pin = 0; pin < pinCount; ++pin)
+    {
+        if (pattern & (1u << pin))
+            setDot(x, y + pin);
+    }
+}
+
+int PrinterOutput::getPageWidth() const
+{
+    return pageWidth;
+}
+
+int PrinterOutput::getPageHeight() const
+{
+    return pageHeight;
+}
+
+std::size_t PrinterOutput::getPageCount() const
+{
+    return pages.size();
+}
+
+std::size_t PrinterOutput::getCurrentPageIndex() const
+{
+    return pages.size() - 1;
+}
+
+const PrinterOutput::Page& PrinterOutput::getCurrentPage() const
+{
+    return pages.back();
+}
+
+const PrinterOutput::Page& PrinterOutput::getPage(std::size_t index) const
+{
+    return pages.at(index);
+}
+
+bool PrinterOutput::isDirty() const
+{
+    return dirty;
+}
+
+void PrinterOutput::clearDirty()
+{
+    dirty = false;
 }

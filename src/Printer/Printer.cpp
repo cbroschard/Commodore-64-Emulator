@@ -9,7 +9,12 @@
 #include "Printer/Printer.h"
 #include <stdexcept>
 
-Printer::Printer(int deviceNumber) :
+Printer::Printer(
+    int deviceNumber,
+    int paperWidth,
+    int paperHeight) :
+
+    output(paperWidth, paperHeight),
     online(true),
     iecAtnLow(false),
     iecClkLow(false),
@@ -502,4 +507,14 @@ void Printer::tick(double elapsedMicroseconds)
             break;
         }
     }
+}
+
+PrinterOutput& Printer::getOutput()
+{
+    return output;
+}
+
+const PrinterOutput& Printer::getOutput() const
+{
+    return output;
 }

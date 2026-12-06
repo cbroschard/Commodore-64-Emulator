@@ -8,16 +8,29 @@
 #ifndef MPS803_H
 #define MPS803_H
 
+#include "Printer/Printer.h"
 
-class MPS803
+class MPS803 : public Printer
 {
     public:
-        MPS803();
-        virtual ~MPS803();
+        explicit MPS803(int deviceNumber = 4);
+        ~MPS803() override;
 
-    protected:
+        // Printer interface
+        void reset() override;
+        void receiveByte(uint8_t value) override;
 
-    private:
+        // Printer identification
+        const char* getPrinterModelName() const noexcept override;
+
+        // Printer specifications
+        static constexpr int CHARACTERS_PER_LINE = 80;
+        static constexpr int DOT_MATRIX_PINS = 7;
+        static constexpr int CHARACTERS_PER_SECOND = 60;
+
+        // Initial virtual paper configuration
+        static constexpr int PRINTABLE_WIDTH = 480;
+        static constexpr int PAGE_HEIGHT = 792;
 };
 
-#endif // MPS-803_H
+#endif // MPS803_H
