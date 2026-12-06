@@ -35,6 +35,11 @@ class MPS803 : public Printer
         inline bool isDoubleWidth() const { return doubleWidth; }
         inline bool isBusinessMode() const { return characterMode == CharacterMode::LowercaseBusiness; }
 
+        inline bool isGraphicsMode() const { return graphicsMode; }
+        inline bool isQuoteMode() const { return quoteMode; }
+
+        inline unsigned int getGraphicsRepeatCount() const { return graphicsRepeatCount; }
+
     private:
         // Printer specifications
         static constexpr int CHARACTERS_PER_LINE = 80;
@@ -56,6 +61,7 @@ class MPS803 : public Printer
         static constexpr int LINES_PER_PAGE = 70;
         static constexpr int PRINTABLE_WIDTH = CHARACTERS_PER_LINE * CHARACTER_WIDTH;
         static constexpr int PAGE_HEIGHT = LINES_PER_PAGE * LINE_HEIGHT;
+        static constexpr int GRAPHICS_LINE_HEIGHT = 7;
 
         enum class CharacterMode : uint8_t
         {
@@ -72,6 +78,31 @@ class MPS803 : public Printer
 
         bool reverseMode;
         bool doubleWidth;
+
+        // Graphics printing state
+        bool graphicsMode;
+        bool quoteMode;
+
+        // Graphics repetition
+        bool awaitingRepeatCount;
+        unsigned int graphicsRepeatCount;
+
+        // Printhead positioning commands
+        bool escapePending;
+        bool dotAddressMode;
+
+        int positionBytesRemaining;
+
+        uint8_t positionHigh;
+
+        // Graphics rendering
+        void printGraphicsColumn(uint8_t value);
+
+        // Command processing
+        bool processPositioningByte(uint8_t value);
+        bool processGraphicsByte(uint8_t value);
+
+        void resetCommandState();
 
         // Character mapping
         int mapPETSCII(uint8_t value) const;

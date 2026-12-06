@@ -28,25 +28,25 @@ class Printer : public IECDevice, public Peripheral
         void tick(double elapsedMicroseconds);
 
         // Incoming IEC electrical signals
-        void atnChanged(bool asserted) override;
-        void clkChanged(bool asserted) override;
-        void dataChanged(bool asserted) override;
+        inline void atnChanged(bool asserted) override { assertAtn = asserted; }
+        inline void clkChanged(bool asserted) override { assertClk = asserted; }
+        inline void dataChanged(bool asserted) override { assertData = asserted; }
 
         // IEC protocol commands
+        inline void onTalk() override { talking = false; }
+        inline void onUnTalk() override { talking = false; }
         void onListen() override;
         void onUnListen() override;
-        void onTalk() override;
-        void onUnTalk() override;
         void onSecondaryAddress(uint8_t sa) override;
 
         // IEC electrical output states
-        bool getAtnLineLow() const override;
-        bool getClkLineLow() const override;
-        bool getDataLineLow() const override;
+        inline bool getAtnLineLow() const override { return assertAtn; }
+        inline bool getClkLineLow() const override { return assertClk; }
+        inline bool getDataLineLow() const override { return assertData; }
 
         // SRQ interface
-        bool getSRQAsserted() const override;
-        bool isSRQAsserted() const override;
+        inline bool getSRQAsserted() const override { return false; }
+        inline bool isSRQAsserted() const override { return false; }
         void setSRQAsserted(bool state) override;
 
         // Peripheral identification
@@ -59,21 +59,21 @@ class Printer : public IECDevice, public Peripheral
         // Printer data
         virtual void receiveByte(uint8_t value);
 
-        // Print buffer management
-        const std::vector<uint8_t>& getPrintBuffer() const;
-        void clearPrintBuffer();
-        bool hasPrintData() const;
-
-        // Printer status
-        void setOnline(bool enabled);
-        bool isOnline() const;
-
         // Character ROM interface
         virtual bool loadROM(const std::string& path) = 0;
 
+        // Print buffer management
+        inline const std::vector<uint8_t>& getPrintBuffer() const { return printBuffer; }
+        inline void clearPrintBuffer() { printBuffer.clear(); }
+        inline bool hasPrintData() const { return !printBuffer.empty(); }
+
+        // Printer status
+        inline void setOnline(bool enabled) { online = enabled; }
+        inline bool isOnline() const { return online; }
+
         // Character set access
-        const PrinterCharset& getCharset() const;
-        bool isROMLoaded() const;
+        inline const PrinterCharset& getCharset() const { return charset; }
+        bool isROMLoaded() const { return charset.isLoaded(); }
 
     protected:
         PrinterOutput output;
@@ -124,8 +124,8 @@ class Printer : public IECDevice, public Peripheral
         bool processReceivedByte(uint8_t value);
 
         // Virtual paper access
-        PrinterOutput& getOutput();
-        const PrinterOutput& getOutput() const;
+        inline PrinterOutput& getOutput() { return output; }
+        inline const PrinterOutput& getOutput() const { return output; }
 };
 
 #endif // PRINTER_H

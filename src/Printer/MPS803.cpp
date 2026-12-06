@@ -13,7 +13,15 @@ MPS803::MPS803(int deviceNumber) :
     printHeadY(0),
     characterMode(CharacterMode::UppercaseGraphics),
     reverseMode(false),
-    doubleWidth(false)
+    doubleWidth(false),
+    graphicsMode(false),
+    quoteMode(false),
+    awaitingRepeatCount(false),
+    graphicsRepeatCount(1),
+    escapePending(false),
+    dotAddressMode(false),
+    positionBytesRemaining(0),
+    positionHigh(0)
 {
 
 }
@@ -29,7 +37,9 @@ void MPS803::reset()
     reverseMode = false;
     doubleWidth = false;
 
-    // Preserve physical paper and head position.
+    resetCommandState();
+
+    // Preserve printed paper, ROM and head position.
 }
 
 void MPS803::receiveByte(uint8_t value)
@@ -37,56 +47,134 @@ void MPS803::receiveByte(uint8_t value)
     if (!online)
         return;
 
-    // Preserve the original received byte.
+    // Preserve the original received data.
     Printer::receiveByte(value);
 
-    switch (value)
+    // Positioning parameters take priority.
+    if (processPositioningByte(value))
+        return;
+
+    // ESC is only valid before the positioning command.
+    if (escapePending && value != 0x10)
+        escapePending = false;
+
+    // Handle repeat counts and bitmap data.
+    if (processGraphicsByte(value))
+        return;
+
+    // Carriage return works even inside quote mode.
+    if (value == 0x0D)
     {
-        // Carriage return
-        case 0x0D:
-            carriageReturn();
-            return;
-
-        // Line feed
-        case 0x0A:
-            lineFeed();
-            return;
-
-        // Double-width printing ON
-        case 0x0E:
-            doubleWidth = true;
-            return;
-
-        // Standard-width printing
-        case 0x0F:
-            doubleWidth = false;
-            return;
-
-        // Lowercase / business mode
-        case 0x11:
-            characterMode = CharacterMode::LowercaseBusiness;
-            return;
-
-        // Uppercase / graphics mode
-        case 0x91:
-            characterMode = CharacterMode::UppercaseGraphics;
-            return;
-
-        // Reverse printing ON
-        case 0x12:
-            reverseMode = true;
-            return;
-
-        // Reverse printing OFF
-        case 0x92:
-            reverseMode = false;
-            return;
-
-        default:
-            break;
+        carriageReturn();
+        return;
     }
 
-    // Render printable PETSCII characters.
+    // Interpret control commands unless quote mode
+    // is active during text printing.
+    if (!quoteMode || graphicsMode)
+    {
+        switch (value)
+        {
+            // Enter bitmap graphics mode.
+            case 0x08:
+                graphicsMode = true;
+                return;
+
+            // Line feed.
+            case 0x0A:
+                lineFeed();
+                return;
+
+            // Double-width text mode.
+            case 0x0E:
+                doubleWidth = true;
+                graphicsMode = false;
+                return;
+
+            // Standard-width text mode.
+            case 0x0F:
+                doubleWidth = false;
+                graphicsMode = false;
+                return;
+
+            // Absolute printhead positioning.
+            case 0x10:
+                dotAddressMode = escapePending;
+                positionBytesRemaining = 2;
+                escapePending = false;
+                return;
+
+            // Lowercase / business mode.
+            case 0x11:
+                characterMode = CharacterMode::LowercaseBusiness;
+                return;
+
+            // Reverse printing ON.
+            case 0x12:
+                reverseMode = true;
+                return;
+
+            // Repeat graphics column.
+            case 0x1A:
+                awaitingRepeatCount = true;
+                graphicsRepeatCount = 1;
+                return;
+
+            // Escape command.
+            case 0x1B:
+                escapePending = true;
+                return;
+
+            // Uppercase / graphics character mode.
+            case 0x91:
+                characterMode = CharacterMode::UppercaseGraphics;
+                return;
+
+            // Reverse printing OFF.
+            case 0x92:
+                reverseMode = false;
+                return;
+
+            default:
+                break;
+        }
+    }
+
+    // Ordinary printable characters are ignored
+    // while bitmap graphics mode is active.
+    if (graphicsMode)
+        return;
+
+    // Toggle quote mode.
+    if (value == 0x22)
+    {
+        quoteMode = !quoteMode;
+        printCharacter(value);
+        return;
+    }
+
+    // Print control codes visibly in quote mode.
+    if (quoteMode)
+    {
+        if (value <= 0x1F || (value >= 0x80 && value <= 0x9F))
+        {
+            const bool previousReverse = reverseMode;
+
+            reverseMode = true;
+
+            const uint8_t character = value <= 0x1F ? value + 0x40 : value - 0x20;
+
+            printCharacter(character);
+            reverseMode = previousReverse;
+            return;
+        }
+    }
+
+    // Ignore unsupported control codes.
+    if (value <= 0x1F || (value >= 0x80 && value <= 0x9F))
+        return;
+
+    // Render an ordinary PETSCII character.
     printCharacter(value);
 }
 
@@ -108,6 +196,113 @@ void MPS803::onSecondaryAddress(uint8_t sa)
         return;
 
     resetCharacterMode();
+}
+
+void MPS803::printGraphicsColumn(uint8_t value)
+{
+    // Bit 7 identifies graphics data.
+    // Bits 0-6 represent the seven printhead pins.
+    const uint8_t pattern = value & 0x7F;
+
+    const unsigned int repeatCount = graphicsRepeatCount == 0 ? 1 : graphicsRepeatCount;
+
+    graphicsRepeatCount = 1;
+
+    for (unsigned int i = 0; i < repeatCount; ++i)
+    {
+        // Wrap when reaching the right margin.
+        if (printHeadX >= output.getPageWidth())
+            lineFeed();
+
+        // Advance paper if the printhead no longer fits.
+        if (printHeadY + CHARACTER_HEIGHT > output.getPageHeight())
+            advancePage();
+
+        output.drawColumn(printHeadX, printHeadY, pattern, CHARACTER_HEIGHT);
+        ++printHeadX;
+    }
+}
+
+bool MPS803::processPositioningByte(uint8_t value)
+{
+    // Receive the two position parameters.
+    if (positionBytesRemaining > 0)
+    {
+        if (positionBytesRemaining == 2)
+        {
+            positionHigh = value;
+            positionBytesRemaining = 1;
+            return true;
+        }
+
+        int newPosition = 0;
+        bool valid = true;
+
+        if (dotAddressMode)
+        {
+            // Binary high byte / low byte.
+            newPosition = (static_cast<int>(positionHigh) << 8) | value;
+        }
+        else
+        {
+            // Two decimal PETSCII digits.
+            if (positionHigh >= '0' && positionHigh <= '9' && value >= '0' && value <= '9')
+            {
+                const int column = (positionHigh - '0') * 10 + (value - '0');
+                newPosition = column * CHARACTER_WIDTH;
+            }
+            else
+                valid = false;
+        }
+
+        if (valid && newPosition < output.getPageWidth())
+            printHeadX = newPosition;
+
+        positionBytesRemaining = 0;
+        dotAddressMode = false;
+        escapePending = false;
+
+        return true;
+    }
+
+    return false;
+}
+
+bool MPS803::processGraphicsByte(uint8_t value)
+{
+    // A repeat command consumes the next byte
+    // as an unsigned repetition count.
+    if (awaitingRepeatCount)
+    {
+        graphicsRepeatCount = value == 0 ? 1 : value;
+        awaitingRepeatCount = false;
+        return true;
+    }
+
+    // In graphics mode, high-bit bytes represent
+    // printhead data rather than PETSCII characters.
+    if (graphicsMode && (value & 0x80))
+    {
+        printGraphicsColumn(value);
+        return true;
+    }
+
+    return false;
+}
+
+void MPS803::resetCommandState()
+{
+    graphicsMode = false;
+    quoteMode = false;
+
+    awaitingRepeatCount = false;
+    graphicsRepeatCount = 1;
+
+    escapePending = false;
+    dotAddressMode = false;
+
+    positionBytesRemaining = 0;
+    positionHigh = 0;
 }
 
 int MPS803::mapPETSCII(uint8_t value) const
@@ -203,12 +398,11 @@ void MPS803::printCharacter(uint8_t value)
 
     const int columnRepeat = doubleWidth ? 2 : 1;
 
-    const int characterWidth =
-        CHARACTER_WIDTH * columnRepeat;
+    const int characterWidth = CHARACTER_WIDTH * columnRepeat;
 
     // Automatically wrap at the right margin.
     if (printHeadX + characterWidth > output.getPageWidth())
-        carriageReturn();
+        lineFeed();
 
     // Ensure the printhead fits on the paper.
     if (printHeadY + CHARACTER_HEIGHT > output.getPageHeight())
@@ -233,9 +427,8 @@ void MPS803::printCharacter(uint8_t value)
 
 void MPS803::carriageReturn()
 {
-    printHeadX = 0;
-
     reverseMode = false;
+    quoteMode = false;
 
     resetCharacterMode();
 
@@ -244,7 +437,8 @@ void MPS803::carriageReturn()
 
 void MPS803::lineFeed()
 {
-    printHeadY += LINE_HEIGHT;
+    printHeadX = 0;
+    printHeadY += graphicsMode ? GRAPHICS_LINE_HEIGHT : LINE_HEIGHT;
 
     if (printHeadY + CHARACTER_HEIGHT > output.getPageHeight())
         advancePage();
