@@ -330,6 +330,16 @@ void IECBus::reset()
         }
     }
 
+    // Reset attached printers.
+    for (const auto& [num, registration] : registeredDevices)
+    {
+        if (registration.peripheral)
+        {
+            if (Printer* printer = registration.peripheral->asPrinter())
+                printer->reset();
+        }
+    }
+
     // Reset drive timing accumulators
     for (auto& [dev, acc] : driveCycleAccumulators)
         acc = 0.0;
