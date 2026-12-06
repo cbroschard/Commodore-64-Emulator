@@ -26,6 +26,15 @@ class MPS803 : public Printer
         // MPS-803 ROM loading
         bool loadROM(const std::string& path) override;
 
+        void onSecondaryAddress(uint8_t sa) override;
+
+        inline int getPrintHeadX() const { return printHeadX; }
+        inline int getPrintHeadY() const { return printHeadY; }
+
+        inline bool isReverseMode() const { return reverseMode; }
+        inline bool isDoubleWidth() const { return doubleWidth; }
+        inline bool isBusinessMode() const { return characterMode == CharacterMode::LowercaseBusiness; }
+
     private:
         // Printer specifications
         static constexpr int CHARACTERS_PER_LINE = 80;
@@ -47,6 +56,32 @@ class MPS803 : public Printer
         static constexpr int LINES_PER_PAGE = 70;
         static constexpr int PRINTABLE_WIDTH = CHARACTERS_PER_LINE * CHARACTER_WIDTH;
         static constexpr int PAGE_HEIGHT = LINES_PER_PAGE * LINE_HEIGHT;
+
+        enum class CharacterMode : uint8_t
+        {
+            UppercaseGraphics,
+            LowercaseBusiness
+        };
+
+        // Printer head position
+        int printHeadX;
+        int printHeadY;
+
+        // Character printing state
+        CharacterMode characterMode;
+
+        bool reverseMode;
+        bool doubleWidth;
+
+        // Character mapping
+        int mapPETSCII(uint8_t value) const;
+
+        // Print operations
+        void printCharacter(uint8_t value);
+        void carriageReturn();
+        void lineFeed();
+        void advancePage();
+        void resetCharacterMode();
 };
 
 #endif // MPS803_H
