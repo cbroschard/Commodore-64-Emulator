@@ -58,6 +58,12 @@ struct UiCommand
         DetachDrive,
         ResetDrive,
 
+        // Printer commands
+        AttachMPS803,
+        DetachPrinter,
+        ResetPrinter,
+        SetPrinterOnline,
+
         EjectDisk,
         EjectCRT,
         EjectTape,
@@ -144,6 +150,9 @@ struct UiCommand
     // Mouse configuration
     int mousePort                   = 0;
     float mouseSensitivity          = 1.0f;
+
+    // Printer configuration
+    bool printerOnline              = true;
 };
 
 

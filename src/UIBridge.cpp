@@ -93,6 +93,7 @@ EmulatorUI::MediaViewState UIBridge::buildMediaViewState() const
         s.reuSizeKB         = static_cast<uint32_t>(bytesForREUModel(m.reuModel) / 1024);
 
         media_->fillDriveStatusViews(s.drives);
+        media_->fillPrinterStatusView(s.printer);
     }
 
     if (input_)
@@ -471,6 +472,43 @@ void UIBridge::processCommands()
                             << '\n';
                     }
                 }
+                break;
+            }
+
+            case UiCommand::Type::AttachMPS803:
+            {
+                if (media_)
+                {
+                    if (!media_->attachMPS803(cmd.deviceNum))
+                    {
+                        std::cerr
+                            << "[UIBridge] Unable to attach MPS-803 "
+                            << "to IEC device "
+                            << cmd.deviceNum
+                            << '\n';
+                    }
+                }
+                break;
+            }
+
+            case UiCommand::Type::DetachPrinter:
+            {
+                if (media_)
+                    media_->detachPrinter();
+                break;
+            }
+
+            case UiCommand::Type::ResetPrinter:
+            {
+                if (media_)
+                    media_->resetPrinter();
+                break;
+            }
+
+            case UiCommand::Type::SetPrinterOnline:
+            {
+                if (media_)
+                    media_->setPrinterOnline(cmd.printerOnline);
                 break;
             }
 

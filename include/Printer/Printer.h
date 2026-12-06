@@ -68,12 +68,12 @@ class Printer : public IECDevice, public Peripheral
         inline bool hasPrintData() const { return !printBuffer.empty(); }
 
         // Printer status
-        inline void setOnline(bool enabled) { online = enabled; }
         inline bool isOnline() const { return online; }
+        void setOnline(bool enabled);
 
         // Character set access
         inline const PrinterCharset& getCharset() const { return charset; }
-        bool isROMLoaded() const { return charset.isLoaded(); }
+        inline bool isROMLoaded() const { return charset.isLoaded(); }
 
     protected:
         PrinterOutput output;

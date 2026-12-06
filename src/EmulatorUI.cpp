@@ -1070,6 +1070,12 @@ void EmulatorUI::installMenu(const MediaViewState& v)
 
         if (ImGui::BeginMenu("Peripheral"))
         {
+
+            // IEC printer
+            drawPrinterMenu(v);
+
+            ImGui::Separator();
+
             const bool userPortActive = v.virtualModemAttached;
             const bool swiftLinkActive = v.swiftLinkEnabled;
             const bool turbo232Active = v.turbo232Enabled;
@@ -1833,6 +1839,66 @@ void EmulatorUI::drawMouseMenu(const MediaViewState& v)
 
         ImGui::EndMenu();
     }
+}
+
+void EmulatorUI::drawPrinterMenu(const MediaViewState& v)
+{
+    if (!ImGui::BeginMenu("Printer"))
+        return;
+
+    const auto& printer = v.printer;
+
+    if (!printer.attached)
+    {
+        if (ImGui::BeginMenu("Attach MPS-803"))
+        {
+            if (ImGui::MenuItem("Device 4"))
+                push(UiCommand::Type::AttachMPS803, {}, 4);
+
+            if (ImGui::MenuItem("Device 5"))
+                push(UiCommand::Type::AttachMPS803, {}, 5);
+
+            ImGui::EndMenu();
+        }
+
+        ImGui::Separator();
+
+        ImGui::TextDisabled("No printer attached");
+    }
+    else
+    {
+        // Printer identification.
+        ImGui::Text("%s - Device %d", printer.modelName.c_str(),  printer.deviceNum);
+        ImGui::TextDisabled("ROM: %s", printer.romLoaded ? "Loaded" : "Not loaded");
+
+        ImGui::Separator();
+
+        // Online / offline toggle.
+        if (ImGui::MenuItem("Online", nullptr, printer.online))
+            pushSetPrinterOnline(!printer.online);
+
+        if (ImGui::MenuItem("Reset Printer"))
+            push(UiCommand::Type::ResetPrinter);
+
+        ImGui::Separator();
+
+        if (ImGui::MenuItem("Detach Printer (discards paper)"))
+            push(UiCommand::Type::DetachPrinter);
+    }
+
+    ImGui::EndMenu();
+}
+
+void EmulatorUI::pushSetPrinterOnline(bool online)
+{
+    std::lock_guard<std::mutex> lock(outMutex_);
+
+    UiCommand c;
+
+    c.type = UiCommand::Type::SetPrinterOnline;
+    c.printerOnline = online;
+
+    out_.push_back(std::move(c));
 }
 
 ImU32 EmulatorUI::toImGuiColor(EmulatorUI::DriveLightColor color, bool on)

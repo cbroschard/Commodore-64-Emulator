@@ -1374,6 +1374,33 @@ bool MediaManager::isPrinterAttached() const
     return components_.printer != nullptr;
 }
 
+bool MediaManager::setPrinterOnline(bool online)
+{
+    if (!components_.printer)
+        return false;
+
+    components_.printer->setOnline(online);
+
+    return true;
+}
+
+void MediaManager::fillPrinterStatusView(EmulatorUI::PrinterStatusView& out) const
+{
+    // Clear previous status.
+    out = EmulatorUI::PrinterStatusView{};
+
+    const Printer* printer = components_.printer.get();
+
+    if (!printer)
+        return;
+
+    out.attached = true;
+    out.online = printer->isOnline();
+    out.romLoaded = printer->isROMLoaded();
+    out.deviceNum = printer->getDeviceNumber();
+    out.modelName = printer->getPrinterModelName();
+}
+
 bool MediaManager::loadIDE64Image(uint32_t deviceIndex, const std::string& path, bool readOnly)
 {
     if (!components_.cart)

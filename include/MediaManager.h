@@ -143,6 +143,8 @@ public:
     // Printer management
     bool resetPrinter();
     bool isPrinterAttached() const;
+    bool setPrinterOnline(bool online);
+    void fillPrinterStatusView(EmulatorUI::PrinterStatusView& out) const;
 
     // IDE64 Specific
     bool loadIDE64Image(uint32_t deviceIndex, const std::string& path, bool readOnly);

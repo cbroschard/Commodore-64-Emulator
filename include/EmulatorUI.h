@@ -118,6 +118,18 @@ class EmulatorUI
             uint16_t endAddress = 0;
         };
 
+        // Printer status
+        struct PrinterStatusView
+        {
+            bool attached = false;
+            bool online = false;
+            bool romLoaded = false;
+
+            int deviceNum = 4;
+
+            std::string modelName;
+        };
+
         struct MediaViewState
         {
             bool diskAttached                   = false;       std::string diskPath;
@@ -178,6 +190,8 @@ class EmulatorUI
             std::vector<T64EntryView> t64Entries;
 
             std::vector<DriveStatusView> drives;
+
+            PrinterStatusView printer;
 
             std::vector<CartSwitchView> cartSwitches;
             std::vector<CartButtonView> cartButtons;
@@ -295,6 +309,12 @@ class EmulatorUI
         void drawDriveLights(const DriveStatusView& drive);
 
         void drawMouseMenu(const MediaViewState& v);
+
+        // Printer menu
+        void drawPrinterMenu(const MediaViewState& v);
+
+        // Printer commands
+        void pushSetPrinterOnline(bool online);
 
         ImU32 toImGuiColor(DriveLightColor color, bool on);
         EmulatorUI::DriveLightColor toUiColor(IDriveIndicatorView::DriveIndicatorColor c);

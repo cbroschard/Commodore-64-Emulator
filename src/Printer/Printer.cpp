@@ -100,6 +100,25 @@ void Printer::receiveByte(uint8_t value)
     printBuffer.push_back(value);
 }
 
+void Printer::setOnline(bool enabled)
+{
+    if (online == enabled)
+        return;
+
+    online = enabled;
+
+    listening = false;
+    talking = false;
+
+    currentSecondaryAddress = 0xFF;
+
+    attentionActive = false;
+    attentionAddressReceived = false;
+    endOfInformation = false;
+
+    resetIECReceiver();
+}
+
 void Printer::resetIECReceiver()
 {
     receiveState = IECReceiveState::Idle;
