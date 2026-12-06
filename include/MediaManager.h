@@ -105,6 +105,7 @@ public:
     void setD4040LoROM(const std::string& p) { D4040LoROM_ = p; }
     void setD4040HiROM1(const std::string& p) { D4040HiROM1_ = p; }
     void setD4040HiROM2(const std::string& p) { D4040HiROM2_ = p; }
+    void setMPS803ROM(const std::string& p) { MPS803ROM_ = p; }
     void setDiskPath(const std::string& p) { state_.diskPath = p; }
     void setPrgPath(const std::string& p)  { state_.prgPath  = p; }
     void setCartPath(const std::string& p) { state_.cartPath = p; }
@@ -114,6 +115,7 @@ public:
     MediaLoadResult attachDiskImage(int deviceNum, DriveModel model, const std::string& path, uint32_t mechanism = 0);
     MediaLoadResult attachPRGImage(PRGLoadMode mode);
     MediaLoadResult attachCRTImage();
+    bool attachMPS803(int deviceNum = 4);
     bool attachT64Image();
     bool attachRawTapeImage();
     void attachREU(REUModel model);
@@ -132,10 +134,15 @@ public:
     bool ejectDiskImage(int dev, uint32_t mechanism = 0);
     bool detachDiskImage(int dev);
     bool detachCRTImage();
+    bool detachPrinter();
     void detachREU();
 
     // Drive Reset
     bool resetDrive(int deviceNum);
+
+    // Printer management
+    bool resetPrinter();
+    inline bool isPrinterAttached() const;
 
     // IDE64 Specific
     bool loadIDE64Image(uint32_t deviceIndex, const std::string& path, bool readOnly);
@@ -192,6 +199,8 @@ private:
     std::string D4040LoROM_;
     std::string D4040HiROM1_;
     std::string D4040HiROM2_;
+
+    std::string MPS803ROM_;
 
     VideoMode videoMode_{};
 

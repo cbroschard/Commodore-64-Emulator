@@ -47,6 +47,7 @@ po::options_description get_config_file_options()
         ("4040.LO.ROM", po::value<std::string>(), "Full path and filename of the 4040 D000 ROM to load")
         ("4040.HI.ROM1", po::value<std::string>(), "Full path and filename of the 4040 E000 ROM to load")
         ("4040.HI.ROM2", po::value<std::string>(), "Full path and filename of the 4040 F000 ROM to load")
+        ("MPS803.ROM", po::value<std::string>(), "Full path and filename of the MPS-803 ROM to load")
         ("c64.Joy1", po::value<std::string>(), "Joystick 1 key bindings: Up,Down,Left,Right,Fire")
         ("c64.Joy2", po::value<std::string>(), "Joystick 2 key bindings: Up,Down,Left,Right,Fire")
         ("c64.Paddles1", po::value<std::string>(),
@@ -129,6 +130,9 @@ int main(int argc, char* argv[])
             c64.set4040HiROM1(vmConfig["4040.HI.ROM1"].as<std::string>());
             c64.set4040HiROM2(vmConfig["4040.HI.ROM2"].as<std::string>());
         }
+
+        if (vmConfig.count("MPS803.ROM"))
+            c64.setMPS803ROM(vmConfig["MPS803.ROM"].as<std::string>());
 
         if (vmConfig.count("c64.Joy1"))
         {

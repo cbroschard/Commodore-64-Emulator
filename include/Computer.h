@@ -89,6 +89,9 @@ class Computer : public ICartridgeHost
         void set4040HiROM1(const std::string& hiROM);
         void set4040HiROM2(const std::string& hiROM);
 
+        // Printer configuration
+        void setMPS803ROM(const std::string& rom);
+
         // Expansion port devices
         void attachVirtualModem();
         void detachVirtualModem();

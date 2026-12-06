@@ -32,6 +32,7 @@
 #include "Memory.h"
 #include "NMILine.h"
 #include "PLA.h"
+#include "Printer/Printer.h"
 #include "REU.h"
 #include "SDLContext.h"
 #include "Serial/RS232Device.h"
@@ -68,6 +69,7 @@ struct MachineComponents
     std::unique_ptr<ExecutionHistory> executionHistory;
     std::unique_ptr<ExpansionManager> expansionManager;
     std::unique_ptr<IECBus> iecBus;
+    std::unique_ptr<Printer> printer;
     std::unique_ptr<IEEE488Bus> ieee488Bus;
     std::unique_ptr<InputManager> inputMgr;
     std::unique_ptr<InputRouter> inputRouter;

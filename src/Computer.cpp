@@ -8,7 +8,9 @@
 #include <chrono>
 #include <filesystem>
 #include <functional>
+#include <iostream>
 #include <mutex>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 #include "Computer.h"
@@ -284,6 +286,12 @@ void Computer::set4040HiROM2(const std::string& hiROM)
     if (components_.media) components_.media->setD4040HiROM2(hiROM);
 }
 
+void Computer::setMPS803ROM(const std::string& rom)
+{
+    roms_.mps803ROM = rom;
+    if (components_.media) components_.media->setMPS803ROM(rom);
+}
+
 void Computer::attachVirtualModem()
 {
     if (!components_.rs232Device)
@@ -293,9 +301,7 @@ void Computer::attachVirtualModem()
         components_.virtualModem = std::make_unique<VirtualModem>();
 
     components_.virtualModem->reset();
-
-    components_.rs232Device->attachEndpoint(
-        components_.virtualModem.get());
+    components_.rs232Device->attachEndpoint(components_.virtualModem.get());
 }
 
 void Computer::detachVirtualModem()

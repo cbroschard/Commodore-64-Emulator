@@ -27,6 +27,7 @@
 #include "Drive/IDriveUiView.h"
 #include "IEC/IECDriveSync.h"
 #include "MachineComponents.h"
+#include "Printer/MPS803.h"
 #include "Debug/MLMonitorBackend.h"
 
 MediaManager::MediaManager(MachineComponents& components,
@@ -750,6 +751,82 @@ MediaLoadResult MediaManager::attachCRTImage()
     }
 }
 
+bool MediaManager::attachMPS803(int deviceNum)
+{
+    if (!components_.iecBus)
+        return false;
+
+    if (deviceNum != 4 && deviceNum != 5)
+    {
+        std::cerr
+            << "[MediaManager] Invalid printer device number!"
+            << '\n';
+
+        return false;
+    }
+
+    // Only one printer is currently supported.
+    if (components_.printer)
+        return false;
+
+    if (MPS803ROM_.empty())
+    {
+        std::cerr
+            << "[MediaManager] MPS-803 ROM not configured!"
+            << '\n';
+
+        return false;
+    }
+
+    // Ensure the requested IEC address is available.
+    if (components_.iecBus->getDevice(deviceNum))
+    {
+        std::cerr
+            << "[MediaManager] IEC device "
+            << deviceNum
+            << " is already registered!"
+            << '\n';
+
+        return false;
+    }
+
+    // Create the printer.
+    auto printer = std::make_unique<MPS803>(deviceNum);
+
+    // Load the printer character ROM.
+    if (!printer->loadROM(MPS803ROM_))
+    {
+        std::cerr
+            << "[MediaManager] Failed to load MPS-803 ROM: "
+            << MPS803ROM_
+            << '\n';
+
+        return false;
+    }
+
+    printer->reset();
+
+    // Register the printer with the IEC bus.
+    if (!components_.iecBus->registerDevice(deviceNum, printer.get(),  printer.get()))
+    {
+        std::cerr
+            << "[MediaManager] Failed to register MPS-803!"
+            << '\n';
+
+        return false;
+    }
+
+    // Transfer ownership to MachineComponents.
+    components_.printer = std::move(printer);
+
+    std::cout
+        << "[MediaManager] MPS-803 attached to IEC device "
+        << deviceNum
+        << '\n';
+
+    return true;
+}
+
 bool MediaManager::attachT64Image()
 {
     if (state_.tapePath.empty())
@@ -1226,6 +1303,26 @@ bool MediaManager::detachCRTImage()
     return true;
 }
 
+bool MediaManager::detachPrinter()
+{
+    if (!components_.printer)
+        return false;
+
+    const int deviceNum = components_.printer->getDeviceNumber();
+
+    if (components_.iecBus)
+        components_.iecBus->unregisterDevice(deviceNum);
+
+    components_.printer.reset();
+
+    std::cout
+        << "[MediaManager] Detached printer from IEC device "
+        << deviceNum
+        << '\n';
+
+    return true;
+}
+
 void MediaManager::detachREU()
 {
     if (!state_.reuEnabled && state_.reuModel == REUModel::None)
@@ -1260,6 +1357,21 @@ bool MediaManager::resetDrive(int deviceNum)
     drive->reset();
 
     return true;
+}
+
+bool MediaManager::resetPrinter()
+{
+    if (!components_.printer)
+        return false;
+
+    components_.printer->reset();
+
+    return true;
+}
+
+bool MediaManager::isPrinterAttached() const
+{
+    return components_.printer != nullptr;
 }
 
 bool MediaManager::loadIDE64Image(uint32_t deviceIndex, const std::string& path, bool readOnly)

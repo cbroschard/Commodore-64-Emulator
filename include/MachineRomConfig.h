@@ -26,6 +26,8 @@ struct MachineRomConfig
     std::string d4040LoROM;
     std::string d4040HiROM1;
     std::string d4040HiROM2;
+
+    std::string mps803ROM;
 };
 
 #endif // MACHINE_ROM_CONFIG_H
