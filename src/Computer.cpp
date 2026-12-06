@@ -145,6 +145,11 @@ Computer::~Computer() noexcept
         components_.uiBridge.reset();
         components_.inputRouter.reset();
         components_.resetCtl.reset();
+
+        // Detach printer before destroying MediaManager.
+        if (components_.media)
+            components_.media->detachPrinter();
+
         components_.media.reset();
 
         // Destroy drive objects while their buses are still alive.

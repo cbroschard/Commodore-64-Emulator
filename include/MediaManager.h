@@ -142,7 +142,7 @@ public:
 
     // Printer management
     bool resetPrinter();
-    inline bool isPrinterAttached() const;
+    bool isPrinterAttached() const;
 
     // IDE64 Specific
     bool loadIDE64Image(uint32_t deviceIndex, const std::string& path, bool readOnly);
