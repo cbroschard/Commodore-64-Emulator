@@ -751,44 +751,72 @@ MediaLoadResult MediaManager::attachCRTImage()
     }
 }
 
-bool MediaManager::attachMPS803(int deviceNum)
+MediaLoadResult MediaManager::attachMPS803(int deviceNum)
 {
     if (!components_.iecBus)
-        return false;
+    {
+        return MediaLoadResult::fail(
+            "The IEC bus is unavailable.");
+    }
 
     if (deviceNum != 4 && deviceNum != 5)
     {
-        std::cerr
-            << "[MediaManager] Invalid printer device number!"
-            << '\n';
-
-        return false;
+        return MediaLoadResult::fail(
+            "Invalid printer device number. "
+            "The MPS-803 supports device 4 or 5.");
     }
 
-    // Only one printer is currently supported.
     if (components_.printer)
-        return false;
+    {
+        return MediaLoadResult::fail(
+            "A printer is already attached. "
+            "Detach the existing printer first.");
+    }
 
     if (MPS803ROM_.empty())
     {
-        std::cerr
-            << "[MediaManager] MPS-803 ROM not configured!"
-            << '\n';
-
-        return false;
+        return MediaLoadResult::fail(
+            "The MPS-803 ROM path has not been "
+            "configured in commodore.cfg.");
     }
 
-    // Ensure the requested IEC address is available.
     if (components_.iecBus->getDevice(deviceNum))
     {
-        std::cerr
-            << "[MediaManager] IEC device "
-            << deviceNum
-            << " is already registered!"
-            << '\n';
-
-        return false;
+        return MediaLoadResult::fail(
+            "IEC device " +
+            std::to_string(deviceNum) +
+            " is already registered.");
     }
+
+    // Validate the configured ROM file.
+    std::ifstream romFile(MPS803ROM_, std::ios::binary | std::ios::ate);
+
+    if (!romFile.is_open())
+    {
+        return MediaLoadResult::fail(
+            "Unable to open the MPS-803 ROM file. "
+            "Verify the configured ROM path.");
+    }
+
+    const auto romSize = romFile.tellg();
+
+    if (romSize < 0)
+    {
+        return MediaLoadResult::fail(
+            "Unable to determine the MPS-803 ROM size.");
+    }
+
+    if (romSize != 4096)
+    {
+        return MediaLoadResult::fail(
+            "Invalid MPS-803 ROM size. "
+            "Expected 4096 bytes, but found " +
+            std::to_string(
+                static_cast<long long>(romSize)) +
+            " bytes.");
+    }
+
+    romFile.close();
 
     // Create the printer.
     auto printer = std::make_unique<MPS803>(deviceNum);
@@ -796,35 +824,25 @@ bool MediaManager::attachMPS803(int deviceNum)
     // Load the printer character ROM.
     if (!printer->loadROM(MPS803ROM_))
     {
-        std::cerr
-            << "[MediaManager] Failed to load MPS-803 ROM: "
-            << MPS803ROM_
-            << '\n';
-
-        return false;
+        return MediaLoadResult::fail(
+            "Unable to load the MPS-803 character ROM. "
+            "The ROM may be invalid or unsupported.");
     }
 
     printer->reset();
 
     // Register the printer with the IEC bus.
-    if (!components_.iecBus->registerDevice(deviceNum, printer.get(),  printer.get()))
+    if (!components_.iecBus->registerDevice(deviceNum, printer.get(), printer.get()))
     {
-        std::cerr
-            << "[MediaManager] Failed to register MPS-803!"
-            << '\n';
-
-        return false;
+        return MediaLoadResult::fail(
+            "Unable to register the MPS-803 "
+            "with the IEC bus.");
     }
 
     // Transfer ownership to MachineComponents.
     components_.printer = std::move(printer);
 
-    std::cout
-        << "[MediaManager] MPS-803 attached to IEC device "
-        << deviceNum
-        << '\n';
-
-    return true;
+    return MediaLoadResult::ok();
 }
 
 bool MediaManager::attachT64Image()

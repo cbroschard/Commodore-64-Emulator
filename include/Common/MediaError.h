@@ -16,7 +16,8 @@ enum class MediaType
     Disk,
     Cartridge,
     Program,
-    IDE64
+    IDE64,
+    Printer
 };
 
 enum class MediaOperation
@@ -24,7 +25,8 @@ enum class MediaOperation
     Load,
     Create,
     Save,
-    Eject
+    Eject,
+    Attach
 };
 
 struct MediaError

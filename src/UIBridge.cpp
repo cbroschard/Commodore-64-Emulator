@@ -479,13 +479,17 @@ void UIBridge::processCommands()
             {
                 if (media_)
                 {
-                    if (!media_->attachMPS803(cmd.deviceNum))
+                    MediaLoadResult result = media_->attachMPS803(cmd.deviceNum);
+
+                    if (!result.success)
                     {
-                        std::cerr
-                            << "[UIBridge] Unable to attach MPS-803 "
-                            << "to IEC device "
-                            << cmd.deviceNum
-                            << '\n';
+                        ui_.showMediaLoadError(
+                        {
+                            MediaType::Printer,
+                            media_->getMPS803ROM(),
+                            result.error,
+                            MediaOperation::Attach
+                        });
                     }
                 }
                 break;

@@ -115,7 +115,7 @@ public:
     MediaLoadResult attachDiskImage(int deviceNum, DriveModel model, const std::string& path, uint32_t mechanism = 0);
     MediaLoadResult attachPRGImage(PRGLoadMode mode);
     MediaLoadResult attachCRTImage();
-    bool attachMPS803(int deviceNum = 4);
+    MediaLoadResult attachMPS803(int deviceNum = 4);
     bool attachT64Image();
     bool attachRawTapeImage();
     void attachREU(REUModel model);
@@ -141,6 +141,7 @@ public:
     bool resetDrive(int deviceNum);
 
     // Printer management
+    inline const std::string& getMPS803ROM() const { return MPS803ROM_; }
     bool resetPrinter();
     bool isPrinterAttached() const;
     bool setPrinterOnline(bool online);
