@@ -176,6 +176,16 @@ bool Printer::isOnline() const
     return online;
 }
 
+const PrinterCharset& Printer::getCharset() const
+{
+    return charset;
+}
+
+bool Printer::isROMLoaded() const
+{
+    return charset.isLoaded();
+}
+
 void Printer::resetIECReceiver()
 {
     receiveState = IECReceiveState::Idle;

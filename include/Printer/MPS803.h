@@ -23,14 +23,30 @@ class MPS803 : public Printer
         // Printer identification
         const char* getPrinterModelName() const noexcept override;
 
+        // MPS-803 ROM loading
+        bool loadROM(const std::string& path) override;
+
+    private:
         // Printer specifications
         static constexpr int CHARACTERS_PER_LINE = 80;
         static constexpr int DOT_MATRIX_PINS = 7;
         static constexpr int CHARACTERS_PER_SECOND = 60;
 
+        // Character ROM specifications
+        static constexpr std::size_t ROM_SIZE = 4096;
+
+        static constexpr std::size_t CHARSET_OFFSET = 0x0C3F;
+
+        static constexpr std::size_t ROM_CHARACTER_COUNT = 160;
+
+        static constexpr int CHARACTER_WIDTH = 6;
+        static constexpr int CHARACTER_HEIGHT = 7;
+
         // Initial virtual paper configuration
-        static constexpr int PRINTABLE_WIDTH = 480;
-        static constexpr int PAGE_HEIGHT = 792;
+        static constexpr int LINE_HEIGHT = 10;
+        static constexpr int LINES_PER_PAGE = 70;
+        static constexpr int PRINTABLE_WIDTH = CHARACTERS_PER_LINE * CHARACTER_WIDTH;
+        static constexpr int PAGE_HEIGHT = LINES_PER_PAGE * LINE_HEIGHT;
 };
 
 #endif // MPS803_H

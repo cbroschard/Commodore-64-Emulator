@@ -12,6 +12,7 @@
 #include <vector>
 #include "IEC/IECDevice.h"
 #include "Peripheral.h"
+#include "Printer/PrinterCharset.h"
 #include "Printer/PrinterOutput.h"
 
 class Printer : public IECDevice, public Peripheral
@@ -67,8 +68,16 @@ class Printer : public IECDevice, public Peripheral
         void setOnline(bool enabled);
         bool isOnline() const;
 
+        // Character ROM interface
+        virtual bool loadROM(const std::string& path) = 0;
+
+        // Character set access
+        const PrinterCharset& getCharset() const;
+        bool isROMLoaded() const;
+
     protected:
         PrinterOutput output;
+        PrinterCharset charset;
 
         std::vector<uint8_t> printBuffer;
 

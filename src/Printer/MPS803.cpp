@@ -29,3 +29,8 @@ const char* MPS803::getPrinterModelName() const noexcept
 {
     return "MPS-803";
 }
+
+bool MPS803::loadROM(const std::string& path)
+{
+    return charset.loadROM(path, ROM_SIZE, CHARSET_OFFSET, ROM_CHARACTER_COUNT, CHARACTER_WIDTH, CHARACTER_HEIGHT);
+}
