@@ -125,7 +125,7 @@ bool EmulationSession::initializeMachine()
     // Show the ImGui menu
     videoOutput_.setGuiCallback([this]()
     {
-        ui_.draw();
+        ui_.draw(videoOutput_.getRenderer());
     });
 
     // Prime the renderer once up front

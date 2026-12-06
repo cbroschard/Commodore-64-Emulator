@@ -1332,6 +1332,7 @@ bool MediaManager::detachPrinter()
         components_.iecBus->unregisterDevice(deviceNum);
 
     components_.printer.reset();
+    printerPaperSnapshot_.reset();
 
     std::cout
         << "[MediaManager] Detached printer from IEC device "
@@ -1404,20 +1405,40 @@ bool MediaManager::setPrinterOnline(bool online)
 
 void MediaManager::fillPrinterStatusView(EmulatorUI::PrinterStatusView& out) const
 {
-    // Clear previous status.
     out = EmulatorUI::PrinterStatusView{};
 
-    const Printer* printer = components_.printer.get();
+    Printer* printer = components_.printer.get();
 
     if (!printer)
+    {
+        printerPaperSnapshot_.reset();
         return;
+    }
 
     out.attached = true;
     out.online = printer->isOnline();
     out.romLoaded = printer->isROMLoaded();
+
     out.deviceNum = printer->getDeviceNumber();
     out.modelName = printer->getPrinterModelName();
+
     out.bytesReceived = printer->getPrintBuffer().size();
+    PrinterOutput& paper = printer->getOutput();
+
+    // Only regenerate the snapshot when paper changes.
+    if (!printerPaperSnapshot_ || paper.isDirty())
+    {
+        auto pages = std::make_shared<std::vector<PrinterOutput::Page>>();
+        pages->reserve(paper.getPageCount());
+
+        for (std::size_t i = 0; i < paper.getPageCount(); ++i)
+            pages->push_back(paper.getPage(i));
+
+        printerPaperSnapshot_ = std::move(pages);
+        paper.clearDirty();
+    }
+
+    out.pages = printerPaperSnapshot_;
 }
 
 bool MediaManager::loadIDE64Image(uint32_t deviceIndex, const std::string& path, bool readOnly)

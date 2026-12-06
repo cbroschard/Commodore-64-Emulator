@@ -12,13 +12,16 @@
 #include <chrono>
 #include <filesystem>
 #include <initializer_list>
+#include <memory>
 #include <mutex>
+#include <SDL3/SDL.h>
 #include <string>
 #include <vector>
 #include "Drive/IDriveIndicatorView.h"
 #include "imgui/imgui.h"
 #include "imgui/misc/cpp/imgui_stdlib.h"
 #include "Common/MediaError.h"
+#include "Printer/PrinterOutput.h"
 #include "UiCommand.h"
 #include "Version.h"
 
@@ -28,7 +31,7 @@ class EmulatorUI
         EmulatorUI();
         virtual ~EmulatorUI();
 
-        void draw();
+        void draw(SDL_Renderer* renderer);
 
         // Computer pulls and clears commands each frame
         std::vector<UiCommand> consumeCommands();
@@ -130,6 +133,9 @@ class EmulatorUI
             std::string modelName;
 
             std::size_t bytesReceived = 0;
+
+            // Immutable virtual paper snapshot
+            std::shared_ptr<const std::vector<PrinterOutput::Page>> pages;
         };
 
         struct MediaViewState
@@ -209,6 +215,8 @@ class EmulatorUI
         // Error helpers
         void showMediaLoadError(const MediaError& error);
 
+        void releasePrinterPreviewTexture();
+
     private:
         bool fileDialogOpen_;
         std::string pendingPath_;
@@ -265,6 +273,19 @@ class EmulatorUI
         MediaViewState view_;
         mutable std::mutex viewMutex_;
 
+        // Printer preview
+        bool printerPreviewOpen;
+        std::size_t printerPreviewPage;
+        float printerPreviewZoom;
+        SDL_Texture* printerPreviewTexture;
+        int printerTextureWidth;
+        int printerTextureHeight;
+
+        // Track the page currently uploaded to the texture.
+        std::size_t printerTexturePage;
+
+        std::shared_ptr<const std::vector<PrinterOutput::Page>> printerTextureSnapshot;
+
         void installMenu(const MediaViewState& v);
         void startFileDialog(const char* title, std::initializer_list<const char*> exts, UiCommand::Type type);
         void startSaveFileDialog(const char* title, std::initializer_list<const char*> exts, UiCommand::Type type, bool allowOverwrite = false);
@@ -317,6 +338,10 @@ class EmulatorUI
 
         // Printer commands
         void pushSetPrinterOnline(bool online);
+
+        // Printer preview methods
+        void drawPrinterPreview(const MediaViewState& v, SDL_Renderer* renderer);
+        bool updatePrinterPreviewTexture(SDL_Renderer* renderer, const PrinterStatusView& printer);
 
         ImU32 toImGuiColor(DriveLightColor color, bool on);
         EmulatorUI::DriveLightColor toUiColor(IDriveIndicatorView::DriveIndicatorColor c);

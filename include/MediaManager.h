@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 #include "Common/DriveTypes.h"
@@ -17,6 +18,7 @@
 #include "Floppy/DiskFactory.h"
 #include "Common/MediaError.h"
 #include "Common/REUModel.h"
+#include "Printer/PrinterOutput.h"
 #include "StateReader.h"
 #include "StateWriter.h"
 
@@ -209,6 +211,9 @@ private:
 
     State state_;
     std::vector<uint8_t> prgImage_;
+
+    // Cached printer paper snapshot
+    mutable std::shared_ptr<const std::vector<PrinterOutput::Page>> printerPaperSnapshot_;
 
     bool t64LoadPending_;
     int t64LoadDelay_;

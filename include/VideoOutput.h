@@ -57,6 +57,7 @@ class VideoOutput final : public IVideoSink
         inline void setMonitorOpenCallback(std::function<bool()> fn) { monitorOpenCallback = std::move(fn); }
 
         inline SDL_Window* getWindow() const { return window; }
+        inline SDL_Renderer* getRenderer() const { return renderer; }
 
     private:
         SDL_Window* window;

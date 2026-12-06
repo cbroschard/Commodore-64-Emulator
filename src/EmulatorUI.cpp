@@ -42,7 +42,14 @@ EmulatorUI::EmulatorUI() :
     pendingMechanism_(0),
     gettingStartedOpen(false),
     keyboardShortcutsOpen(false),
-    mediaErrorPending(false)
+    mediaErrorPending(false),
+    printerPreviewOpen(false),
+    printerPreviewPage(0),
+    printerPreviewZoom(1.0f),
+    printerPreviewTexture(nullptr),
+    printerTextureWidth(0),
+    printerTextureHeight(0),
+    printerTexturePage(0)
 {
     fileDlg.open = false;
     fileDlg.currentDir = std::filesystem::current_path();
@@ -50,7 +57,7 @@ EmulatorUI::EmulatorUI() :
 
 EmulatorUI::~EmulatorUI() = default;
 
-void EmulatorUI::draw()
+void EmulatorUI::draw(SDL_Renderer* renderer)
 {
     MediaViewState snapshot;
     {
@@ -60,6 +67,7 @@ void EmulatorUI::draw()
 
     installMenu(snapshot);
     drawDriveStatus(snapshot);
+    drawPrinterPreview(snapshot, renderer);
 
     if (mediaErrorPending)
     {
@@ -1874,6 +1882,11 @@ void EmulatorUI::drawPrinterMenu(const MediaViewState& v)
 
         ImGui::Separator();
 
+        if (ImGui::MenuItem("Print Preview", nullptr, printerPreviewOpen))
+            printerPreviewOpen = !printerPreviewOpen;
+
+        ImGui::Separator();
+
         // Online / offline toggle.
         if (ImGui::MenuItem("Online", nullptr, printer.online))
             pushSetPrinterOnline(!printer.online);
@@ -1900,6 +1913,153 @@ void EmulatorUI::pushSetPrinterOnline(bool online)
     c.printerOnline = online;
 
     out_.push_back(std::move(c));
+}
+
+void EmulatorUI::drawPrinterPreview(const MediaViewState& v, SDL_Renderer* renderer)
+{
+    const auto& printer = v.printer;
+
+    if (!printer.attached)
+    {
+        printerPreviewOpen = false;
+        printerPreviewPage = 0;
+        releasePrinterPreviewTexture();
+        return;
+    }
+
+    if (!printerPreviewOpen)
+    {
+        releasePrinterPreviewTexture();
+        return;
+    }
+
+    ImGui::SetNextWindowSize(ImVec2(650.0f, 750.0f), ImGuiCond_FirstUseEver);
+
+    if (ImGui::Begin("MPS-803 Print Preview", &printerPreviewOpen))
+    {
+        if (printer.pages && !printer.pages->empty())
+        {
+            const std::size_t pageCount = printer.pages->size();
+
+            if (printerPreviewPage >= pageCount)
+                printerPreviewPage = pageCount - 1;
+
+            // Previous page.
+            ImGui::BeginDisabled(printerPreviewPage == 0);
+
+            if (ImGui::Button("Previous"))
+                --printerPreviewPage;
+
+            ImGui::EndDisabled();
+
+            ImGui::SameLine();
+
+            ImGui::Text("Page %zu of %zu", printerPreviewPage + 1, pageCount);
+
+            ImGui::SameLine();
+
+            // Next page.
+            ImGui::BeginDisabled(printerPreviewPage + 1 >= pageCount);
+
+            if (ImGui::Button("Next"))
+                ++printerPreviewPage;
+
+            ImGui::EndDisabled();
+
+            // Zoom controls.
+            ImGui::SetNextItemWidth(180.0f);
+
+            ImGui::SliderFloat("Zoom", &printerPreviewZoom, 0.5f, 3.0f, "%.2fx");
+
+            ImGui::SameLine();
+
+            if (ImGui::Button("Reset Zoom"))
+                printerPreviewZoom = 1.0f;
+
+            ImGui::Separator();
+
+            if (updatePrinterPreviewTexture(renderer, printer))
+            {
+                const float displayWidth = printerTextureWidth * printerPreviewZoom;
+                const float displayHeight = printerTextureHeight * printerPreviewZoom;
+
+                ImGui::BeginChild("PrinterPaper", ImVec2(0.0f, -30.0f), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
+
+                ImGui::Image((ImTextureID)(intptr_t) printerPreviewTexture, ImVec2(displayWidth, displayHeight));
+
+                ImGui::EndChild();
+
+                ImGui::Text("%d x %d dots | %zu bytes received", printerTextureWidth, printerTextureHeight, printer.bytesReceived);
+            }
+            else
+                ImGui::TextWrapped("Unable to render printer preview.");
+        }
+        else
+            ImGui::TextDisabled("No virtual paper available.");
+    }
+
+    ImGui::End();
+}
+
+bool EmulatorUI::updatePrinterPreviewTexture(SDL_Renderer* renderer, const PrinterStatusView& printer)
+{
+    if (!renderer || !printer.pages || printer.pages->empty())
+        return false;
+
+    if (printerPreviewPage >= printer.pages->size())
+        printerPreviewPage = printer.pages->size() - 1;
+
+    const auto& page = printer.pages->at(printerPreviewPage);
+
+    if (page.width <= 0 || page.height <= 0)
+        return false;
+
+    // Reuse the existing texture if nothing changed.
+    if (printerPreviewTexture && printerTextureSnapshot == printer.pages && printerTexturePage == printerPreviewPage)
+        return true;
+
+    // Recreate the texture if its dimensions changed.
+    if (!printerPreviewTexture || printerTextureWidth != page.width || printerTextureHeight != page.height)
+    {
+        releasePrinterPreviewTexture();
+
+        printerPreviewTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, page.width, page.height);
+
+        if (!printerPreviewTexture)
+            return false;
+
+        SDL_SetTextureScaleMode(printerPreviewTexture, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureBlendMode(printerPreviewTexture, SDL_BLENDMODE_NONE);
+
+        printerTextureWidth = page.width;
+        printerTextureHeight = page.height;
+    }
+
+    // Convert grayscale paper data to RGBA pixels.
+    const std::size_t pixelCount = static_cast<std::size_t>(page.width) * static_cast<std::size_t>(page.height);
+
+    if (page.pixels.size() != pixelCount)
+        return false;
+
+    std::vector<uint8_t> pixels(pixelCount * 4);
+
+    for (std::size_t i = 0; i < pixelCount; ++i)
+    {
+        const uint8_t value = page.pixels[i];
+
+        pixels[i * 4]     = value;
+        pixels[i * 4 + 1] = value;
+        pixels[i * 4 + 2] = value;
+        pixels[i * 4 + 3] = 255;
+    }
+
+    if (!SDL_UpdateTexture(printerPreviewTexture, nullptr, pixels.data(), page.width * 4))
+        return false;
+
+    printerTextureSnapshot = printer.pages;
+    printerTexturePage = printerPreviewPage;
+
+    return true;
 }
 
 ImU32 EmulatorUI::toImGuiColor(EmulatorUI::DriveLightColor color, bool on)
@@ -2182,6 +2342,21 @@ void EmulatorUI::showMediaLoadError(const MediaError& error)
 {
     mediaError = error;
     mediaErrorPending = true;
+}
+
+void EmulatorUI::releasePrinterPreviewTexture()
+{
+    if (printerPreviewTexture)
+    {
+        SDL_DestroyTexture(printerPreviewTexture);
+        printerPreviewTexture = nullptr;
+    }
+
+    printerTextureWidth = 0;
+    printerTextureHeight = 0;
+    printerTexturePage = 0;
+
+    printerTextureSnapshot.reset();
 }
 
 const char* EmulatorUI::mediaTypeName(MediaType type)

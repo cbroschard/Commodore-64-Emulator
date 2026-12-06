@@ -75,6 +75,10 @@ class Printer : public IECDevice, public Peripheral
         inline const PrinterCharset& getCharset() const { return charset; }
         inline bool isROMLoaded() const { return charset.isLoaded(); }
 
+        // Virtual paper access
+        inline PrinterOutput& getOutput() { return output; }
+        inline const PrinterOutput& getOutput() const { return output; }
+
     protected:
         PrinterOutput output;
         PrinterCharset charset;
@@ -122,10 +126,6 @@ class Printer : public IECDevice, public Peripheral
 
         bool processIECCommand(uint8_t command);
         bool processReceivedByte(uint8_t value);
-
-        // Virtual paper access
-        inline PrinterOutput& getOutput() { return output; }
-        inline const PrinterOutput& getOutput() const { return output; }
 };
 
 #endif // PRINTER_H

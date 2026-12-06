@@ -167,6 +167,10 @@ Computer::~Computer() noexcept
         if (components_.vic)
             components_.vic->attachIVideoSinkInstance(nullptr);
 
+        // Release UI textures before destroying the renderer.
+        if (components_.ui)
+            components_.ui->releasePrinterPreviewTexture();
+
         // SDL-dependent objects must die before SDLContext.
         components_.audioOutput.reset();
         components_.videoOutput.reset();
