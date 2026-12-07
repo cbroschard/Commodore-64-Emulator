@@ -6,6 +6,8 @@
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
 #include <algorithm>
+#include <iomanip>
+#include <sstream>
 #include "6502/Disassembler.h"
 #include "Chip/MOS6530.h"
 #include "Chip/MOS6532.h"
@@ -16,6 +18,8 @@
 #include "Input/InputManager.h"
 #include "MLMonitorBackend.h"
 #include "Peripheral.h"
+#include "Printer/Printer.h"
+#include "Printer/MPS803.h"
 
 static const char* cpuBusCycleTypeName(CPU::CpuBusCycleType type)
 {
@@ -2740,6 +2744,352 @@ std::string MLMonitorBackend::dumpMouseState(int port) const
         return "InputManager not attached.\n";
 
     return inputMgr->dumpMouseState(port);
+}
+
+void MLMonitorBackend::dumpPrinterList() const
+{
+    std::cout << "Attached Printers\n";
+    std::cout << "--------------------------------\n";
+
+    if (!iecBus)
+    {
+        std::cout << "IEC bus not attached.\n";
+        return;
+    }
+
+    bool found = false;
+
+    for (int device = 4; device <= 5; ++device)
+    {
+        Peripheral* peripheral = iecBus->getDevice(device);
+
+        if (!peripheral || !peripheral->isPrinter())
+            continue;
+
+        const Printer* printer = peripheral->asPrinter();
+
+        if (!printer)
+            continue;
+
+        std::cout
+            << "Device " << device
+            << " : " << printer->getPrinterModelName()
+            << " ("
+            << (printer->isOnline()
+                ? "Online"
+                : "Offline")
+            << ")\n";
+
+        found = true;
+    }
+
+    if (!found)
+        std::cout << "No printers attached.\n";
+}
+
+void MLMonitorBackend::dumpPrinterStatus() const
+{
+    const Printer* printer = resolvePrinter();
+
+    if (!printer)
+    {
+        std::cout << "No printer attached.\n";
+        return;
+    }
+
+    const auto& paper = printer->getOutput();
+
+    std::cout << "Printer Summary\n";
+    std::cout << "--------------------------------\n";
+
+    std::cout << "Model:          "
+              << printer->getPrinterModelName() << '\n';
+
+    std::cout << "Device:         "
+              << printer->getDeviceNumber() << '\n';
+
+    std::cout << "Status:         "
+              << (printer->isOnline()
+                  ? "Online" : "Offline") << '\n';
+
+    std::cout << "ROM loaded:     "
+              << (printer->isROMLoaded()
+                  ? "Yes" : "No") << '\n';
+
+    std::cout << "Bytes received: "
+              << printer->getPrintBuffer().size()
+              << '\n';
+
+    std::cout << "Pages:          "
+              << paper.getPageCount() << '\n';
+
+    std::cout << "Current page:   "
+              << paper.getCurrentPageIndex() + 1
+              << '\n';
+
+    std::cout << "Paper size:     "
+              << paper.getPageWidth()
+              << " x "
+              << paper.getPageHeight()
+              << " dots\n";
+}
+
+void MLMonitorBackend::dumpPrinterROM() const
+{
+    const Printer* printer = resolvePrinter();
+
+    if (!printer)
+    {
+        std::cout << "No printer attached.\n";
+        return;
+    }
+
+    const auto& charset = printer->getCharset();
+
+    std::cout << "Printer Character ROM\n";
+    std::cout << "--------------------------------\n";
+
+    std::cout << "Loaded:     "
+              << (charset.isLoaded()
+                  ? "Yes" : "No") << '\n';
+
+    std::cout << "ROM path:   "
+              << charset.getROMPath() << '\n';
+
+    std::cout << "Characters: "
+              << charset.getCharacterCount() << '\n';
+
+    std::cout << "Glyph size: "
+              << charset.getCharacterWidth()
+              << " x "
+              << charset.getCharacterHeight()
+              << " dots\n";
+}
+
+void MLMonitorBackend::dumpPrinterHead() const
+{
+    const Printer* printer = resolvePrinter();
+
+    if (!printer)
+    {
+        std::cout << "No printer attached.\n";
+        return;
+    }
+
+    const auto* mps803 =
+        dynamic_cast<const MPS803*>(printer);
+
+    if (!mps803)
+    {
+        std::cout
+            << "Printhead diagnostics unavailable "
+            << "for this printer model.\n";
+
+        return;
+    }
+
+    std::cout << "Printer Head Position\n";
+    std::cout << "--------------------------------\n";
+
+    std::cout << "X position: "
+              << mps803->getPrintHeadX()
+              << " dots\n";
+
+    std::cout << "Y position: "
+              << mps803->getPrintHeadY()
+              << " dots\n";
+}
+
+void MLMonitorBackend::dumpPrinterModes() const
+{
+    const Printer* printer = resolvePrinter();
+
+    if (!printer)
+    {
+        std::cout << "No printer attached.\n";
+        return;
+    }
+
+    const auto* mps803 =
+        dynamic_cast<const MPS803*>(printer);
+
+    if (!mps803)
+    {
+        std::cout
+            << "Mode diagnostics unavailable "
+            << "for this printer model.\n";
+
+        return;
+    }
+
+    std::cout << "MPS-803 Operating Modes\n";
+    std::cout << "--------------------------------\n";
+
+    std::cout << "Character mode: "
+              << (mps803->isBusinessMode()
+                  ? "Lowercase/Business"
+                  : "Uppercase/Graphics")
+              << '\n';
+
+    std::cout << "Graphics mode:  "
+              << (mps803->isGraphicsMode()
+                  ? "On" : "Off") << '\n';
+
+    std::cout << "Reverse mode:   "
+              << (mps803->isReverseMode()
+                  ? "On" : "Off") << '\n';
+
+    std::cout << "Double width:   "
+              << (mps803->isDoubleWidth()
+                  ? "On" : "Off") << '\n';
+
+    std::cout << "Quote mode:     "
+              << (mps803->isQuoteMode()
+                  ? "On" : "Off") << '\n';
+
+    std::cout << "Repeat count:   "
+              << mps803->getGraphicsRepeatCount()
+              << '\n';
+}
+
+void MLMonitorBackend::dumpPrinterIEC() const
+{
+    const Printer* printer = resolvePrinter();
+
+    if (!printer)
+    {
+        std::cout << "No printer attached.\n";
+        return;
+    }
+
+    std::cout << printer->dumpIECStatus();
+}
+
+void MLMonitorBackend::dumpPrinterPaper() const
+{
+    const Printer* printer = resolvePrinter();
+
+    if (!printer)
+    {
+        std::cout << "No printer attached.\n";
+        return;
+    }
+
+    const auto& paper = printer->getOutput();
+
+    std::cout << "Virtual Printer Paper\n";
+    std::cout << "--------------------------------\n";
+
+    std::cout << "Width:        "
+              << paper.getPageWidth() << " dots\n";
+
+    std::cout << "Height:       "
+              << paper.getPageHeight() << " dots\n";
+
+    std::cout << "Page count:   "
+              << paper.getPageCount() << '\n';
+
+    std::cout << "Current page: "
+              << paper.getCurrentPageIndex() + 1
+              << '\n';
+
+    std::cout << "\nPage Statistics\n";
+    std::cout << "--------------------------------\n";
+
+    for (std::size_t i = 0; i < paper.getPageCount(); ++i)
+    {
+        const auto& page = paper.getPage(i);
+
+        const auto printedDots = std::count(page.pixels.begin(), page.pixels.end(), uint8_t{0});
+
+        std::cout << "Page "
+                  << i + 1
+                  << ": "
+                  << printedDots
+                  << " printed dots\n";
+    }
+}
+
+void MLMonitorBackend::dumpPrinterBuffer(std::size_t count) const
+{
+    const Printer* printer = resolvePrinter();
+
+    if (!printer)
+    {
+        std::cout << "No printer attached.\n";
+        return;
+    }
+
+    const auto& buffer = printer->getPrintBuffer();
+
+    if (buffer.empty())
+    {
+        std::cout << "Printer buffer is empty.\n";
+        return;
+    }
+
+    count = std::min(count, buffer.size());
+
+    const std::size_t start =
+        buffer.size() - count;
+
+    std::ostringstream out;
+
+    out << "Printer Received Data\n";
+    out << "--------------------------------\n";
+
+    out << "Total bytes: " << buffer.size() << '\n';
+    out << "Showing:     " << count << " bytes\n\n";
+
+    out << std::uppercase
+        << std::hex
+        << std::setfill('0');
+
+    for (std::size_t offset = start;
+         offset < buffer.size();)
+    {
+        const std::size_t rowCount = std::min<std::size_t>(16, buffer.size() - offset);
+
+        // Buffer offset.
+        out << std::setw(8)
+            << offset
+            << "  ";
+
+        // Hexadecimal bytes.
+        for (std::size_t column = 0; column < 16; ++column)
+        {
+            if (column < rowCount)
+            {
+                out << std::setw(2)
+                    << static_cast<unsigned int>(
+                        buffer[offset + column])
+                    << ' ';
+            }
+            else
+            {
+                out << "   ";
+            }
+        }
+
+        out << " |";
+
+        // ASCII-compatible representation.
+        for (std::size_t column = 0; column < rowCount; ++column)
+        {
+            const uint8_t value = buffer[offset + column];
+
+            if (value >= 0x20 && value <= 0x7E)
+                out << static_cast<char>(value);
+            else
+                out << '.';
+        }
+
+        out << "|\n";
+
+        offset += rowCount;
+    }
+
+    std::cout << out.str();
 }
 
 void MLMonitorBackend::setPC(uint16_t value)
@@ -5529,4 +5879,20 @@ std::string MLMonitorBackend::decodeDriveStatus(Drive::DriveStatus status)
      }
 
      return "IDLE";
+}
+
+const Printer* MLMonitorBackend::resolvePrinter() const
+{
+    if (!iecBus)
+        return nullptr;
+
+    for (int device = 4; device <= 5; ++device)
+    {
+        Peripheral* peripheral = iecBus->getDevice(device);
+
+        if (peripheral && peripheral->isPrinter())
+            return peripheral->asPrinter();
+    }
+
+    return nullptr;
 }

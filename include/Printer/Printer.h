@@ -9,6 +9,7 @@
 #define PRINTER_H
 
 #include <cstdint>
+#include <string>
 #include <vector>
 #include "IEC/IECDevice.h"
 #include "Peripheral.h"
@@ -84,6 +85,9 @@ class Printer : public IECDevice, public Peripheral
         virtual void formFeed() = 0;
         virtual void clearCurrentPage() = 0;
         virtual void clearAllPages() = 0;
+
+        // ML Monitor
+        std::string dumpIECStatus() const;
 
     protected:
         PrinterOutput output;

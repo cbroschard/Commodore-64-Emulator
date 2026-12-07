@@ -5,9 +5,11 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <iomanip>
+#include <sstream>
+#include <stdexcept>
 #include "IEC/IECBus.h"
 #include "Printer/Printer.h"
-#include <stdexcept>
 
 Printer::Printer(
     int deviceNumber,
@@ -450,4 +452,127 @@ void Printer::tick(double elapsedMicroseconds)
             break;
         }
     }
+}
+
+std::string Printer::dumpIECStatus() const
+{
+    std::ostringstream out;
+
+    const char* stateName = "Unknown";
+
+    switch (receiveState)
+    {
+        case IECReceiveState::Idle:
+            stateName = "Idle";
+            break;
+
+        case IECReceiveState::AttentionDelay:
+            stateName = "AttentionDelay";
+            break;
+
+        case IECReceiveState::WaitClockLow:
+            stateName = "WaitClockLow";
+            break;
+
+        case IECReceiveState::WaitClockRelease:
+            stateName = "WaitClockRelease";
+            break;
+
+        case IECReceiveState::ReadyForData:
+            stateName = "ReadyForData";
+            break;
+
+        case IECReceiveState::EOIResponse:
+            stateName = "EOIResponse";
+            break;
+
+        case IECReceiveState::WaitAfterEOI:
+            stateName = "WaitAfterEOI";
+            break;
+
+        case IECReceiveState::ReceiveBit:
+            stateName = "ReceiveBit";
+            break;
+
+        case IECReceiveState::WaitBitEnd:
+            stateName = "WaitBitEnd";
+            break;
+
+        case IECReceiveState::Ignore:
+            stateName = "Ignore";
+            break;
+    }
+
+    out << "Printer IEC Status\n";
+    out << "------------------------------\n";
+
+    out << "IEC device:       "
+        << getIECDeviceNumber() << '\n';
+
+    out << "Receiver state:   "
+        << stateName << '\n';
+
+    out << "Listening:        "
+        << (listening ? "Yes" : "No") << '\n';
+
+    out << "Talking:          "
+        << (talking ? "Yes" : "No") << '\n';
+
+    out << "Attention active: "
+        << (attentionActive ? "Yes" : "No") << '\n';
+
+    out << "Address received: "
+        << (attentionAddressReceived ? "Yes" : "No")
+        << '\n';
+
+    out << "EOI detected:     "
+        << (endOfInformation ? "Yes" : "No") << '\n';
+
+    out << "Bits received:    "
+        << bitsProcessed << '\n';
+
+    out << "Shift register:   $"
+        << std::hex
+        << std::uppercase
+        << std::setw(2)
+        << std::setfill('0')
+        << static_cast<unsigned int>(shiftReg)
+        << '\n';
+
+    out << "Secondary addr:   $"
+        << std::setw(2)
+        << (currentSecondaryAddress & 0xFF)
+        << '\n';
+
+    out << std::dec
+        << std::setfill(' ');
+
+    out << "Elapsed time:     "
+        << iecElapsedTime << " us\n";
+
+    out << "\nIEC Bus Lines\n";
+    out << "------------------------------\n";
+
+    if (iecBus)
+    {
+        out << "ATN:  "
+            << (iecBus->readAtnLine() ? "HIGH" : "LOW")
+            << '\n';
+
+        out << "CLK:  "
+            << (iecBus->readClkLine() ? "HIGH" : "LOW")
+            << '\n';
+
+        out << "DATA: "
+            << (iecBus->readDataLine() ? "HIGH" : "LOW")
+            << '\n';
+
+        out << "SRQ:  "
+            << (iecBus->readSrqLine() ? "HIGH" : "LOW")
+            << '\n';
+    }
+    else
+        out << "IEC bus not attached.\n";
+
+    return out.str();
 }

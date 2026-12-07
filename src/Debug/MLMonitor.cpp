@@ -30,6 +30,7 @@
 #include "Debug/NextCommand.h"
 #include "Debug/OpenBusCommand.h"
 #include "Debug/PLACommand.h"
+#include "Debug/PrinterCommand.h"
 #include "Debug/ResetCommand.h"
 #include "Debug/REUCommand.h"
 #include "Debug/SIDCommand.h"
@@ -72,6 +73,7 @@ MLMonitor::MLMonitor() :
     registerCommand(std::make_unique<NextCommand>());
     registerCommand(std::make_unique<OpenBusCommand>());
     registerCommand(std::make_unique<PLACommand>());
+    registerCommand(std::make_unique<PrinterCommand>());
     registerCommand(std::make_unique<ResetCommand>());
     registerCommand(std::make_unique<REUCommand>());
     registerCommand(std::make_unique<SIDCommand>());

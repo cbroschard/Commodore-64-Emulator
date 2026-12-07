@@ -13,6 +13,7 @@
 #include "Drive/Drive.h"
 
 class InputManager;
+class Printer;
 
 class MLMonitorBackend
 {
@@ -249,6 +250,16 @@ class MLMonitorBackend
         inline std::string plaGetState() { return pla ? pla->describeMode() : "PLA not attached\n"; }
         inline std::string plaGetAddressInfo(uint16_t address) { return pla ? pla->describeAddress(address) : "PLA not attached\n"; }
 
+        // ML Monitor printer diagnostics
+        void dumpPrinterList() const;
+        void dumpPrinterStatus() const;
+        void dumpPrinterROM() const;
+        void dumpPrinterHead() const;
+        void dumpPrinterModes() const;
+        void dumpPrinterIEC() const;
+        void dumpPrinterPaper() const;
+        void dumpPrinterBuffer(std::size_t count = 64) const;
+
         // ML Monitor REU
         inline std::string reuClearRAM() { return reu ? reu->clearRAM() : "REU not attached\n"; }
         inline std::string reuDumpRAM(uint32_t address, uint32_t count) const { return reu ? reu->dumpRAM(address, count) : "REU not attached\n"; }
@@ -351,6 +362,7 @@ class MLMonitorBackend
         // Helpers
         std::string jamModeToString() const;
         std::string decodeDriveStatus(Drive::DriveStatus status);
+        const Printer* resolvePrinter() const;
 };
 
 #endif // MLMONITORBACKEND_H
