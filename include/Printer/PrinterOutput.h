@@ -12,6 +12,9 @@
 #include <cstdint>
 #include <vector>
 
+class StateReader;
+class StateWriter;
+
 class PrinterOutput
 {
     public:
@@ -25,6 +28,10 @@ class PrinterOutput
 
         PrinterOutput(int width, int height);
         ~PrinterOutput();
+
+        // Save-state serialization
+        void saveState(StateWriter& wrtr) const;
+        bool loadState(StateReader& rdr);
 
         // Paper management
         void newPage();

@@ -15,12 +15,18 @@
 #include "Peripheral.h"
 #include "Printer/PrinterCharset.h"
 #include "Printer/PrinterOutput.h"
+#include "StateReader.h"
+#include "StateWriter.h"
 
 class Printer : public IECDevice, public Peripheral
 {
     public:
         Printer(int devicenumber, int paperWidth, int paperHeight);
         virtual ~Printer();
+
+        // Save-state serialization
+        virtual void saveState(StateWriter& wrtr) const = 0;
+        virtual bool loadState(const StateReader::Chunk& chunk, StateReader& rdr) = 0;
 
         // Peripheral interface
         void reset() override;
@@ -100,6 +106,10 @@ class Printer : public IECDevice, public Peripheral
         bool iecAtnLow;
         bool iecClkLow;
         bool iecDataLow;
+
+        // Common printer state serialization
+        void savePrinterState(StateWriter& wrtr) const;
+        bool loadPrinterState(StateReader& rdr);
 
     private:
         // IEC timing in microseconds.

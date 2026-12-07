@@ -32,7 +32,7 @@ bool StateManager::save(const std::string& path)
     wrtr.beginChunk("SYS0");
 
     // Dump SYS0 schema version
-    wrtr.writeU32(1);
+    wrtr.writeU32(2);
 
     // Dump Video mode
     wrtr.writeU8(static_cast<uint8_t>(runtime_.videoMode));
@@ -65,6 +65,20 @@ bool StateManager::save(const std::string& path)
         }
     }
 
+    // Save printer configuration.
+    const bool printerAttached = components_.printer != nullptr;
+
+    wrtr.writeBool(printerAttached);
+
+    if (printerAttached)
+    {
+        // Printer model ID:
+        // 1 = Commodore MPS-803
+        wrtr.writeU8(1);
+
+        wrtr.writeU8(static_cast<uint8_t>(components_.printer->getDeviceNumber()));
+    }
+
     wrtr.endChunk(); // end SYS0
 
     // -------------------------
@@ -79,6 +93,10 @@ bool StateManager::save(const std::string& path)
     components_.sid->saveState(wrtr);
     components_.mem->saveState(wrtr);
     components_.iecBus->saveState(wrtr);
+
+    // Save attached printer hardware and paper state.
+    if (components_.printer)
+        components_.printer->saveState(wrtr);
 
     components_.userPortRS232Adapter->saveState(wrtr);
     components_.rs232Device->saveState(wrtr);
@@ -246,7 +264,7 @@ bool StateManager::loadInternal(const std::string& path)
 
     uint32_t sysVer = 0;
     if (!rdr.readU32(sysVer)) return false;
-    if (sysVer != 1) return false;
+    if (sysVer != 1 && sysVer != 2) return false;
 
     // Restore Video Mode
     uint8_t mode = 0;
@@ -336,6 +354,53 @@ bool StateManager::loadInternal(const std::string& path)
         }
     }
 
+    // Restore printer configuration.
+    bool printerAttached = false;
+
+    uint8_t printerModel = 0;
+    uint8_t printerDevice = 0;
+
+    if (sysVer >= 2)
+    {
+        if (!rdr.readBool(printerAttached))
+            return false;
+
+        if (printerAttached)
+        {
+            if (!rdr.readU8(printerModel) || !rdr.readU8(printerDevice))
+                return false;
+
+            // Currently only the MPS-803 is supported.
+            if (printerModel != 1)
+                return false;
+
+            if (printerDevice != 4 && printerDevice != 5)
+                return false;
+        }
+    }
+
+    // Remove the existing printer configuration.
+    if (components_.printer)
+    {
+        if (!components_.media->detachPrinter())
+            return false;
+    }
+
+    // Recreate the saved printer before loading IEC0.
+    if (printerAttached)
+    {
+        const auto result = components_.media->attachMPS803(printerDevice);
+
+        if (!result.success)
+        {
+            std::cerr
+                << "[StateManager] Unable to restore printer: "
+                << result.error << '\n';
+
+            return false;
+        }
+    }
+
     rdr.exitChunkPayload(chunk);
 
     // Track which reconstructed drive slots have already consumed a state chunk.
@@ -367,6 +432,9 @@ bool StateManager::loadInternal(const std::string& path)
 
         return false;
     };
+
+    bool printerStateRestored = false;
+    bool printerIECStateRestored = false;
 
     while (rdr.nextChunk(chunk))
     {
@@ -457,8 +525,23 @@ bool StateManager::loadInternal(const std::string& path)
         else if (std::memcmp(chunk.tag, "IEC0", 4) == 0)
         {
             if (!components_.iecBus->loadState(chunk, rdr)) return false;
+            printerIECStateRestored = true;
             #ifdef Debug
             std::cout << "Loaded IECBUS\n";
+            #endif
+        }
+        else if (std::memcmp(chunk.tag, "P803", 4) == 0)
+        {
+            if (!printerAttached || !components_.printer || printerStateRestored || !printerIECStateRestored)
+                return false;
+
+            if (!components_.printer->loadState(chunk, rdr))
+                return false;
+
+            printerStateRestored = true;
+
+            #ifdef Debug
+            std::cout << "Loaded MPS-803 printer\n";
             #endif
         }
         else if (std::memcmp(chunk.tag, "INPT", 4) == 0)
@@ -599,6 +682,11 @@ bool StateManager::loadInternal(const std::string& path)
             rdr.skipChunk(chunk);
         }
     }
+
+    // An attached printer must have both hardware
+    // and IEC state present in the save file.
+    if (printerAttached && (!printerStateRestored || !printerIECStateRestored))
+        return false;
 
     components_.cpu->postLoadState();
     components_.userPortRS232Adapter->postLoadState();

@@ -16,6 +16,10 @@ class MPS803 : public Printer
         explicit MPS803(int deviceNumber = 4);
         ~MPS803() override;
 
+        // Save-state serialization
+        void saveState(StateWriter& wrtr) const override;
+        bool loadState(const StateReader::Chunk& chunk, StateReader& rdr) override;
+
         // Printer interface
         void reset() override;
         void receiveByte(uint8_t value) override;

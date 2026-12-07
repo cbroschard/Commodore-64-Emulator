@@ -5,16 +5,15 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <cmath>
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 #include "IEC/IECBus.h"
 #include "Printer/Printer.h"
 
-Printer::Printer(
-    int deviceNumber,
-    int paperWidth,
-    int paperHeight) :
+Printer::Printer(int deviceNumber, int paperWidth, int paperHeight) :
 
     output(paperWidth, paperHeight),
     online(true),
@@ -34,6 +33,117 @@ Printer::Printer(
 }
 
 Printer::~Printer() = default;
+
+void Printer::savePrinterState(StateWriter& wrtr) const
+{
+    wrtr.writeU32(1); // Common printer state version
+
+    // Printer status.
+    wrtr.writeBool(online);
+
+    // IEC protocol state.
+    wrtr.writeBool(listening);
+    wrtr.writeBool(talking);
+
+    wrtr.writeU8(shiftReg);
+    wrtr.writeI32(bitsProcessed);
+
+    wrtr.writeI32(currentSecondaryAddress);
+
+    wrtr.writeU8(static_cast<uint8_t>(receiveState));
+
+    wrtr.writeF64(iecElapsedTime);
+
+    wrtr.writeBool(attentionActive);
+    wrtr.writeBool(attentionAddressReceived);
+    wrtr.writeBool(endOfInformation);
+
+    // Cached incoming electrical line levels.
+    wrtr.writeBool(iecAtnLow);
+    wrtr.writeBool(iecClkLow);
+    wrtr.writeBool(iecDataLow);
+
+    // Received printer data.
+    wrtr.writeVectorU8(printBuffer);
+
+    // Virtual paper.
+    output.saveState(wrtr);
+}
+
+bool Printer::loadPrinterState(StateReader& rdr)
+{
+    uint32_t version = 0;
+
+    if (!rdr.readU32(version) || version != 1)
+        return false;
+
+    if (!rdr.readBool(online))
+        return false;
+
+    if (!rdr.readBool(listening) || !rdr.readBool(talking))
+        return false;
+
+    if (!rdr.readU8(shiftReg))
+        return false;
+
+    int32_t restoredBits = 0;
+
+    if (!rdr.readI32(restoredBits))
+        return false;
+
+    if (restoredBits < 0 || restoredBits > 8)
+        return false;
+
+    bitsProcessed = restoredBits;
+
+    int32_t secondaryAddress = 0;
+
+    if (!rdr.readI32(secondaryAddress))
+        return false;
+
+    if (secondaryAddress != 0xFF && (secondaryAddress < 0 || secondaryAddress > 15))
+        return false;
+
+    currentSecondaryAddress = secondaryAddress;
+
+    uint8_t state = 0;
+
+    if (!rdr.readU8(state))
+        return false;
+
+    if (state > static_cast<uint8_t>(IECReceiveState::Ignore))
+        return false;
+
+    receiveState = static_cast<IECReceiveState>(state);
+
+    // ReceiveBit must not shift by an invalid bit index.
+    if (receiveState == IECReceiveState::ReceiveBit && bitsProcessed >= 8)
+        return false;
+
+    if (!rdr.readF64(iecElapsedTime))
+        return false;
+
+    if (!std::isfinite(iecElapsedTime) || iecElapsedTime < 0.0)
+        return false;
+
+    if (!rdr.readBool(attentionActive) || !rdr.readBool(attentionAddressReceived) || !rdr.readBool(endOfInformation))
+        return false;
+
+    if (!rdr.readBool(iecAtnLow) || !rdr.readBool(iecClkLow) || !rdr.readBool(iecDataLow))
+        return false;
+
+    std::vector<uint8_t> restoredBuffer;
+
+    if (!rdr.readVectorU8(restoredBuffer))
+        return false;
+
+    if (!output.loadState(rdr))
+        return false;
+
+    printBuffer = std::move(restoredBuffer);
+
+    return true;
+}
 
 void Printer::reset()
 {

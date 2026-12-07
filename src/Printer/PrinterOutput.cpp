@@ -9,6 +9,9 @@
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
+#include <utility>
+#include "StateReader.h"
+#include "StateWriter.h"
 
 PrinterOutput::PrinterOutput(int width, int height) :
     pageWidth(width),
@@ -25,6 +28,74 @@ PrinterOutput::PrinterOutput(int width, int height) :
 }
 
 PrinterOutput::~PrinterOutput() = default;
+
+void PrinterOutput::saveState(StateWriter& wrtr) const
+{
+    wrtr.writeU32(1); // Paper state version
+
+    wrtr.writeI32(pageWidth);
+    wrtr.writeI32(pageHeight);
+
+    wrtr.writeU32(static_cast<uint32_t>(pages.size()));
+
+    for (const auto& page : pages)
+        wrtr.writeVectorU8(page.pixels);
+}
+
+bool PrinterOutput::loadState(StateReader& rdr)
+{
+    uint32_t version = 0;
+    int32_t width = 0;
+    int32_t height = 0;
+    uint32_t pageCount = 0;
+
+    if (!rdr.readU32(version) || version != 1)
+        return false;
+
+    if (!rdr.readI32(width) || !rdr.readI32(height))
+        return false;
+
+    // Saved paper must match the printer model.
+    if (width != pageWidth || height != pageHeight)
+        return false;
+
+    if (!rdr.readU32(pageCount))
+        return false;
+
+    // Protect against unreasonable page counts.
+    if (pageCount == 0 || pageCount > 1024)
+        return false;
+
+    const std::size_t pixelCount = static_cast<std::size_t>(pageWidth) * static_cast<std::size_t>(pageHeight);
+
+    std::vector<Page> restoredPages;
+
+    restoredPages.reserve(pageCount);
+
+    for (uint32_t i = 0; i < pageCount; ++i)
+    {
+        Page page;
+
+        page.width = pageWidth;
+        page.height = pageHeight;
+
+        if (!rdr.readVectorU8(page.pixels))
+            return false;
+
+        if (page.pixels.size() != pixelCount)
+            return false;
+
+        restoredPages.push_back(std::move(page));
+    }
+
+    // Replace paper only after successful validation.
+    pages = std::move(restoredPages);
+
+    // Force the ImGui preview to refresh.
+    dirty = true;
+
+    return true;
+}
 
 PrinterOutput::Page PrinterOutput::createBlankPage() const
 {

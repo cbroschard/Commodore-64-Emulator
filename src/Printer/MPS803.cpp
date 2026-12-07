@@ -5,6 +5,7 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <cstring>
 #include "Printer/MPS803.h"
 
 MPS803::MPS803(int deviceNumber) :
@@ -27,6 +28,129 @@ MPS803::MPS803(int deviceNumber) :
 }
 
 MPS803::~MPS803() = default;
+
+void MPS803::saveState(StateWriter& wrtr) const
+{
+    wrtr.beginChunk("P803");
+
+    wrtr.writeU32(1); // MPS-803 state version
+
+    // Save common printer state.
+    savePrinterState(wrtr);
+
+    // Printhead position.
+    wrtr.writeI32(printHeadX);
+    wrtr.writeI32(printHeadY);
+
+    // Character mode.
+    wrtr.writeU8(static_cast<uint8_t>(characterMode));
+
+    // Printing modes.
+    wrtr.writeBool(reverseMode);
+    wrtr.writeBool(doubleWidth);
+    wrtr.writeBool(graphicsMode);
+    wrtr.writeBool(quoteMode);
+
+    // Graphics repetition.
+    wrtr.writeBool(awaitingRepeatCount);
+    wrtr.writeU32(graphicsRepeatCount);
+
+    // Pending positioning commands.
+    wrtr.writeBool(escapePending);
+    wrtr.writeBool(dotAddressMode);
+
+    wrtr.writeI32(positionBytesRemaining);
+    wrtr.writeU8(positionHigh);
+
+    wrtr.endChunk();
+}
+
+bool MPS803::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
+{
+    if (std::memcmp(chunk.tag, "P803", 4) != 0)
+        return false;
+
+    rdr.enterChunkPayload(chunk);
+
+    auto restore = [&]() -> bool
+    {
+        uint32_t version = 0;
+
+        if (!rdr.readU32(version) || version != 1)
+            return false;
+
+        // Restore common printer state.
+        if (!loadPrinterState(rdr))
+            return false;
+
+        // Printhead position.
+        int32_t x = 0;
+        int32_t y = 0;
+
+        if (!rdr.readI32(x) || !rdr.readI32(y))
+            return false;
+
+        if (x < 0 || x > output.getPageWidth() || y < 0 || y > output.getPageHeight() - CHARACTER_HEIGHT)
+            return false;
+
+        printHeadX = x;
+        printHeadY = y;
+
+        // Character mode.
+        uint8_t mode = 0;
+
+        if (!rdr.readU8(mode))
+            return false;
+
+        if (mode > static_cast<uint8_t>(CharacterMode::LowercaseBusiness))
+            return false;
+
+        characterMode = static_cast<CharacterMode>(mode);
+
+        // Printing modes.
+        if (!rdr.readBool(reverseMode) || !rdr.readBool(doubleWidth) || !rdr.readBool(graphicsMode) || !rdr.readBool(quoteMode))
+            return false;
+
+        // Graphics repetition.
+        if (!rdr.readBool(awaitingRepeatCount))
+            return false;
+
+        uint32_t repeatCount = 0;
+
+        if (!rdr.readU32(repeatCount))
+            return false;
+
+        if (repeatCount == 0 || repeatCount > 255)
+            return false;
+
+        graphicsRepeatCount = repeatCount;
+
+        // Pending positioning commands.
+        if (!rdr.readBool(escapePending) || !rdr.readBool(dotAddressMode))
+            return false;
+
+        int32_t remaining = 0;
+
+        if (!rdr.readI32(remaining))
+            return false;
+
+        if (remaining < 0 || remaining > 2)
+            return false;
+
+        positionBytesRemaining = remaining;
+
+        if (!rdr.readU8(positionHigh))
+            return false;
+
+        return rdr.cursor() == chunk.payloadOffset + chunk.length;
+    };
+
+    const bool success = restore();
+
+    rdr.exitChunkPayload(chunk);
+
+    return success;
+}
 
 void MPS803::reset()
 {
