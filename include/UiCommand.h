@@ -8,6 +8,7 @@
 #ifndef UICOMMAND_H_INCLUDED
 #define UICOMMAND_H_INCLUDED
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include "Common/REUModel.h"
@@ -67,6 +68,8 @@ struct UiCommand
         PrinterFormFeed,
         PrinterClearCurrentPage,
         PrinterClearAllPages,
+        PrinterExportPNG,
+        PrinterExportPDF,
 
         EjectDisk,
         EjectCRT,
@@ -157,6 +160,7 @@ struct UiCommand
 
     // Printer configuration
     bool printerOnline              = true;
+    std::size_t printerPageIndex    = 0;
 };
 
 

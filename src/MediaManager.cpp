@@ -28,6 +28,7 @@
 #include "IEC/IECDriveSync.h"
 #include "MachineComponents.h"
 #include "Printer/MPS803.h"
+#include "Printer/PrinterExporter.h"
 #include "Debug/MLMonitorBackend.h"
 
 MediaManager::MediaManager(MachineComponents& components,
@@ -1479,6 +1480,43 @@ bool MediaManager::printerClearAllPages()
     components_.printer->clearAllPages();
 
     return true;
+}
+
+MediaLoadResult MediaManager::exportPrinterPNG(const std::string& path, std::size_t pageIndex)
+{
+    if (!components_.printer)
+        return MediaLoadResult::fail("No printer attached.");
+
+    const auto& paper = components_.printer->getOutput();
+
+    if (pageIndex >= paper.getPageCount())
+        return MediaLoadResult::fail("The selected printer page is unavailable.");
+
+    return PrinterExporter::exportPNG(paper.getPage(pageIndex), path);
+}
+
+MediaLoadResult MediaManager::exportPrinterPDF(const std::string& path)
+{
+    if (!components_.printer)
+        return MediaLoadResult::fail("No printer attached.");
+
+    try
+    {
+        const auto& paper = components_.printer->getOutput();
+
+        std::vector<PrinterOutput::Page> pages;
+
+        pages.reserve(paper.getPageCount());
+
+        for (std::size_t i = 0; i < paper.getPageCount(); ++i)
+            pages.push_back(paper.getPage(i));
+
+        return PrinterExporter::exportPDF(pages, path);
+    }
+    catch (const std::exception& e)
+    {
+        return MediaLoadResult::fail(e.what());
+    }
 }
 
 bool MediaManager::loadIDE64Image(uint32_t deviceIndex, const std::string& path, bool readOnly)

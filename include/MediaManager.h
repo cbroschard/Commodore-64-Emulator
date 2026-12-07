@@ -152,6 +152,8 @@ public:
     bool printerFormFeed();
     bool printerClearCurrentPage();
     bool printerClearAllPages();
+    MediaLoadResult exportPrinterPNG(const std::string& path, std::size_t pageIndex);
+    MediaLoadResult exportPrinterPDF(const std::string& path);
 
     // IDE64 Specific
     bool loadIDE64Image(uint32_t deviceIndex, const std::string& path, bool readOnly);

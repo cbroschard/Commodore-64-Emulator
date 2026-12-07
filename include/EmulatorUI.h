@@ -289,6 +289,8 @@ class EmulatorUI
         // Printer paper controls
         bool printerFollowCurrentPage;
 
+        std::size_t pendingPrinterPageIndex_;
+
         // Paper deletion confirmation
         enum class PrinterClearAction
         {
@@ -357,6 +359,7 @@ class EmulatorUI
         bool updatePrinterPreviewTexture(SDL_Renderer* renderer, const PrinterStatusView& printer);
 
         void drawPrinterPaperControls();
+        void drawPrinterExportControls();
 
         ImU32 toImGuiColor(DriveLightColor color, bool on);
         EmulatorUI::DriveLightColor toUiColor(IDriveIndicatorView::DriveIndicatorColor c);

@@ -551,6 +551,30 @@ void UIBridge::processCommands()
                 break;
             }
 
+            case UiCommand::Type::PrinterExportPNG:
+            {
+                if (media_)
+                {
+                    const auto result = media_->exportPrinterPNG(cmd.path, cmd.printerPageIndex);
+
+                    if (!result.success)
+                        ui_.showMediaLoadError({MediaType::Printer, cmd.path, result.error, MediaOperation::Save});
+                }
+                break;
+            }
+
+            case UiCommand::Type::PrinterExportPDF:
+            {
+                if (media_)
+                {
+                    const auto result = media_->exportPrinterPDF(cmd.path);
+
+                    if (!result.success)
+                        ui_.showMediaLoadError({MediaType::Printer, cmd.path, result.error, MediaOperation::Save});
+                }
+                break;
+            }
+
             case UiCommand::Type::EjectCRT:
             {
                 if (media_ && !media_->detachCRTImage())

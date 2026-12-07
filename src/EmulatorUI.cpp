@@ -50,7 +50,8 @@ EmulatorUI::EmulatorUI() :
     printerTextureWidth(0),
     printerTextureHeight(0),
     printerTexturePage(0),
-    printerFollowCurrentPage(true)
+    printerFollowCurrentPage(true),
+    pendingPrinterPageIndex_(0)
 {
     fileDlg.open = false;
     fileDlg.currentDir = std::filesystem::current_path();
@@ -1545,6 +1546,19 @@ void EmulatorUI::emitChosenPath(const std::filesystem::path& path)
     {
         pushCreateIDE64Image(pendingIDE64DeviceIndex_, path.string(), pendingIDE64Sectors_);
     }
+    else if (pendingType_ == UiCommand::Type::PrinterExportPNG)
+    {
+        std::lock_guard<std::mutex> lock(outMutex_);
+
+        UiCommand cmd;
+
+        cmd.type = pendingType_;
+        cmd.path = path.string();
+
+        cmd.printerPageIndex = pendingPrinterPageIndex_;
+
+        out_.push_back(std::move(cmd));
+    }
     else
     {
         push(pendingType_, path.string());
@@ -1998,8 +2012,11 @@ void EmulatorUI::drawPrinterPreview(const MediaViewState& v, SDL_Renderer* rende
 
             ImGui::Separator();
 
-            // Paper management controls.
             drawPrinterPaperControls();
+
+            ImGui::Separator();
+
+            drawPrinterExportControls();
 
             ImGui::Separator();
 
@@ -2156,6 +2173,22 @@ void EmulatorUI::drawPrinterPaperControls()
 
         ImGui::EndPopup();
     }
+}
+
+void EmulatorUI::drawPrinterExportControls()
+{
+    if (ImGui::Button("Export Page as PNG"))
+    {
+        pendingPrinterPageIndex_ = printerPreviewPage;
+
+        startSaveFileDialog("Export Printer Page", { ".png" }, UiCommand::Type::PrinterExportPNG,
+            false);
+    }
+
+    ImGui::SameLine();
+
+    if (ImGui::Button("Export All as PDF"))
+        startSaveFileDialog("Export Printer Document", { ".pdf" }, UiCommand::Type::PrinterExportPDF, false);
 }
 
 ImU32 EmulatorUI::toImGuiColor(EmulatorUI::DriveLightColor color, bool on)
