@@ -24,7 +24,9 @@ MPS803::MPS803(int deviceNumber) :
     escapePending(false),
     dotAddressMode(false),
     positionBytesRemaining(0),
-    positionHigh(0)
+    positionHigh(0),
+    positionPending(false),
+    pendingPrintPosition(0)
 {
 
 }
@@ -66,6 +68,8 @@ void MPS803::saveState(StateWriter& wrtr) const
 
     wrtr.writeI32(positionBytesRemaining);
     wrtr.writeU8(positionHigh);
+    wrtr.writeBool(positionPending);
+    wrtr.writeI32(pendingPrintPosition);
 
     wrtr.endChunk();
 }
@@ -162,6 +166,22 @@ bool MPS803::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         if (!rdr.readU8(positionHigh))
             return false;
 
+        if (!rdr.readBool(positionPending))
+            return false;
+
+        int32_t restoredPosition = 0;
+
+        if (!rdr.readI32(restoredPosition))
+            return false;
+
+        if (restoredPosition < 0 || restoredPosition >= output.getPageWidth())
+            return false;
+
+        pendingPrintPosition = restoredPosition;
+
+        if (!positionPending && pendingPrintPosition != 0)
+            return false;
+
         return rdr.cursor() == chunk.payloadOffset + chunk.length;
     };
 
@@ -226,7 +246,10 @@ void MPS803::receiveByte(uint8_t value)
         {
             // Enter bitmap graphics mode.
             case 0x08:
+                cancelPendingPosition();
+
                 graphicsMode = true;
+
                 return;
 
             // Explicit Line feed.
@@ -236,14 +259,20 @@ void MPS803::receiveByte(uint8_t value)
 
             // Double-width text mode.
             case 0x0E:
+                cancelPendingPosition();
+
                 doubleWidth = true;
                 graphicsMode = false;
+
                 return;
 
             // Standard-width text mode.
             case 0x0F:
+                cancelPendingPosition();
+
                 doubleWidth = false;
                 graphicsMode = false;
+
                 return;
 
             // Absolute printhead positioning.
@@ -369,6 +398,8 @@ void MPS803::formFeed()
 
 void MPS803::clearCurrentPage()
 {
+    cancelPendingPosition();
+
     output.clearCurrentPage();
 
     printHeadX = 0;
@@ -377,6 +408,8 @@ void MPS803::clearCurrentPage()
 
 void MPS803::clearAllPages()
 {
+    cancelPendingPosition();
+
     output.clearAllPages();
 
     printHeadX = 0;
@@ -385,6 +418,9 @@ void MPS803::clearAllPages()
 
 void MPS803::printGraphicsColumn(uint8_t value)
 {
+    // Apply any pending absolute position.
+    applyPendingPosition();
+
     // Bit 7 identifies graphics data.
     // Bits 0-6 represent the seven printhead pins.
     const uint8_t pattern = value & 0x7F;
@@ -410,47 +446,52 @@ void MPS803::printGraphicsColumn(uint8_t value)
 
 bool MPS803::processPositioningByte(uint8_t value)
 {
-    // Receive the two position parameters.
-    if (positionBytesRemaining > 0)
+    if (positionBytesRemaining == 0)
+        return false;
+
+    // Receive the first positioning parameter.
+    if (positionBytesRemaining == 2)
     {
-        if (positionBytesRemaining == 2)
-        {
-            positionHigh = value;
-            positionBytesRemaining = 1;
-            return true;
-        }
-
-        int newPosition = 0;
-        bool valid = true;
-
-        if (dotAddressMode)
-        {
-            // Binary high byte / low byte.
-            newPosition = (static_cast<int>(positionHigh) << 8) | value;
-        }
-        else
-        {
-            // Two decimal PETSCII digits.
-            if (positionHigh >= '0' && positionHigh <= '9' && value >= '0' && value <= '9')
-            {
-                const int column = (positionHigh - '0') * 10 + (value - '0');
-                newPosition = column * CHARACTER_WIDTH;
-            }
-            else
-                valid = false;
-        }
-
-        if (valid && newPosition < output.getPageWidth())
-            printHeadX = newPosition;
-
-        positionBytesRemaining = 0;
-        dotAddressMode = false;
-        escapePending = false;
+        positionHigh = value;
+        positionBytesRemaining = 1;
 
         return true;
     }
 
-    return false;
+    int newPosition = 0;
+    bool valid = true;
+
+    if (dotAddressMode)
+    {
+        // Nine-bit absolute dot positioning.
+        newPosition = (static_cast<int>(positionHigh & 0x01) << 8) | value;
+    }
+    else
+    {
+        // Two decimal PETSCII digits.
+        if (positionHigh >= '0' && positionHigh <= '9' && value >= '0' && value <= '9')
+        {
+            const int column = (positionHigh - '0') * 10 + (value - '0');
+            newPosition = column * CHARACTER_WIDTH;
+        }
+        else
+            valid = false;
+    }
+
+    // Store the designation without immediately
+    // moving the printhead.
+    if (valid && newPosition >= 0 && newPosition < output.getPageWidth())
+    {
+        pendingPrintPosition = newPosition;
+        positionPending = true;
+    }
+
+    positionBytesRemaining = 0;
+    dotAddressMode = false;
+    escapePending = false;
+    positionHigh = 0;
+
+    return true;
 }
 
 bool MPS803::processGraphicsByte(uint8_t value)
@@ -488,6 +529,8 @@ bool MPS803::processGraphicsByte(uint8_t value)
 
 void MPS803::resetCommandState()
 {
+    cancelPendingPosition();
+
     graphicsMode = false;
     quoteMode = false;
 
@@ -593,8 +636,10 @@ void MPS803::printCharacter(uint8_t value)
     if (character < 0 || static_cast<std::size_t>(character) >= charset.getCharacterCount())
         return;
 
-    const int columnRepeat = doubleWidth ? 2 : 1;
+    // Apply any pending absolute position.
+    applyPendingPosition();
 
+    const int columnRepeat = doubleWidth ? 2 : 1;
     const int characterWidth = CHARACTER_WIDTH * columnRepeat;
 
     // Automatically wrap at the right margin.
@@ -634,6 +679,8 @@ void MPS803::carriageReturn()
 
 void MPS803::lineFeed()
 {
+    cancelPendingPosition();
+
     printHeadX = 0;
     printHeadY += graphicsMode ? GRAPHICS_LINE_HEIGHT : LINE_HEIGHT;
 
@@ -643,6 +690,8 @@ void MPS803::lineFeed()
 
 void MPS803::advancePage()
 {
+    cancelPendingPosition();
+
     output.newPage();
 
     printHeadX = 0;
@@ -678,4 +727,20 @@ void MPS803::explicitLineFeed()
     resetCharacterMode();
 
     lineFeed();
+}
+
+void MPS803::applyPendingPosition()
+{
+    if (!positionPending)
+        return;
+
+    printHeadX = pendingPrintPosition;
+
+    cancelPendingPosition();
+}
+
+void MPS803::cancelPendingPosition()
+{
+    positionPending = false;
+    pendingPrintPosition = 0;
 }

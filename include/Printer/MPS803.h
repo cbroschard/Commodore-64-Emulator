@@ -109,6 +109,10 @@ class MPS803 : public Printer
 
         uint8_t positionHigh;
 
+        // Pending absolute print position.
+        bool positionPending;
+        int pendingPrintPosition;
+
         // Graphics rendering
         void printGraphicsColumn(uint8_t value);
 
@@ -129,6 +133,8 @@ class MPS803 : public Printer
         void resetCharacterMode();
         void synchronizeCharacterMode();
         void explicitLineFeed();
+        void applyPendingPosition();
+        void cancelPendingPosition();
 };
 
 #endif // MPS803_H
