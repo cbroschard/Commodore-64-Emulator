@@ -13,6 +13,7 @@ MPS803::MPS803(int deviceNumber) :
     printHeadX(0),
     printHeadY(0),
     characterMode(CharacterMode::UppercaseGraphics),
+    lastSecondaryAddress(0xFF),
     reverseMode(false),
     doubleWidth(false),
     graphicsMode(false),
@@ -45,6 +46,8 @@ void MPS803::saveState(StateWriter& wrtr) const
 
     // Character mode.
     wrtr.writeU8(static_cast<uint8_t>(characterMode));
+
+    wrtr.writeU8(lastSecondaryAddress);
 
     // Printing modes.
     wrtr.writeBool(reverseMode);
@@ -109,6 +112,12 @@ bool MPS803::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         characterMode = static_cast<CharacterMode>(mode);
 
+        if (!rdr.readU8(lastSecondaryAddress))
+            return false;
+
+        if (lastSecondaryAddress != 0xFF && lastSecondaryAddress > 15)
+            return false;
+
         // Printing modes.
         if (!rdr.readBool(reverseMode) || !rdr.readBool(doubleWidth) || !rdr.readBool(graphicsMode) || !rdr.readBool(quoteMode))
             return false;
@@ -168,6 +177,7 @@ void MPS803::reset()
     Printer::reset();
 
     characterMode = CharacterMode::UppercaseGraphics;
+    lastSecondaryAddress = 0xFF;
 
     reverseMode = false;
     doubleWidth = false;
@@ -184,6 +194,10 @@ void MPS803::receiveByte(uint8_t value)
 
     // Preserve the original received data.
     Printer::receiveByte(value);
+
+    // Handle secondary address changes, including
+    // printing without an explicit secondary address.
+    synchronizeCharacterMode();
 
     // Positioning parameters take priority.
     if (processPositioningByte(value))
@@ -215,9 +229,9 @@ void MPS803::receiveByte(uint8_t value)
                 graphicsMode = true;
                 return;
 
-            // Line feed.
+            // Explicit Line feed.
             case 0x0A:
-                lineFeed();
+                explicitLineFeed();
                 return;
 
             // Double-width text mode.
@@ -239,14 +253,16 @@ void MPS803::receiveByte(uint8_t value)
                 escapePending = false;
                 return;
 
-            // Lowercase / business mode.
+            // Lowercase / business character mode.
             case 0x11:
-                characterMode = CharacterMode::LowercaseBusiness;
+                if (!graphicsMode)
+                    characterMode = CharacterMode::LowercaseBusiness;
                 return;
 
             // Reverse printing ON.
             case 0x12:
-                reverseMode = true;
+                if (!graphicsMode)
+                    reverseMode = true;
                 return;
 
             // Repeat graphics column (SUB).
@@ -268,12 +284,14 @@ void MPS803::receiveByte(uint8_t value)
 
             // Uppercase / graphics character mode.
             case 0x91:
-                characterMode = CharacterMode::UppercaseGraphics;
+                if (!graphicsMode)
+                    characterMode = CharacterMode::UppercaseGraphics;
                 return;
 
             // Reverse printing OFF.
             case 0x92:
-                reverseMode = false;
+                if (!graphicsMode)
+                    reverseMode = false;
                 return;
 
             default:
@@ -336,7 +354,7 @@ void MPS803::onSecondaryAddress(uint8_t sa)
     if (!listening)
         return;
 
-    resetCharacterMode();
+    synchronizeCharacterMode();
 }
 
 void MPS803::feedLine()
@@ -633,5 +651,31 @@ void MPS803::advancePage()
 
 void MPS803::resetCharacterMode()
 {
-    characterMode = (currentSecondaryAddress == 7) ? CharacterMode::LowercaseBusiness : CharacterMode::UppercaseGraphics;
+    characterMode = lastSecondaryAddress == 7 ? CharacterMode::LowercaseBusiness : CharacterMode::UppercaseGraphics;
+}
+
+void MPS803::synchronizeCharacterMode()
+{
+    // An omitted secondary address defaults to 0.
+    const uint8_t secondaryAddress = currentSecondaryAddress == 0xFF ? 0 : static_cast<uint8_t>(currentSecondaryAddress);
+
+    // Preserve local character mode when the
+    // secondary address has not changed.
+    if (secondaryAddress == lastSecondaryAddress)
+        return;
+
+    lastSecondaryAddress = secondaryAddress;
+
+    resetCharacterMode();
+}
+
+void MPS803::explicitLineFeed()
+{
+    // Explicit print commands cancel local
+    // character mode and reverse printing.
+    reverseMode = false;
+
+    resetCharacterMode();
+
+    lineFeed();
 }

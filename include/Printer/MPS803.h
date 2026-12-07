@@ -86,6 +86,9 @@ class MPS803 : public Printer
         // Character printing state
         CharacterMode characterMode;
 
+        // Last effective secondary address used for printing.
+        uint8_t lastSecondaryAddress;
+
         bool reverseMode;
         bool doubleWidth;
 
@@ -124,6 +127,8 @@ class MPS803 : public Printer
         void lineFeed();
         void advancePage();
         void resetCharacterMode();
+        void synchronizeCharacterMode();
+        void explicitLineFeed();
 };
 
 #endif // MPS803_H
