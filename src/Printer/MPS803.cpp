@@ -18,6 +18,7 @@ MPS803::MPS803(int deviceNumber) :
     graphicsMode(false),
     quoteMode(false),
     awaitingRepeatCount(false),
+    awaitingRepeatData(false),
     graphicsRepeatCount(1),
     escapePending(false),
     dotAddressMode(false),
@@ -53,6 +54,7 @@ void MPS803::saveState(StateWriter& wrtr) const
 
     // Graphics repetition.
     wrtr.writeBool(awaitingRepeatCount);
+    wrtr.writeBool(awaitingRepeatData);
     wrtr.writeU32(graphicsRepeatCount);
 
     // Pending positioning commands.
@@ -120,10 +122,19 @@ bool MPS803::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         if (!rdr.readU32(repeatCount))
             return false;
 
-        if (repeatCount == 0 || repeatCount > 255)
+        if (repeatCount == 0 || repeatCount > 256)
             return false;
 
         graphicsRepeatCount = repeatCount;
+
+        if (!rdr.readBool(awaitingRepeatData))
+            return false;
+        // These two parser states are mutually exclusive.
+        if (awaitingRepeatCount && awaitingRepeatData)
+            return false;
+
+        if ((awaitingRepeatCount || awaitingRepeatData) && !graphicsMode)
+            return false;
 
         // Pending positioning commands.
         if (!rdr.readBool(escapePending) || !rdr.readBool(dotAddressMode))
@@ -238,11 +249,17 @@ void MPS803::receiveByte(uint8_t value)
                 reverseMode = true;
                 return;
 
-            // Repeat graphics column.
+            // Repeat graphics column (SUB).
+            // Valid only in bitmap graphics mode.
             case 0x1A:
-                awaitingRepeatCount = true;
-                graphicsRepeatCount = 1;
+            {
+                if (graphicsMode)
+                {
+                    awaitingRepeatCount = true;
+                    graphicsRepeatCount = 1;
+                }
                 return;
+            }
 
             // Escape command.
             case 0x1B:
@@ -420,17 +437,28 @@ bool MPS803::processPositioningByte(uint8_t value)
 
 bool MPS803::processGraphicsByte(uint8_t value)
 {
-    // A repeat command consumes the next byte
-    // as an unsigned repetition count.
     if (awaitingRepeatCount)
     {
-        graphicsRepeatCount = value == 0 ? 1 : value;
+        graphicsRepeatCount = value == 0 ? 256u : static_cast<unsigned int>(value);
+
         awaitingRepeatCount = false;
+        awaitingRepeatData = true;
         return true;
     }
 
-    // In graphics mode, high-bit bytes represent
-    // printhead data rather than PETSCII characters.
+    if (awaitingRepeatData)
+    {
+        awaitingRepeatData = false;
+
+        // The repeated data must be a valid
+        // bit-image graphics byte.
+        if (graphicsMode && (value & 0x80))
+            printGraphicsColumn(value);
+        else
+            graphicsRepeatCount = 1;
+        return true;
+    }
+
     if (graphicsMode && (value & 0x80))
     {
         printGraphicsColumn(value);
@@ -446,6 +474,7 @@ void MPS803::resetCommandState()
     quoteMode = false;
 
     awaitingRepeatCount = false;
+    awaitingRepeatData  = false;
     graphicsRepeatCount = 1;
 
     escapePending = false;

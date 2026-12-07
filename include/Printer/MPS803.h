@@ -95,6 +95,7 @@ class MPS803 : public Printer
 
         // Graphics repetition
         bool awaitingRepeatCount;
+        bool awaitingRepeatData;
         unsigned int graphicsRepeatCount;
 
         // Printhead positioning commands
