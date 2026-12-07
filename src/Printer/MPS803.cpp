@@ -54,8 +54,8 @@ void MPS803::saveState(StateWriter& wrtr) const
 
     // Graphics repetition.
     wrtr.writeBool(awaitingRepeatCount);
-    wrtr.writeBool(awaitingRepeatData);
     wrtr.writeU32(graphicsRepeatCount);
+    wrtr.writeBool(awaitingRepeatData);
 
     // Pending positioning commands.
     wrtr.writeBool(escapePending);
