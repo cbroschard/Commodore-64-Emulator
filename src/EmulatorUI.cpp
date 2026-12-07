@@ -90,8 +90,15 @@ void EmulatorUI::draw(SDL_Renderer* renderer)
     {
         const char* typeName = mediaTypeName(mediaError.type);
 
-        // Error heading
-        ImGui::Text("%s image could not be %s.", typeName, mediaOperationName(mediaError.operation));
+        if (mediaError.type == MediaType::Printer)
+        {
+            if (mediaError.operation == MediaOperation::Save)
+                ImGui::Text("Printer output could not be exported.");
+            else
+                ImGui::Text("Printer could not be %s.", mediaOperationName(mediaError.operation));
+        }
+        else
+            ImGui::Text("%s image could not be %s.", typeName, mediaOperationName(mediaError.operation));
 
         ImGui::Spacing();
         ImGui::Separator();
