@@ -35,9 +35,9 @@ class Printer : public IECDevice, public Peripheral
         void tick(double elapsedMicroseconds);
 
         // Incoming IEC electrical signals
-        inline void atnChanged(bool asserted) override { assertAtn = asserted; }
-        inline void clkChanged(bool asserted) override { assertClk = asserted; }
-        inline void dataChanged(bool asserted) override { assertData = asserted; }
+        inline void atnChanged(bool asserted) override { iecAtnLow = asserted; }
+        inline void clkChanged(bool asserted) override { iecClkLow = asserted; }
+        inline void dataChanged(bool asserted) override { iecDataLow = asserted; }
 
         // IEC protocol commands
         inline void onTalk() override { talking = false; }
