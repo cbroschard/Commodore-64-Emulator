@@ -62,11 +62,19 @@ bool PrinterOutput::loadState(StateReader& rdr)
     if (!rdr.readU32(pageCount))
         return false;
 
-    // Protect against unreasonable page counts.
-    if (pageCount == 0 || pageCount > 1024)
-        return false;
+    if (pageCount == 0)
+    return false;
 
     const std::size_t pixelCount = static_cast<std::size_t>(pageWidth) * static_cast<std::size_t>(pageHeight);
+
+    // Each serialized page contains a U32 vector
+    // length followed by its pixel data.
+    const std::size_t bytesPerPage = sizeof(uint32_t) + pixelCount;
+    const std::size_t remainingBytes = rdr.size() - rdr.cursor();
+
+    // Reject impossible page counts before allocating.
+    if (pageCount > remainingBytes / bytesPerPage)
+        return false;
 
     std::vector<Page> restoredPages;
 
