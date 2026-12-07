@@ -379,24 +379,25 @@ bool StateManager::loadInternal(const std::string& path)
         }
     }
 
-    // Remove the existing printer configuration.
-    if (components_.printer)
+    // Determine whether the existing printer can be reused.
+    const bool reusePrinter = printerAttached && components_.printer && components_.printer->getDeviceNumber() == printerDevice &&
+        components_.printer->isROMLoaded();
+
+    // Remove the existing printer only when necessary.
+    if (components_.printer && !reusePrinter)
     {
         if (!components_.media->detachPrinter())
             return false;
     }
 
-    // Recreate the saved printer before loading IEC0.
-    if (printerAttached)
+    // Recreate the saved printer when necessary.
+    if (printerAttached && !reusePrinter)
     {
         const auto result = components_.media->attachMPS803(printerDevice);
 
         if (!result.success)
         {
-            std::cerr
-                << "[StateManager] Unable to restore printer: "
-                << result.error << '\n';
-
+            std::cerr << "[StateManager] Unable to restore printer: " << result.error << '\n';
             return false;
         }
     }
