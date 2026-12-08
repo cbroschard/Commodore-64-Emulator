@@ -15,7 +15,8 @@ enum class ControlPortDeviceType : uint8_t
     None      = 0x00,
     Joystick  = 0x01,
     Paddles   = 0x02,
-    Mouse1351 = 0x03
+    Mouse1351 = 0x03,
+    LightPen  = 0x04
 };
 
 #endif // CONTROLPORTDEVICETYPE_H
