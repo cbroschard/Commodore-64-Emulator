@@ -24,7 +24,8 @@ CIA1::CIA1() :
     controlPort2(nullptr),
     IRQ(nullptr),
     keyb(nullptr),
-    vic(nullptr)
+    vic(nullptr),
+    prevPB4High(true)
 {
     setMode(VideoMode::NTSC);
 }
@@ -51,7 +52,7 @@ void CIA1::saveState(StateWriter& wrtr) const
 
     // Write CI1X chunk for runtime statue
     wrtr.beginChunk("CI1X");
-    wrtr.writeU32(1); // version
+    wrtr.writeU32(2); // version
 
     // Base runtime state
     saveBaseRuntimeState(wrtr);
@@ -60,6 +61,9 @@ void CIA1::saveState(StateWriter& wrtr) const
     wrtr.writeBool(prevReadLevel);
     wrtr.writeBool(cassetteReadLineLevel);
     wrtr.writeBool(gateWasOpenPrev);
+
+    // Dump PB4
+    wrtr.writeBool(prevPB4High);
 
     // End the chunk
     wrtr.endChunk();
@@ -95,7 +99,7 @@ bool CIA1::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         uint32_t ver = 0;
         if (!rdr.readU32(ver))                                          { rdr.exitChunkPayload(chunk); return false; }
-        if (ver != 1)                                                   { rdr.exitChunkPayload(chunk); return false; }
+        if (ver != 1 && ver != 2)                                       { rdr.exitChunkPayload(chunk); return false; }
 
         if (!loadBaseRuntimeState(rdr))                                 { rdr.exitChunkPayload(chunk); return false; }
 
@@ -103,6 +107,15 @@ bool CIA1::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         if (!rdr.readBool(prevReadLevel))                               { rdr.exitChunkPayload(chunk); return false; }
         if (!rdr.readBool(cassetteReadLineLevel))                       { rdr.exitChunkPayload(chunk); return false; }
         if (!rdr.readBool(gateWasOpenPrev))                             { rdr.exitChunkPayload(chunk); return false; }
+
+        if (ver == 2)
+        {
+            if (!rdr.readBool(prevPB4High))                             { rdr.exitChunkPayload(chunk); return false; }
+        }
+        else
+        {
+            prevPB4High = true;
+        }
 
         rdr.exitChunkPayload(chunk);
 
@@ -136,6 +149,9 @@ void CIA1::reset()
     prevReadLevel = true;
     cassetteReadLineLevel = true;
     gateWasOpenPrev = false;
+
+    // Light Pen Latch
+    prevPB4High = true;
 
     if (cass && cass->isCassetteLoaded())
         prevReadLevel = cass->getData(); // sample actual line level
@@ -243,15 +259,13 @@ void CIA1::postTimerUpdates(uint32_t cyclesElapsed)
     // Cassette handler (FLAG falling-edge detection)
     for (uint32_t i = 0; i < cyclesElapsed; ++i)
     {
-        const bool motorOn  = bus ? bus->isCassetteMotorOn()
-                                  : (cass ? cass->motorOn() : false);
+        const bool motorOn  = bus ? bus->isCassetteMotorOn() : (cass ? cass->motorOn() : false);
         const bool senseLow = bus ? bus->getCassetteSenseLow() : false;
         const bool allow    = motorOn && senseLow;
 
         if (allow && !gateWasOpenPrev)
-        {
             prevReadLevel = true; // prime so the next low becomes a falling edge
-        }
+
         gateWasOpenPrev = allow;
 
         if (allow && cass)
@@ -262,9 +276,7 @@ void CIA1::postTimerUpdates(uint32_t cyclesElapsed)
             cassetteReadLineLevel = level;
 
             if (prevReadLevel && !level)
-            {
                 triggerInterrupt(INTERRUPT_FLAG_LINE);
-            }
 
             // Remember for next cycle (only when gate open)
             prevReadLevel = level;
@@ -274,6 +286,9 @@ void CIA1::postTimerUpdates(uint32_t cyclesElapsed)
             // Gate closed or no device: line is pulled up; DO NOT touch prevReadLevel
             cassetteReadLineLevel = true;
         }
+
+        // Light pen latch
+        updateLightPenInput();
     }
 }
 
@@ -284,6 +299,30 @@ void CIA1::irqLineChanged(bool active)
         IRQ->raiseIRQ(IRQLine::CIA1);
     else
         IRQ->clearIRQ(IRQLine::CIA1);
+}
+
+TraceManager::Stamp CIA1::makeCIAStamp() const
+{
+    TraceManager* traceMgr = getTraceManager();
+
+    if (!traceMgr)
+        return TraceManager::Stamp{};
+
+    return traceMgr->makeStamp(getCPU() ? getCPU()->getTotalCycles() : 0, vic ? vic->getCurrentRaster() : 0, vic ? vic->getRasterDot() : 0);
+}
+
+void CIA1::updateLightPenInput()
+{
+    const uint8_t pin = readPortB();
+    const bool pb4High = (pin & 0x10) != 0;
+
+    if (prevPB4High && !pb4High)
+    {
+        if (vic)
+            vic->triggerLightPenLatch();
+    }
+
+    prevPB4High = pb4High;
 }
 
 std::string CIA1::dumpRegisters(const std::string& group) const
@@ -314,20 +353,11 @@ std::string CIA1::dumpRegisters(const std::string& group) const
             << (motorOn ? "ON" : "OFF")
             << "  (bit5 effective = "
             << (motorOn ? "0" : "1") << ")\n";
+
+        out << "Light Pen / PB4           = "
+            << (prevPB4High ? "High" : "Low")
+            << "\n";
     }
 
     return out.str();
-}
-
-TraceManager::Stamp CIA1::makeCIAStamp() const
-{
-    TraceManager* traceMgr = getTraceManager();
-
-    if (!traceMgr)
-        return TraceManager::Stamp{};
-
-    return traceMgr->makeStamp(
-        getCPU() ? getCPU()->getTotalCycles() : 0,
-        vic ? vic->getCurrentRaster() : 0,
-        vic ? vic->getRasterDot() : 0);
 }

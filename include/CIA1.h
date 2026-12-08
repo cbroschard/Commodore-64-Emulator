@@ -84,6 +84,11 @@ class CIA1 : public CIA6526
         bool prevReadLevel;
         bool cassetteReadLineLevel;
         bool gateWasOpenPrev;
+
+        // Light Pen latch
+        bool prevPB4High;
+
+        void updateLightPenInput();
 };
 
 #endif // CIA1_H
