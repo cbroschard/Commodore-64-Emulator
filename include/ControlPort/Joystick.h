@@ -48,8 +48,6 @@ class Joystick : public ControlPortDevice
         // Port method
         int getPort() const;
 
-    protected:
-
     private:
         int port;
         uint8_t state;
