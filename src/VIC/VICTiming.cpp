@@ -37,6 +37,9 @@ void Vic::beginFrameIfNeeded()
     // of the frame only.
     if (currentCycle == 0 && registers.raster == 0)
     {
+        // Rearm the light pen latch
+        vicState.lightPenLatchedThisFrame = false;
+
         if (!rasterEventLog.empty())
             lastFrameRasterEventLog = rasterEventLog;
 
