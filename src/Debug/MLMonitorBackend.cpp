@@ -2772,6 +2772,10 @@ std::string MLMonitorBackend::dumpLightPenState() const
         return oss.str();
     }
 
+    oss << "Light Pen Input:    "
+        << (vic->isLightPenInputHigh() ? "High" : "Low")
+        << "\n";
+
     oss << "Hardware Raster X:  "
         << vic->getLightPenHardwareX() << "\n";
 
