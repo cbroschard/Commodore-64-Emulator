@@ -601,6 +601,15 @@ void Computer::tickCycle()
     // intervals without advancing CIA timers.
     auto sampleLightPen = [&](uint8_t firstDot)
     {
+        const uint8_t sampleEndDot = static_cast<uint8_t>(firstDot + 2);
+
+        // Advance previously scheduled triggers before
+        // sampling a potentially new falling edge.
+        //
+        // This must run even when no physical light pen
+        // is attached because CIA1 can drive PB4 directly.
+        components_.vic->advanceLightPenTrigger(sampleEndDot);
+
         if (!lightPenActive)
             return;
 
@@ -608,7 +617,7 @@ void Computer::tickCycle()
         const uint16_t rasterY = components_.vic->getCurrentRaster();
 
         components_.inputMgr->updateLightPenRaster(rasterX, rasterY);
-        components_.cia1->updateLightPenInput(static_cast<uint8_t>(firstDot + 2));
+        components_.cia1->updateLightPenInput(sampleEndDot);
     };
 
     // Execute the first VIC-II half-cycle.

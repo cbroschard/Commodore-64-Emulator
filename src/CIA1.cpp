@@ -313,8 +313,11 @@ TraceManager::Stamp CIA1::makeCIAStamp() const
 
 void CIA1::updateLightPenInput(uint8_t sampleEndDot)
 {
-    const uint8_t pin = readPortB();
+    // The VIC-II scheduler now determines the actual
+    // latch position when the pending trigger expires.
+    (void)sampleEndDot;
 
+    const uint8_t pin = readPortB();
     const bool pb4High = (pin & 0x10) != 0;
 
     if (vic)
@@ -322,9 +325,9 @@ void CIA1::updateLightPenInput(uint8_t sampleEndDot)
         // Always forward the resolved PB4 signal level.
         vic->setLightPenInputLevel(pb4High);
 
-        // Detect a falling edge on the resolved signal.
+        // Schedule a delayed trigger on a falling edge.
         if (prevPB4High && !pb4High)
-            vic->triggerLightPenLatch(sampleEndDot);
+            vic->scheduleLightPenTrigger();
     }
 
     // Preserve the previous sampled level.
