@@ -522,3 +522,27 @@ void Vic::triggerLightPenLatch(uint8_t sampleEndDot)
     // Generate the light pen interrupt source.
     raiseVicIRQSource(0x08);
 }
+
+void Vic::retriggerLightPenAtFrameStart()
+{
+    if (!cfg_)
+        return;
+
+    // The frame latch must be available.
+    if (vicState.lightPenLatchedThisFrame)
+        return;
+
+    // Only retrigger when the input remains low.
+    if (vicState.lightPenInputHigh)
+        return;
+
+    // Apply the model-specific frame-start coordinate.
+    registers.light_pen_X = cfg_->lightPenFrameStartX;
+    registers.light_pen_Y = 0x00;
+
+    // Prevent additional latching in this frame.
+    vicState.lightPenLatchedThisFrame = true;
+
+    // Generate the light pen interrupt source.
+    raiseVicIRQSource(0x08);
+}

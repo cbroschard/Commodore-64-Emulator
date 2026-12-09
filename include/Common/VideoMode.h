@@ -68,6 +68,9 @@ struct ModeConfig
     // Light pen hardware horizontal counter
     uint16_t lightPenCounterStart;
     uint16_t lightPenCounterPeriod;
+
+    // Light pen continuous-low frame retrigger
+    uint8_t lightPenFrameStartX;
 };
 
 inline constexpr ModeConfig NTSC_CONFIG =
@@ -139,7 +142,8 @@ inline constexpr ModeConfig NTSC_CONFIG =
     SPRITE_STEAL_DATA0 | SPRITE_STEAL_DATA2,
 
     0x19C,  // lightPenCounterStart
-    0x200   // lightPenCounterPeriod
+    0x200,  // lightPenCounterPeriod
+    0xD5    // lightPenFrameStartX
 };
 
 inline constexpr ModeConfig PAL_CONFIG =
@@ -211,6 +215,7 @@ inline constexpr ModeConfig PAL_CONFIG =
     SPRITE_STEAL_DATA0 | SPRITE_STEAL_DATA2,
 
     0x194,  // lightPenCounterStart
-    0x1F8   // lightPenCounterPeriod
+    0x1F8,  // lightPenCounterPeriod
+    0xD1    // lightPenFrameStartX
 };
 #endif // VIDEOMODE_H_INCLUDED

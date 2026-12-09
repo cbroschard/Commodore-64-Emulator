@@ -37,8 +37,13 @@ void Vic::beginFrameIfNeeded()
     // of the frame only.
     if (currentCycle == 0 && registers.raster == 0)
     {
-        // Rearm the light pen latch
+        // Rearm the light pen latch for the new frame.
         vicState.lightPenLatchedThisFrame = false;
+
+        // A continuously asserted light pen input
+        // can retrigger at the beginning of a frame.
+        if (!vicState.lightPenInputHigh)
+            retriggerLightPenAtFrameStart();
 
         if (!rasterEventLog.empty())
             lastFrameRasterEventLog = rasterEventLog;
