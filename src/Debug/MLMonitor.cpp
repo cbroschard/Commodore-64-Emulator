@@ -584,7 +584,7 @@ void MLMonitor::handleCommand(const std::string& line)
         std::cout << "Available commands:\n";
 
         constexpr std::size_t commandWidth   = 42;
-        constexpr std::size_t totalWidth     = 105;
+        constexpr std::size_t totalWidth     = 140;
         constexpr std::size_t leftIndent     = 4;
         constexpr std::size_t separatorWidth = 3; // " - "
 
