@@ -67,7 +67,7 @@ void Vic::saveState(StateWriter& wrtr) const
 
     // VICX = Runtime
     wrtr.beginChunk("VICX");
-    wrtr.writeU32(10); // version
+    wrtr.writeU32(11); // version
 
     // Dump video mode
     wrtr.writeU8(static_cast<uint8_t>(mode_));
@@ -119,7 +119,9 @@ void Vic::saveState(StateWriter& wrtr) const
     wrtr.writeBool(vicState.ba);
     wrtr.writeBool(vicState.aec);
 
+    // Light pen runtime state
     wrtr.writeBool(vicState.lightPenLatchedThisFrame);
+    wrtr.writeBool(vicState.lightPenInputHigh);
 
     wrtr.writeBool(rasterIrqCompareMatched);
     wrtr.writeBool(rasterIrqDeferredReassert);
@@ -280,7 +282,7 @@ bool Vic::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         uint32_t ver = 0;
         if (!rdr.readU32(ver))                                          { rdr.exitChunkPayload(chunk); return false; }
-        if (ver < 2 || ver > 10)                                        { rdr.exitChunkPayload(chunk); return false; }
+        if (ver < 2 || ver > 11)                                        { rdr.exitChunkPayload(chunk); return false; }
 
         uint8_t m = 0;
         if (!rdr.readU8(m))                                             { rdr.exitChunkPayload(chunk); return false; }
@@ -371,6 +373,16 @@ bool Vic::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         if (!rdr.readBool(vicState.aec))                            { rdr.exitChunkPayload(chunk); return false; }
 
         if (!rdr.readBool(vicState.lightPenLatchedThisFrame))       { rdr.exitChunkPayload(chunk); return false; }
+        if (ver >= 11)
+        {
+            if (!rdr.readBool(vicState.lightPenInputHigh))          { rdr.exitChunkPayload(chunk); return false; }
+        }
+        else
+        {
+            // Older VICX versions did not serialize
+            // the light pen input level.
+            vicState.lightPenInputHigh = true;
+        }
 
         if (ver >= 9)
         {
