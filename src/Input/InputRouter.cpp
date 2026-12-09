@@ -116,6 +116,9 @@ bool InputRouter::setMouseCaptured(bool captured)
     if (isMouseCaptured() == captured)
         return true;
 
+    if (captured && input_)
+        input_->setLightPenPressed(false);
+
     if (!SDL_SetWindowRelativeMouseMode(window_, captured))
     {
         SDL_LogError(SDL_LOG_CATEGORY_INPUT, "Unable to change mouse capture: %s", SDL_GetError());
@@ -216,6 +219,13 @@ bool InputRouter::handleMouseEvents_(const SDL_Event& ev)
     if (!window_ || !input_)
         return false;
 
+    // Route absolute mouse input to the light pen.
+    if (input_->isLightPenAttached() && !isMouseCaptured())
+    {
+        if (handleLightPenEvents_(ev))
+            return true;
+    }
+
     const SDL_WindowID mainWindowID = SDL_GetWindowID(window_);
 
     switch (ev.type)
@@ -250,6 +260,79 @@ bool InputRouter::handleMouseEvents_(const SDL_Event& ev)
 
             if (isMouseCaptured())
                 input_->handleEvent(ev);
+
+            return true;
+        }
+
+        default:
+            return false;
+    }
+}
+
+bool InputRouter::handleLightPenEvents_(const SDL_Event& ev)
+{
+    if (!window_ || !input_ || !input_->isLightPenAttached())
+        return false;
+
+    const SDL_WindowID mainWindowID = SDL_GetWindowID(window_);
+
+    // Always allow the light pen to be released.
+    if (ev.type == SDL_EVENT_MOUSE_BUTTON_UP && ev.button.windowID == mainWindowID && ev.button.button == SDL_BUTTON_LEFT)
+    {
+        input_->setLightPenPressed(false);
+        return true;
+    }
+
+    if (ev.type == SDL_EVENT_WINDOW_MOUSE_LEAVE || ev.type == SDL_EVENT_WINDOW_FOCUS_LOST)
+    {
+        if (ev.window.windowID == mainWindowID)
+            input_->setLightPenPressed(false);
+
+        return false;
+    }
+
+    if (uiPaused_.load(std::memory_order_relaxed) || (monitorCtl_ && monitorCtl_->isOpen()))
+    {
+        input_->setLightPenPressed(false);
+        return false;
+    }
+
+    if (!lightPenCoordinateCallback_)
+        return false;
+
+    uint16_t rasterX = 0;
+    uint16_t rasterY = 0;
+
+    switch (ev.type)
+    {
+        case SDL_EVENT_MOUSE_MOTION:
+        {
+            if (ev.motion.windowID != mainWindowID)
+                return false;
+
+            if (!lightPenCoordinateCallback_(ev.motion.x, ev.motion.y, rasterX, rasterY))
+            {
+                input_->setLightPenPressed(false);
+                return false;
+            }
+
+            input_->setLightPenPosition(rasterX, rasterY);
+            return true;
+        }
+
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        {
+            if (ev.button.windowID != mainWindowID || ev.button.button != SDL_BUTTON_LEFT)
+                return false;
+
+            if (!lightPenCoordinateCallback_(ev.button.x, ev.button.y, rasterX, rasterY))
+            {
+                input_->setLightPenPressed(false);
+                return false;
+            }
+
+            input_->setLightPenPosition(rasterX, rasterY);
+            input_->setLightPenPressed(true);
 
             return true;
         }
