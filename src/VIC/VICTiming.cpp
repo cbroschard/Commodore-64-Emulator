@@ -451,3 +451,31 @@ int Vic::cycleFramebufferX(int cycle) const
 
     return BACKGROUND_40COL_X0 + ((cycle - graphicsFirstCycle) * 8);
 }
+
+bool Vic::framebufferToRaster(int framebufferX, int framebufferY, uint16_t& rasterX, uint16_t& rasterY) const
+{
+    if (!cfg_)
+        return false;
+
+    const int framebufferHeight = cfg_->visibleLines + 2 * VERTICAL_BORDER_SIZE;
+
+    if (framebufferX < 0 || framebufferX >= VISIBLE_WIDTH || framebufferY < 0 || framebufferY >= framebufferHeight)
+        return false;
+
+    // Reverse the horizontal framebuffer transformation.
+    const int x = framebufferX - cycleFramebufferX(0);
+
+    // Reverse the vertical framebuffer transformation.
+    const int y = framebufferY - VERTICAL_BORDER_SIZE + cfg_->firstVisibleLine;
+
+    const int rasterWidth = cfg_->cyclesPerLine * 8;
+
+    // Reject positions outside the physical raster.
+    if (x < 0 || x >= rasterWidth || y < 0 || y >= cfg_->maxRasterLines)
+        return false;
+
+    rasterX = static_cast<uint16_t>(x);
+    rasterY = static_cast<uint16_t>(y);
+
+    return true;
+}
