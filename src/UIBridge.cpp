@@ -638,6 +638,10 @@ void UIBridge::processCommands()
                 if (input_) input_->setJoystickAttached(2, !input_->isJoy2Attached());
                 break;
 
+            case UiCommand::Type::ToggleLightPen:
+                if (input_) input_->setLightPenAttached(1, !input_->isLightPenAttached());
+                break;
+
             case UiCommand::Type::TogglePaddles1:
                 if (input_) input_->setPaddlesAttached(0, !input_->isPaddles1Attached());
                 break;
