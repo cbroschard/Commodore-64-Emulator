@@ -88,6 +88,24 @@ bool EmulationSession::initializeMachine()
      // Connect the main SDL window to the input router.
     inputRouter_.attachWindowInstance(videoOutput_.getWindow());
 
+    inputRouter_.setLightPenCoordinateCallback(
+        [this](float windowX, float windowY,
+               uint16_t& rasterX, uint16_t& rasterY) -> bool
+        {
+            int framebufferX = 0;
+            int framebufferY = 0;
+
+            if (ui_.isFileDialogOpen() || ImGui::GetIO().WantCaptureMouse)
+                return false;
+
+            if (!videoOutput_.windowToFramebuffer(windowX, windowY, framebufferX, framebufferY))
+                return false;
+
+            return vic_.framebufferToRaster(
+                framebufferX, framebufferY, rasterX, rasterY);
+        }
+    );
+
     if (!mem_.Initialize(roms_.basicROM, roms_.kernalROM, roms_.charROM))
         throw std::runtime_error("Error: Problem encountered initializing memory!");
 
@@ -375,6 +393,8 @@ void EmulationSession::shutdown()
     audioOutput_.stopAudio();
 
     videoOutput_.setGuiCallback({});
+
+    inputRouter_.setLightPenCoordinateCallback({});
 
     media_.flushAndSaveMedia();
 }
