@@ -85,6 +85,8 @@ class InputManager
         void updateLightPenRaster(uint16_t x, uint16_t y);
         void setLightPenPosition(uint16_t x, uint16_t y);
         void setLightPenPressed(bool pressed);
+        void setLightPenMonitorPressed(bool pressed);
+        inline bool isLightPenMonitorPressed() const { return lightPenMonitorPressed; }
 
         void setPaddlesAttached(int port, bool flag);
         void setPaddlesConfig(int port, const PaddlesMapping& cfg);
@@ -145,6 +147,8 @@ class InputManager
 
         // LightPen state
         bool lightPenAttached;
+        bool lightPenHostPressed;
+        bool lightPenMonitorPressed;
 
         // Controller state
         JoystickMapping joy1Config;
@@ -172,6 +176,9 @@ class InputManager
         inline int16_t deadzone(int16_t v, int16_t dz = 8000) { return (std::abs((int)v) < dz) ? 0 : v; }
 
         void updatePaddlesFromKeyboard(Paddles* paddles, const PaddlesMapping& cfg, const bool* keys);
+
+        // LightPen ML Monitor
+        void syncLightPenPressed();
 
         // Mouse input helpers
         Mouse1351* getActiveMouse() const;

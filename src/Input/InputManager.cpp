@@ -27,7 +27,9 @@ InputManager::InputManager() :
     mouseDeltaY(0.0f),
     joystick1Attached(false),
     joystick2Attached(false),
-    lightPenAttached(false)
+    lightPenAttached(false),
+    lightPenHostPressed(false),
+    lightPenMonitorPressed(false)
 {
 
 }
@@ -427,6 +429,9 @@ void InputManager::postLoadState()
         paddles2->setButtonY(false);
     }
 
+    // Do not retain simulated monitor input across state loads.
+    lightPenMonitorPressed = false;
+
     // Release mouse buttons without resetting position counters.
     releaseMouseButtons();
 
@@ -570,6 +575,12 @@ void InputManager::resetInputState()
     controlPort1.reset();
     controlPort2.reset();
 
+    // Reset light pen input sources.
+    lightPenHostPressed = false;
+    lightPenMonitorPressed = false;
+
+    syncLightPenPressed();
+
     // Reset fractional mouse movement.
     mouseDeltaX = 0.0f;
     mouseDeltaY = 0.0f;
@@ -698,11 +709,18 @@ void InputManager::setLightPenAttached(int port, bool flag)
         setPaddlesAttached(port - 1, false);
 
         if (!lightPen)
+        {
             lightPen = std::make_unique<LightPen>(port);
+
+            lightPenHostPressed = false;
+            lightPenMonitorPressed = false;
+        }
 
         controlPort1.attachDevice(lightPen.get());
 
         lightPenAttached = true;
+
+        syncLightPenPressed();
     }
     else
     {
@@ -712,6 +730,8 @@ void InputManager::setLightPenAttached(int port, bool flag)
         lightPen.reset();
 
         lightPenAttached = false;
+        lightPenHostPressed = false;
+        lightPenMonitorPressed = false;
     }
 }
 
@@ -729,8 +749,22 @@ void InputManager::setLightPenPosition(uint16_t x, uint16_t y)
 
 void InputManager::setLightPenPressed(bool pressed)
 {
+    lightPenHostPressed = lightPen && pressed;
+
+    syncLightPenPressed();
+}
+
+void InputManager::setLightPenMonitorPressed(bool pressed)
+{
+    lightPenMonitorPressed = lightPen && pressed;
+
+    syncLightPenPressed();
+}
+
+void InputManager::syncLightPenPressed()
+{
     if (lightPen)
-        lightPen->setPressed(pressed);
+        lightPen->setPressed(lightPenHostPressed || lightPenMonitorPressed);
 }
 
 void InputManager::setPaddlesAttached(int port, bool flag)
@@ -985,8 +1019,8 @@ void InputManager::releaseMouseButtons()
         mouse2->setRightButton(false);
     }
 
-    if (lightPen)
-        lightPen->setPressed(false);
+    // Release host input without affecting monitor input.
+    setLightPenPressed(false);
 }
 
 void InputManager::setActiveMousePort(int port)
@@ -1261,7 +1295,10 @@ void InputManager::restoreControlPortDevice(int port, std::unique_ptr<ControlPor
     if (port == 1)
     {
         lightPen.reset();
+
         lightPenAttached = false;
+        lightPenHostPressed = false;
+        lightPenMonitorPressed = false;
     }
 
     // Nothing was attached in the saved state.
@@ -1331,6 +1368,12 @@ std::string InputManager::dumpLightPenState() const
 
     oss << "Pressed:            "
         << (lightPen->isPressed() ? "Yes" : "No") << "\n";
+
+    oss << "Host Pressed:       "
+        << (lightPenHostPressed ? "Yes" : "No") << "\n";
+
+    oss << "Monitor Pressed:    "
+        << (lightPenMonitorPressed ? "Yes" : "No") << "\n";
 
     oss << "Target Raster X:    "
         << lightPen->getTargetX() << "\n";
