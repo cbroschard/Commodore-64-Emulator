@@ -26,6 +26,7 @@ class SID;
 #include "Common/PaddlesMapping.h"
 #include "ControlPort/Mouse1351.h"
 #include "ControlPort/Joystick.h"
+#include "ControlPort/LightPen.h"
 #include "ControlPort/Paddles.h"
 #include "StateReader.h"
 #include "StateWriter.h"
@@ -56,8 +57,13 @@ class InputManager
         inline Joystick* getJoy2() const { return joy2.get(); }
         inline bool isJoy1Attached() const { return joystick1Attached; }
         inline bool isJoy2Attached() const { return joystick2Attached; }
+
+        inline bool isLightPenAttached() const { return lightPenAttached; }
+        inline LightPen* getLightPen() const { return lightPen.get(); }
+
         inline bool isPaddles1Attached() const { return paddlesAttached[0]; }
         inline bool isPaddles2Attached() const { return paddlesAttached[1]; }
+
         inline void handleGamepadDeviceAdded(SDL_JoystickID instanceId) { onGamepadAdded(instanceId); }
         inline void handleGamepadDeviceRemoved(SDL_JoystickID instanceId) {  onGamepadRemoved(instanceId); }
 
@@ -74,6 +80,11 @@ class InputManager
 
         void setJoystickAttached(int port, bool flag);
         void setJoystickConfig(int port, const JoystickMapping& cfg);
+
+        void setLightPenAttached(int port, bool flag);
+        void updateLightPenRaster(uint16_t x, uint16_t y);
+        void setLightPenPosition(uint16_t x, uint16_t y);
+        void setLightPenPressed(bool pressed);
 
         void setPaddlesAttached(int port, bool flag);
         void setPaddlesConfig(int port, const PaddlesMapping& cfg);
@@ -112,6 +123,8 @@ class InputManager
         std::unique_ptr<Joystick> joy1;
         std::unique_ptr<Joystick> joy2;
 
+        std::unique_ptr<LightPen> lightPen;
+
         std::unique_ptr<Paddles> paddles1;
         std::unique_ptr<Paddles> paddles2;
 
@@ -126,6 +139,9 @@ class InputManager
         // Joystick state
         bool joystick1Attached;
         bool joystick2Attached;
+
+        // LightPen state
+        bool lightPenAttached;
 
         // Controller state
         JoystickMapping joy1Config;
