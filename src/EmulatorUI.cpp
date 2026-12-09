@@ -1041,6 +1041,13 @@ void EmulatorUI::installMenu(const MediaViewState& v)
 
             ImGui::Separator();
 
+            // Light pen attachment
+            if (ImGui::MenuItem("Light Pen Attached (Port 1)",
+                                nullptr, v.lightPenAttached))
+                push(UiCommand::Type::ToggleLightPen);
+
+            ImGui::Separator();
+
             // Paddle attachment
             if (ImGui::MenuItem("Paddles Port 1 Attached", nullptr, v.paddles1Attached))
                 push(UiCommand::Type::TogglePaddles1);
