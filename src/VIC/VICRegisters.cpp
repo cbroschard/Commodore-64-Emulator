@@ -498,10 +498,38 @@ void Vic::writeRegister(uint16_t address, uint8_t value)
     }
 }
 
+void Vic::scheduleLightPenTrigger()
+{
+    if (!cfg_)
+        return;
+
+    // Preserve the earliest pending trigger.
+    if (vicState.lightPenTriggerSamplesRemaining != 0)
+        return;
+
+    // One VIC-II clock consists of eight raster dots.
+    // Four two-dot sampling intervals provide the delay.
+    vicState.lightPenTriggerSamplesRemaining = 4;
+}
+
+void Vic::advanceLightPenTrigger(uint8_t sampleEndDot)
+{
+    if (vicState.lightPenTriggerSamplesRemaining == 0)
+        return;
+
+    --vicState.lightPenTriggerSamplesRemaining;
+
+    if (vicState.lightPenTriggerSamplesRemaining == 0)
+        triggerLightPenLatch(sampleEndDot);
+}
+
 void Vic::triggerLightPenLatch(uint8_t sampleEndDot)
 {
     if (!cfg_)
         return;
+
+    // The scheduled trigger has been processed.
+    vicState.lightPenTriggerSamplesRemaining = 0;
 
     // Only accept the first trigger of each frame.
     if (vicState.lightPenLatchedThisFrame)
@@ -517,16 +545,10 @@ void Vic::triggerLightPenLatch(uint8_t sampleEndDot)
     if (registers.raster == cfg_->maxRasterLines - 1 && currentCycle != 0)
         return;
 
-    // Obtain the hardware counter at the supplied
-    // subcycle sample position.
     const uint16_t hardwareX = getLightPenHardwareX(sampleEndDot);
 
-    // LPX contains the upper eight bits of the
-    // nine-bit horizontal coordinate.
     registers.light_pen_X = static_cast<uint8_t>((hardwareX >> 1) & 0xFF);
 
-    // LPY contains the lower eight bits of the
-    // current raster line.
     registers.light_pen_Y = static_cast<uint8_t>(registers.raster & 0xFF);
 
     // Generate the light pen interrupt source.
@@ -545,6 +567,10 @@ void Vic::retriggerLightPenAtFrameStart()
     // Only retrigger when the input remains low.
     if (vicState.lightPenInputHigh)
         return;
+
+    // The frame-start retrigger takes precedence over
+    // an outstanding scheduled trigger.
+    vicState.lightPenTriggerSamplesRemaining = 0;
 
     // Apply the model-specific frame-start coordinate.
     registers.light_pen_X = cfg_->lightPenFrameStartX;

@@ -56,6 +56,11 @@ class Vic
         // Light pen input and latch
         inline void setLightPenInputLevel(bool high) { vicState.lightPenInputHigh = high; }
         void triggerLightPenLatch(uint8_t sampleEndDot = 8);
+        void scheduleLightPenTrigger();
+        void advanceLightPenTrigger(uint8_t sampleEndDot);
+
+        inline bool isLightPenTriggerPending() const { return vicState.lightPenTriggerSamplesRemaining != 0; }
+        inline uint8_t getLightPenTriggerDotsRemaining() const { return static_cast<uint8_t>(vicState.lightPenTriggerSamplesRemaining * 2); }
 
         uint16_t getLightPenHardwareX(uint8_t sampleEndDot = 8) const;
 
@@ -703,6 +708,10 @@ class Vic
             // Light pen state
             bool lightPenLatchedThisFrame = false;
             bool lightPenInputHigh = true;
+
+            // Pending trigger latency in two-dot intervals.
+            // Zero indicates that no trigger is scheduled.
+            uint8_t lightPenTriggerSamplesRemaining = 0;
         } vicState;
 
         struct SpriteUnit

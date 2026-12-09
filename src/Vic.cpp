@@ -121,6 +121,7 @@ void Vic::reset()
     // Reset light pen state
     vicState.lightPenLatchedThisFrame = false;
     vicState.lightPenInputHigh = true;
+    vicState.lightPenTriggerSamplesRemaining = 0;
 
     for (auto& s : spriteUnits)
     {
