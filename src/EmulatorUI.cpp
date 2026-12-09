@@ -1042,8 +1042,7 @@ void EmulatorUI::installMenu(const MediaViewState& v)
             ImGui::Separator();
 
             // Light pen attachment
-            if (ImGui::MenuItem("Light Pen Attached (Port 1)",
-                                nullptr, v.lightPenAttached))
+            if (ImGui::MenuItem("Light Pen Port 1 Attached", nullptr, v.lightPenAttached))
                 push(UiCommand::Type::ToggleLightPen);
 
             ImGui::Separator();
