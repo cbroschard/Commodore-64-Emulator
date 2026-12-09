@@ -99,6 +99,8 @@ struct UiCommand
         ToggleJoy1,
         ToggleJoy2,
 
+        ToggleLightPen,
+
         TogglePaddles1,
         TogglePaddles2,
 
