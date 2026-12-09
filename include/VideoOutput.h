@@ -50,6 +50,9 @@ class VideoOutput final : public IVideoSink
 
         void setScreenDimensions(int visibleW, int visibleH, int horizontalBorder, int verticalBorder) override;
 
+        // Host window to C64 framebuffer coordinate conversion
+        bool windowToFramebuffer(float windowX, float windowY, int& framebufferX, int& framebufferY);
+
         // imgui / UI wiring
         inline void setGuiCallback(std::function<void()> fn) { guiCallback = std::move(fn); }
         inline void setInputCallback(std::function<void(const SDL_Event&)> cb) { inputCallback = std::move(cb); }
@@ -94,6 +97,10 @@ class VideoOutput final : public IVideoSink
         bool mainWindowMaximized;
         bool aspectFitBeforeMaximize;
         bool ignoreNextNormalResize;
+
+        // Most recently rendered C64 destination rectangle
+        SDL_FRect framebufferDestination_ {};
+        bool framebufferDestinationValid_;
 
         std::array<uint32_t, 16> palette32;
 

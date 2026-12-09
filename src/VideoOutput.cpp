@@ -80,7 +80,8 @@ VideoOutput::VideoOutput() :
     trackWindowResize(false),
     mainWindowMaximized(false),
     aspectFitBeforeMaximize(false),
-    ignoreNextNormalResize(false)
+    ignoreNextNormalResize(false),
+    framebufferDestinationValid_(false)
 {
     const SDL_WindowFlags windowFlags = SDL_WINDOW_RESIZABLE;
 
@@ -400,7 +401,16 @@ void VideoOutput::renderFrame(std::atomic<bool>& runningFlag)
     // ---------------------------------------------------------
 
     if (!SDL_RenderTexture(renderer, screenTexture, nullptr, &destination))
+    {
+        framebufferDestinationValid_ = false;
+
         SDL_Log("SDL_RenderTexture failed: %s", SDL_GetError());
+    }
+    else
+    {
+        framebufferDestination_ = destination;
+        framebufferDestinationValid_ = true;
+    }
 
     // ---------------------------------------------------------
     // Render ImGui
@@ -552,6 +562,8 @@ void VideoOutput::setScreenDimensions(int visibleW, int visibleH, int horizontal
 {
     std::lock_guard<std::mutex> lk(renderMut);
 
+    framebufferDestinationValid_ = false;
+
     visibleScreenWidth  = visibleW;
     visibleScreenHeight = visibleH;
 
@@ -586,6 +598,34 @@ void VideoOutput::setScreenDimensions(int visibleW, int visibleH, int horizontal
 
     SDL_SetWindowMinimumSize(window, screenWidthWithBorder, screenHeightWithBorder + menuBarHeight);
     //SDL_SetWindowSize(window, screenWidthWithBorder * SCALE, screenHeightWithBorder * SCALE + menuBarHeight);
+}
+
+bool VideoOutput::windowToFramebuffer(float windowX, float windowY, int& framebufferX, int& framebufferY)
+{
+    std::lock_guard<std::mutex> lock(renderMut);
+
+    if (!renderer || !framebufferDestinationValid_)
+        return false;
+
+    const auto& dst = framebufferDestination_;
+
+    if (dst.w <= 0.0f || dst.h <= 0.0f)
+        return false;
+
+    float renderX = 0.0f;
+    float renderY = 0.0f;
+
+    if (!SDL_RenderCoordinatesFromWindow(renderer, windowX, windowY, &renderX, &renderY))
+        return false;
+
+    // Reject coordinates outside the C64 display.
+    if (renderX < dst.x || renderX >= dst.x + dst.w || renderY < dst.y || renderY >= dst.y + dst.h)
+        return false;
+
+    framebufferX = static_cast<int>(((renderX - dst.x) / dst.w) * screenWidthWithBorder);
+    framebufferY = static_cast<int>(((renderY - dst.y) / dst.h) * screenHeightWithBorder);
+
+    return framebufferX >= 0 && framebufferX < screenWidthWithBorder && framebufferY >= 0 && framebufferY < screenHeightWithBorder;
 }
 
 SDL_FRect VideoOutput::computeDestinationRect(int outputW, int outputH) const
