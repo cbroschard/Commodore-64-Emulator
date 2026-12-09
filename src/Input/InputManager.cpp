@@ -26,7 +26,8 @@ InputManager::InputManager() :
     mouseDeltaX(0.0f),
     mouseDeltaY(0.0f),
     joystick1Attached(false),
-    joystick2Attached(false)
+    joystick2Attached(false),
+    lightPenAttached(false)
 {
 
 }
@@ -594,6 +595,7 @@ void InputManager::setMouseAttached(int port, bool flag)
     {
         // Disconnect other devices from this port.
         setJoystickAttached(port, false);
+        setLightPenAttached(port, false);
         setPaddlesAttached(port - 1, false);
 
         // Create the mouse if necessary.
@@ -643,6 +645,7 @@ void InputManager::setJoystickAttached(int port, bool flag)
     {
         // Disconnect other devices from this port.
         setPaddlesAttached(port - 1, false);
+        setLightPenAttached(port, false);
         setMouseAttached(port, false);
 
         if (!joystick)
@@ -682,6 +685,54 @@ void InputManager::setJoystickConfig(int port, const JoystickMapping& cfg)
     else           joy2Config = cfg;
 }
 
+void InputManager::setLightPenAttached(int port, bool flag)
+{
+    if (port != 1)
+        return;
+
+    if (flag)
+    {
+        // Disconnect other devices from this port.
+        setJoystickAttached(port, false);
+        setMouseAttached(port, false);
+        setPaddlesAttached(port - 1, false);
+
+        if (!lightPen)
+            lightPen = std::make_unique<LightPen>(port);
+
+        controlPort1.attachDevice(lightPen.get());
+
+        lightPenAttached = true;
+    }
+    else
+    {
+        if (lightPen && controlPort1.getDevice() == lightPen.get())
+            controlPort1.detachDevice();
+
+        lightPen.reset();
+
+        lightPenAttached = false;
+    }
+}
+
+void InputManager::updateLightPenRaster(uint16_t x, uint16_t y)
+{
+    if (lightPen)
+        lightPen->updateRaster(x, y);
+}
+
+void InputManager::setLightPenPosition(uint16_t x, uint16_t y)
+{
+    if (lightPen)
+        lightPen->setPosition(x, y);
+}
+
+void InputManager::setLightPenPressed(bool pressed)
+{
+    if (lightPen)
+        lightPen->setPressed(pressed);
+}
+
 void InputManager::setPaddlesAttached(int port, bool flag)
 {
     // Preserve existing zero-based paddle port API.
@@ -697,6 +748,7 @@ void InputManager::setPaddlesAttached(int port, bool flag)
     {
         // Disconnect other devices from this port.
         setJoystickAttached(physicalPort, false);
+        setLightPenAttached(physicalPort, false);
         setMouseAttached(physicalPort, false);
 
         if (!paddles)
@@ -858,7 +910,7 @@ void InputManager::onGamepadAdded(SDL_JoystickID instanceId)
 
     if (gamepad == pad1 && portPadId[2] == 0 && !isMouse2Attached() && !isPaddles2Attached())
         assignPadToPort(pad1, 2);
-    else if (gamepad == pad2 && portPadId[1] == 0 && !isMouse1Attached() && !isPaddles1Attached())
+    else if (gamepad == pad2 && portPadId[1] == 0 && !isLightPenAttached() && !isMouse1Attached() && !isPaddles1Attached())
         assignPadToPort(pad2, 1);
 }
 
@@ -932,6 +984,9 @@ void InputManager::releaseMouseButtons()
         mouse2->setLeftButton(false);
         mouse2->setRightButton(false);
     }
+
+    if (lightPen)
+        lightPen->setPressed(false);
 }
 
 void InputManager::setActiveMousePort(int port)
@@ -1077,6 +1132,10 @@ std::string InputManager::dumpMouseState(int port) const
                     oss << "Joystick\n";
                     break;
 
+                case ControlPortDeviceType::LightPen:
+                    oss << "Light Pen\n";
+                    break;
+
                 case ControlPortDeviceType::Paddles:
                     oss << "Paddles\n";
                     break;
@@ -1145,6 +1204,15 @@ bool InputManager::readControlPortState(StateReader& rdr, int port, std::unique_
             restoredDevice = std::make_unique<Joystick>(port);
             break;
 
+        case ControlPortDeviceType::LightPen:
+        {
+            if (port != 1)
+                return false;
+
+            restoredDevice = std::make_unique<LightPen>(port);
+            break;
+        }
+
         case ControlPortDeviceType::Paddles:
             restoredDevice = std::make_unique<Paddles>(port);
             break;
@@ -1190,6 +1258,12 @@ void InputManager::restoreControlPortDevice(int port, std::unique_ptr<ControlPor
     joystickAttached = false;
     paddlesAttached[port - 1] = false;
 
+    if (port == 1)
+    {
+        lightPen.reset();
+        lightPenAttached = false;
+    }
+
     // Nothing was attached in the saved state.
     if (!device)
         return;
@@ -1201,6 +1275,17 @@ void InputManager::restoreControlPortDevice(int port, std::unique_ptr<ControlPor
             joystick.reset(static_cast<Joystick*>(device.release()));
             controlPort.attachDevice(joystick.get());
             joystickAttached = true;
+            break;
+        }
+
+        case ControlPortDeviceType::LightPen:
+        {
+            if (port != 1)
+                return;
+
+            lightPen.reset(static_cast<LightPen*>(device.release()));
+            controlPort.attachDevice(lightPen.get());
+            lightPenAttached = true;
             break;
         }
 
