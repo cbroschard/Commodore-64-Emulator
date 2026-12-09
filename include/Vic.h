@@ -53,10 +53,13 @@ class Vic
         uint8_t peekRegister(uint16_t address) const;
         void writeRegister(uint16_t address, uint8_t value);
 
-        // Light pen latch
+        // Light pen input and latch
+        inline void setLightPenInputLevel(bool high) { vicState.lightPenInputHigh = high; }
         void triggerLightPenLatch(uint8_t sampleEndDot = 8);
 
         uint16_t getLightPenHardwareX(uint8_t sampleEndDot = 8) const;
+
+        inline bool isLightPenInputHigh() const { return vicState.lightPenInputHigh; }
 
         // Cycle accurate updating of the raster, etc
         void beginCycle();
@@ -697,7 +700,9 @@ class Vic
             bool ba = true;
             bool aec = true;
 
+            // Light pen state
             bool lightPenLatchedThisFrame = false;
+            bool lightPenInputHigh = true;
         } vicState;
 
         struct SpriteUnit
@@ -1249,6 +1254,9 @@ class Vic
         void tracePhi2BusCollision() const;
         const char* busArbReason(int raster, int cycle) const;
         const char* busPhaseName(VicBusPhase phase) const;
+
+        // Light pen frame boundary handling
+        void retriggerLightPenAtFrameStart();
 
         void postLoadState();
 

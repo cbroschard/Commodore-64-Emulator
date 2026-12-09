@@ -317,13 +317,17 @@ void CIA1::updateLightPenInput(uint8_t sampleEndDot)
 
     const bool pb4High = (pin & 0x10) != 0;
 
-    // Detect a falling edge on the resolved PB4 signal.
-    if (prevPB4High && !pb4High)
+    if (vic)
     {
-        if (vic)
+        // Always forward the resolved PB4 signal level.
+        vic->setLightPenInputLevel(pb4High);
+
+        // Detect a falling edge on the resolved signal.
+        if (prevPB4High && !pb4High)
             vic->triggerLightPenLatch(sampleEndDot);
     }
 
+    // Preserve the previous sampled level.
     prevPB4High = pb4High;
 }
 
