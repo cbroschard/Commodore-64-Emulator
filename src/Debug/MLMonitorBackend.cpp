@@ -2772,6 +2772,9 @@ std::string MLMonitorBackend::dumpLightPenState() const
         return oss.str();
     }
 
+    oss << "Hardware Raster X:  "
+        << vic->getLightPenHardwareX() << "\n";
+
     oss << "Current Raster X:   "
         << vic->getRasterDot() << "\n";
 
