@@ -35,6 +35,13 @@ class LightPen : public ControlPortDevice
         void updateRaster(uint16_t x, uint16_t y);
         void setPosition(uint16_t x, uint16_t y);
 
+        // ML Monitor
+        inline int getPort() const { return port; }
+        inline bool isPressed() const { return pressed; }
+        inline uint16_t getTargetX() const { return targetX; }
+        inline uint16_t getTargetY() const { return targetY; }
+        inline bool isSignalHigh() const { return (state & 0x10) != 0; }
+
     private:
         int port;
         uint8_t state;
