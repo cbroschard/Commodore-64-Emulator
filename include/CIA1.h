@@ -41,6 +41,9 @@ class CIA1 : public CIA6526
         // Reset everything to default
         void reset() override;
 
+        // Light pen input sampling
+        void updateLightPenInput(uint8_t sampleEndDot = 8);
+
         // Paddles helper
         int getSelectedPotPort() const;
 
@@ -88,8 +91,6 @@ class CIA1 : public CIA6526
 
         // Light Pen latch
         bool prevPB4High;
-
-        void updateLightPenInput();
 };
 
 #endif // CIA1_H

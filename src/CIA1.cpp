@@ -311,15 +311,17 @@ TraceManager::Stamp CIA1::makeCIAStamp() const
     return traceMgr->makeStamp(getCPU() ? getCPU()->getTotalCycles() : 0, vic ? vic->getCurrentRaster() : 0, vic ? vic->getRasterDot() : 0);
 }
 
-void CIA1::updateLightPenInput()
+void CIA1::updateLightPenInput(uint8_t sampleEndDot)
 {
     const uint8_t pin = readPortB();
+
     const bool pb4High = (pin & 0x10) != 0;
 
+    // Detect a falling edge on the resolved PB4 signal.
     if (prevPB4High && !pb4High)
     {
         if (vic)
-            vic->triggerLightPenLatch();
+            vic->triggerLightPenLatch(sampleEndDot);
     }
 
     prevPB4High = pb4High;
