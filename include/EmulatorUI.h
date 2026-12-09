@@ -170,6 +170,8 @@ class EmulatorUI
             bool joy1Attached                   = false;
             bool joy2Attached                   = false;
 
+            bool lightPenAttached               = false;
+
             std::string pad1Name                = "None";
             std::string pad2Name                = "None";
 
