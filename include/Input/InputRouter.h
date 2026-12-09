@@ -9,6 +9,7 @@
 #define INPUTROUTER_H
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <SDL3/SDL.h>
 
@@ -21,6 +22,7 @@ class InputRouter
 {
     public:
         using VoidFn = std::function<void()>;
+        using LightPenCoordinateFn = std::function<bool(float, float, uint16_t&, uint16_t&)>;
 
         InputRouter(std::atomic<bool>& uiPaused,
                     MonitorController* monitorCtl,
@@ -43,6 +45,8 @@ class InputRouter
         bool isMouseCaptured() const;
         void updateMouseCapture();
 
+        inline void setLightPenCoordinateCallback(LightPenCoordinateFn callback) { lightPenCoordinateCallback_ = std::move(callback); }
+
     private:
         std::atomic<bool>& uiPaused_;
         MonitorController* monitorCtl_ = nullptr;
@@ -54,9 +58,12 @@ class InputRouter
         VoidFn coldReset_;
         VoidFn togglePause_;
 
+        LightPenCoordinateFn lightPenCoordinateCallback_;
+
         bool handleGlobalHotkeys_(const SDL_Event& ev);
         bool handleControllerHotplug_(const SDL_Event& ev);
         bool handleMouseEvents_(const SDL_Event& ev);
+        bool handleLightPenEvents_(const SDL_Event& ev);
         bool handleMouseCaptureHotkey_(const SDL_Event& ev);
 };
 
