@@ -64,6 +64,10 @@ struct ModeConfig
     SpriteFetchTiming spriteFetchTiming[8];
 
     uint8_t  spriteCpuStealPhaseMask;
+
+    // Light pen hardware horizontal counter
+    uint16_t lightPenCounterStart;
+    uint16_t lightPenCounterPeriod;
 };
 
 inline constexpr ModeConfig NTSC_CONFIG =
@@ -132,7 +136,10 @@ inline constexpr ModeConfig NTSC_CONFIG =
           6, VicBusPhase::Phi2}
     }, // spriteFetchTiming
 
-    SPRITE_STEAL_DATA0 | SPRITE_STEAL_DATA2
+    SPRITE_STEAL_DATA0 | SPRITE_STEAL_DATA2,
+
+    0x19C,  // lightPenCounterStart
+    0x200   // lightPenCounterPeriod
 };
 
 inline constexpr ModeConfig PAL_CONFIG =
@@ -201,6 +208,9 @@ inline constexpr ModeConfig PAL_CONFIG =
           9, VicBusPhase::Phi2}
     }, // spriteFetchTiming
 
-    SPRITE_STEAL_DATA0 | SPRITE_STEAL_DATA2
+    SPRITE_STEAL_DATA0 | SPRITE_STEAL_DATA2,
+
+    0x194,  // lightPenCounterStart
+    0x1F8   // lightPenCounterPeriod
 };
 #endif // VIDEOMODE_H_INCLUDED

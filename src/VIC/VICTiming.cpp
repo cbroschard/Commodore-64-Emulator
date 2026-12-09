@@ -479,3 +479,28 @@ bool Vic::framebufferToRaster(int framebufferX, int framebufferY, uint16_t& rast
 
     return true;
 }
+
+uint16_t Vic::getLightPenHardwareX() const
+{
+    if (!cfg_)
+        return 0;
+
+    // The light pen edge is sampled near the
+    // end of the current emulated cycle.
+    uint16_t elapsedDots = static_cast<uint16_t>((currentCycle + 1) * 8);
+
+    // NTSC 6567R8 has an additional cycle
+    // in its horizontal timing sequence.
+    //
+    // Account for the repeated horizontal
+    // counter region near $18C.
+    if (cfg_->cyclesPerLine == 65)
+    {
+        if (elapsedDots >= 496)
+            elapsedDots -= 8;
+    }
+
+    const uint16_t hardwareX = static_cast<uint16_t>(cfg_->lightPenCounterStart + elapsedDots);
+
+    return static_cast<uint16_t>(hardwareX % cfg_->lightPenCounterPeriod);
+}

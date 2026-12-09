@@ -500,16 +500,25 @@ void Vic::writeRegister(uint16_t address, uint8_t value)
 
 void Vic::triggerLightPenLatch()
 {
+    // Only accept the first trigger of each frame.
     if (vicState.lightPenLatchedThisFrame)
         return;
 
-    const uint16_t dotX = getRasterDot();
+    // Obtain the VIC-II hardware horizontal counter,
+    // rather than the elapsed raster dot position.
+    const uint16_t hardwareX = getLightPenHardwareX();
 
-    registers.light_pen_X = static_cast<uint8_t>((dotX >> 1) & 0xFF);
+    // LPX contains the upper eight bits of the
+    // nine-bit horizontal coordinate.
+    registers.light_pen_X = static_cast<uint8_t>((hardwareX >> 1) & 0xFF);
 
+    // LPY contains the lower eight bits of the
+    // current raster line.
     registers.light_pen_Y = static_cast<uint8_t>(registers.raster & 0xFF);
 
+    // Prevent further triggers during this frame.
     vicState.lightPenLatchedThisFrame = true;
 
+    // Generate the VIC-II light pen interrupt source.
     raiseVicIRQSource(0x08);
 }

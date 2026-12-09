@@ -56,6 +56,8 @@ class Vic
         // Light pen latch
         void triggerLightPenLatch();
 
+        uint16_t getLightPenHardwareX() const;
+
         // Cycle accurate updating of the raster, etc
         void beginCycle();
         void endCycle();
