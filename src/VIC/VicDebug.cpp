@@ -228,7 +228,7 @@ Vic::VicRegisterDebugSnapshot Vic::getRegisterDebugSnapshot() const
     s.memoryPointer = registers.memory_pointer & 0xFE;
     s.rasterInterruptLine = registers.rasterInterruptLine & 0x01FF;
 
-    s.interruptStatus = registers.interruptStatus;
+    s.interruptStatus = d019Read();
     s.interruptEnable = registers.interruptEnable;
     s.irqLineActive = irqLineActive();
     s.rasterIrqCompareMatched = rasterIrqCompareMatched;
