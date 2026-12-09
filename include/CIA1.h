@@ -45,6 +45,7 @@ class CIA1 : public CIA6526
         int getSelectedPotPort() const;
 
         // ML Monitor access
+        inline bool getLightPenPB4High() const { return prevPB4High; }
         std::string dumpRegisters(const std::string& group) const override;
 
     protected:
