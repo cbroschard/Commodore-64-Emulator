@@ -507,13 +507,18 @@ void Vic::triggerLightPenLatch(uint8_t sampleEndDot)
     if (vicState.lightPenLatchedThisFrame)
         return;
 
+    // Consume the trigger opportunity for this frame,
+    // even if the final raster restriction suppresses
+    // coordinate latching and interrupt generation.
+    vicState.lightPenLatchedThisFrame = true;
+
     // Suppress light pen triggers on the final raster
     // line, except during its first cycle.
     if (registers.raster == cfg_->maxRasterLines - 1 && currentCycle != 0)
         return;
 
-    // Obtain the hardware counter at the
-    // supplied subcycle sample position.
+    // Obtain the hardware counter at the supplied
+    // subcycle sample position.
     const uint16_t hardwareX = getLightPenHardwareX(sampleEndDot);
 
     // LPX contains the upper eight bits of the
@@ -523,9 +528,6 @@ void Vic::triggerLightPenLatch(uint8_t sampleEndDot)
     // LPY contains the lower eight bits of the
     // current raster line.
     registers.light_pen_Y = static_cast<uint8_t>(registers.raster & 0xFF);
-
-    // Prevent further triggers during this frame.
-    vicState.lightPenLatchedThisFrame = true;
 
     // Generate the light pen interrupt source.
     raiseVicIRQSource(0x08);
