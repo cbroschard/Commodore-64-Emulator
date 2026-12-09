@@ -108,6 +108,8 @@ EmulatorUI::MediaViewState UIBridge::buildMediaViewState() const
         s.joy1Attached = input_->isJoy1Attached();
         s.joy2Attached = input_->isJoy2Attached();
 
+        s.lightPenAttached = input_->isLightPenAttached();
+
         s.paddles1Attached = input_->isPaddles1Attached();
         s.paddles2Attached = input_->isPaddles2Attached();
 
