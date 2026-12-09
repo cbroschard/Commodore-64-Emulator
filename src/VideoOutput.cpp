@@ -74,7 +74,7 @@ VideoOutput::VideoOutput() :
     horizontalBorder(32),
     verticalBorder(36),
     screenWidthWithBorder(320 + 2 * 32),
-    screenHeightWithBorder(200 + 2 * 32),
+    screenHeightWithBorder(200 + 2 * 36),
     frameReady(false),
     useAspectFit(false),
     trackWindowResize(false),
