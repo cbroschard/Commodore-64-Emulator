@@ -2834,7 +2834,7 @@ bool MLMonitorBackend::lightPenSetPressed(bool pressed)
     if (!inputMgr || !inputMgr->isLightPenAttached())
         return false;
 
-    inputMgr->setLightPenPressed(pressed);
+    inputMgr->setLightPenMonitorPressed(pressed);
 
     return true;
 }
