@@ -15,7 +15,7 @@ MouseCommand::~MouseCommand() = default;
 
 int MouseCommand::order() const
 {
-    return 1;
+    return 30;
 }
 
 std::string MouseCommand::name() const
