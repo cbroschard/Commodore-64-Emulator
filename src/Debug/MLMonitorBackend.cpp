@@ -2776,7 +2776,16 @@ std::string MLMonitorBackend::dumpLightPenState() const
         << (vic->isLightPenInputHigh() ? "High" : "Low")
         << "\n";
 
-    oss << "Hardware Raster X:  "
+    oss << "Trigger Scheduled:  "
+        << (vic->isLightPenTriggerPending() ? "Yes" : "No")
+        << "\n";
+
+    oss << "Trigger Delay Dots: "
+        << static_cast<int>(
+            vic->getLightPenTriggerDotsRemaining())
+        << "\n";
+
+        oss << "Hardware Raster X:  "
         << vic->getLightPenHardwareX() << "\n";
 
     oss << "Current Raster X:   "
