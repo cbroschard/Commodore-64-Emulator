@@ -498,15 +498,15 @@ void Vic::writeRegister(uint16_t address, uint8_t value)
     }
 }
 
-void Vic::triggerLightPenLatch()
+void Vic::triggerLightPenLatch(uint8_t sampleEndDot)
 {
     // Only accept the first trigger of each frame.
     if (vicState.lightPenLatchedThisFrame)
         return;
 
-    // Obtain the VIC-II hardware horizontal counter,
-    // rather than the elapsed raster dot position.
-    const uint16_t hardwareX = getLightPenHardwareX();
+    // Obtain the hardware counter at the
+    // supplied subcycle sample position.
+    const uint16_t hardwareX = getLightPenHardwareX(sampleEndDot);
 
     // LPX contains the upper eight bits of the
     // nine-bit horizontal coordinate.
@@ -519,6 +519,6 @@ void Vic::triggerLightPenLatch()
     // Prevent further triggers during this frame.
     vicState.lightPenLatchedThisFrame = true;
 
-    // Generate the VIC-II light pen interrupt source.
+    // Generate the light pen interrupt source.
     raiseVicIRQSource(0x08);
 }

@@ -54,9 +54,9 @@ class Vic
         void writeRegister(uint16_t address, uint8_t value);
 
         // Light pen latch
-        void triggerLightPenLatch();
+        void triggerLightPenLatch(uint8_t sampleEndDot = 8);
 
-        uint16_t getLightPenHardwareX() const;
+        uint16_t getLightPenHardwareX(uint8_t sampleEndDot = 8) const;
 
         // Cycle accurate updating of the raster, etc
         void beginCycle();
