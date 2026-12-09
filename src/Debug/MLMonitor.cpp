@@ -21,6 +21,7 @@
 #include "Debug/IECCommand.h"
 #include "Debug/IEEE488BusCommand.h"
 #include "Debug/IRQCommand.h"
+#include "Debug/LightPenCommand.h"
 #include "Debug/MemoryDumpCommand.h"
 #include "Debug/MemoryEditCommand.h"
 #include "Debug/MemoryEditDirectCommand.h"
@@ -66,6 +67,7 @@ MLMonitor::MLMonitor() :
     registerCommand(std::make_unique<IECCommand>());
     registerCommand(std::make_unique<IEEE488BusCommand>());
     registerCommand(std::make_unique<IRQCommand>());
+    registerCommand(std::make_unique<LightPenCommand>());
     registerCommand(std::make_unique<MemoryDumpCommand>());
     registerCommand(std::make_unique<MemoryEditCommand>());
     registerCommand(std::make_unique<MemoryEditDirectCommand>());
