@@ -500,8 +500,16 @@ void Vic::writeRegister(uint16_t address, uint8_t value)
 
 void Vic::triggerLightPenLatch(uint8_t sampleEndDot)
 {
+    if (!cfg_)
+        return;
+
     // Only accept the first trigger of each frame.
     if (vicState.lightPenLatchedThisFrame)
+        return;
+
+    // Suppress light pen triggers on the final raster
+    // line, except during its first cycle.
+    if (registers.raster == cfg_->maxRasterLines - 1 && currentCycle != 0)
         return;
 
     // Obtain the hardware counter at the
