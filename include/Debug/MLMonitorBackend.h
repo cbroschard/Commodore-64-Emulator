@@ -238,6 +238,12 @@ class MLMonitorBackend
         inline void setCIA1IER(uint8_t m) { if (cia1) cia1->setIERExact(m & 0x1F); }
         inline void setCIA2IER(uint8_t m) { if (cia2) cia2->setIERExact(m & 0x1F); }
 
+        // ML Monitor Light Pen Methods
+        std::string dumpLightPenState() const;
+        bool lightPenSetAttached(bool attached);
+        bool lightPenSetPosition(int x, int y);
+        bool lightPenSetPressed(bool pressed);
+
         // ML Monitor Memory methods
         inline uint8_t readRAM(uint16_t address) { return bus ? bus->peek(address) : 0xFF; };
         inline void writeRAM(uint16_t address, uint8_t value) { if (bus) bus->write(address, value); }

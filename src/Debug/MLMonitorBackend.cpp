@@ -2738,6 +2738,107 @@ void MLMonitorBackend::irqRestore()
     snapshot.has = false;
 }
 
+std::string MLMonitorBackend::dumpLightPenState() const
+{
+    std::ostringstream oss;
+
+    if (inputMgr)
+        oss << inputMgr->dumpLightPenState();
+    else
+        oss << "InputManager not attached.\n";
+
+    // CIA1 diagnostics
+    oss << "\nCIA1\n";
+    oss << "-----------------------------\n";
+
+    if (cia1)
+    {
+        oss << "Last Sampled PB4:   "
+            << (cia1->getLightPenPB4High() ? "High" : "Low")
+            << "\n";
+    }
+    else
+    {
+        oss << "CIA1 not attached.\n";
+    }
+
+    // VIC-II diagnostics
+    oss << "\nVIC-II\n";
+    oss << "-----------------------------\n";
+
+    if (!vic)
+    {
+        oss << "VIC-II not attached.\n";
+        return oss.str();
+    }
+
+    oss << "Current Raster X:   "
+        << vic->getRasterDot() << "\n";
+
+    oss << "Current Raster Y:   "
+        << vic->getCurrentRaster() << "\n";
+
+    oss << "Current Cycle:      "
+        << vic->getCurrentCycleForDebug() << "\n";
+
+    oss << "Latched X ($D013):  $"
+        << hex2(vic->peekRegister(0xD013)) << "\n";
+
+    oss << "Latched Y ($D014):  $"
+        << hex2(vic->peekRegister(0xD014)) << "\n";
+
+    oss << "Latched This Frame: "
+        << (vic->isLightPenLatchedThisFrame()
+            ? "Yes" : "No") << "\n";
+
+    oss << "IRQ Pending:       "
+        << ((vic->getIFR() & 0x08) ? "Yes" : "No")
+        << "\n";
+
+    oss << "IRQ Enabled:       "
+        << ((vic->getIER() & 0x08) ? "Yes" : "No")
+        << "\n";
+
+    return oss.str();
+}
+
+bool MLMonitorBackend::lightPenSetAttached(bool attached)
+{
+    if (!inputMgr)
+        return false;
+
+    if (inputMgr->isLightPenAttached() != attached)
+        inputMgr->setLightPenAttached(1, attached);
+
+    return inputMgr->isLightPenAttached() == attached;
+}
+
+bool MLMonitorBackend::lightPenSetPosition(int x, int y)
+{
+    if (!inputMgr || !vic || !inputMgr->isLightPenAttached())
+        return false;
+
+    const int maxX = vic->getCyclesPerLineForDebug() * 8;
+    const int maxY = vic->getMaxRasterLinesForDebug();
+
+    if (x < 0 || x >= maxX || y < 0 || y >= maxY)
+        return false;
+
+    inputMgr->setLightPenPosition(static_cast<uint16_t>(x), static_cast<uint16_t>(y));
+
+    return true;
+}
+
+bool MLMonitorBackend::lightPenSetPressed(bool pressed)
+{
+    if (!inputMgr || !inputMgr->isLightPenAttached())
+        return false;
+
+    inputMgr->setLightPenPressed(pressed);
+
+    return true;
+}
+
 std::string MLMonitorBackend::dumpMouseState(int port) const
 {
     if (!inputMgr)
