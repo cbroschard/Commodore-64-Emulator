@@ -593,20 +593,45 @@ void Computer::tickCycle()
         resumeAfterVicCycleBreakpoint = false;
     }
 
-    // Update the light pen for the current VIC raster position.
-    if (components_.inputMgr)
-        components_.inputMgr->updateLightPenRaster(components_.vic->getRasterDot(), components_.vic->getCurrentRaster());
+    // Determine whether subcycle light pen sampling
+    // is required for this CPU cycle.
+    const bool lightPenActive = components_.inputMgr && components_.cia1 && components_.inputMgr->isLightPenAttached();
 
+    // Sample the resolved light pen signal in two-dot
+    // intervals without advancing CIA timers.
+    auto sampleLightPen = [&](uint8_t firstDot)
+    {
+        if (!lightPenActive)
+            return;
+
+        const uint16_t rasterX = static_cast<uint16_t>(components_.vic->getRasterDot() + firstDot);
+        const uint16_t rasterY = components_.vic->getCurrentRaster();
+
+        components_.inputMgr->updateLightPenRaster(rasterX, rasterY);
+        components_.cia1->updateLightPenInput(static_cast<uint8_t>(firstDot + 2));
+    };
+
+    // Execute the first VIC-II half-cycle.
     components_.vic->runPhi1Phase();
 
-    // Update phse for tracing
+    // Sample the first four raster dots.
+    sampleLightPen(0);
+    sampleLightPen(2);
+
+    // Update phase for tracing.
     components_.vic->setBusPhase(VicBusPhase::Phi2);
 
+    // Execute the CPU cycle.
     components_.cpu->setRDY(components_.vic->getBA());
     components_.cpu->setAEC(components_.vic->getAEC());
     components_.cpu->tick();
 
+    // Execute the second VIC-II half-cycle.
     components_.vic->runPhi2Phase();
+
+    // Sample the final four raster dots.
+    sampleLightPen(4);
+    sampleLightPen(6);
 
     if (cartridgeNMIPending)
     {

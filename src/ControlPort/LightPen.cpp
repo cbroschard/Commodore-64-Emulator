@@ -73,14 +73,14 @@ void LightPen::setPressed(bool pressed)
 
 void LightPen::updateRaster(uint16_t x, uint16_t y)
 {
-    // Return the light pen signal to its inactive state
+    // Return the light pen signal to its inactive state.
     state |= 0x10;
 
     if (!pressed)
         return;
 
-    // Determine whether the raster beam has reached the pen
-    if (y == targetY && targetX >= x && targetX < x + 8)
+    // Sample the light pen using a two-dot window.
+    if (y == targetY && targetX >= x && targetX < x + 2)
         state &= ~0x10;
 }
 
