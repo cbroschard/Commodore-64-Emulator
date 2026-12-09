@@ -527,6 +527,7 @@ class Vic
         inline void disableAllIRQs() { setIERExact(0); }
         inline uint16_t getRasterDot() const { return currentCycle * 8; } // Used for formatting trace
         inline uint16_t getCurrentRaster() const { return registers.raster; } // Used for formatting trace
+        inline bool isLightPenLatchedThisFrame() const { return vicState.lightPenLatchedThisFrame; }
         inline int getCurrentCycleForDebug() const { return currentCycle; }
         inline int getMaxRasterLinesForDebug() const { return cfg_ ? cfg_->maxRasterLines : 0; }
         inline int getCyclesPerLineForDebug() const { return cfg_ ? cfg_->cyclesPerLine : 0; }
