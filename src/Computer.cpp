@@ -593,6 +593,10 @@ void Computer::tickCycle()
         resumeAfterVicCycleBreakpoint = false;
     }
 
+    // Update the light pen for the current VIC raster position.
+    if (components_.inputMgr)
+        components_.inputMgr->updateLightPenRaster(components_.vic->getRasterDot(), components_.vic->getCurrentRaster());
+
     components_.vic->runPhi1Phase();
 
     // Update phse for tracing
