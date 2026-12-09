@@ -1308,3 +1308,45 @@ void InputManager::restoreControlPortDevice(int port, std::unique_ptr<ControlPor
             break;
     }
 }
+
+std::string InputManager::dumpLightPenState() const
+{
+    std::ostringstream oss;
+
+    oss << "Light Pen Status\n";
+    oss << "-----------------------------\n";
+
+    oss << "Attached:           "
+        << (lightPenAttached ? "Yes" : "No") << "\n";
+
+    if (!lightPen)
+        return oss.str();
+
+    oss << "Control Port:       "
+        << lightPen->getPort() << "\n";
+
+    oss << "Port Connected:     "
+        << (controlPort1.getDevice() == lightPen.get()
+            ? "Yes" : "No") << "\n";
+
+    oss << "Pressed:            "
+        << (lightPen->isPressed() ? "Yes" : "No") << "\n";
+
+    oss << "Target Raster X:    "
+        << lightPen->getTargetX() << "\n";
+
+    oss << "Target Raster Y:    "
+        << lightPen->getTargetY() << "\n";
+
+    oss << "Digital State:      $"
+        << std::hex << std::uppercase
+        << std::setw(2) << std::setfill('0')
+        << static_cast<int>(lightPen->readDigital())
+        << std::dec << std::setfill(' ') << "\n";
+
+    oss << "Light Pen Signal:   "
+        << (lightPen->isSignalHigh() ? "High" : "Low")
+        << "\n";
+
+    return oss.str();
+}

@@ -107,6 +107,9 @@ class InputManager
         // ML Monitor mouse diagnostics
         std::string dumpMouseState(int port = 0) const;
 
+        // ML Monitor light pen diagnostics
+        std::string dumpLightPenState() const;
+
     private:
         // Non-owning pointers
         CIA1* cia1;
