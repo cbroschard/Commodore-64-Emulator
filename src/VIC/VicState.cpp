@@ -122,6 +122,7 @@ void Vic::saveState(StateWriter& wrtr) const
     // Light pen runtime state
     wrtr.writeBool(vicState.lightPenLatchedThisFrame);
     wrtr.writeBool(vicState.lightPenInputHigh);
+    wrtr.writeU8(vicState.lightPenTriggerSamplesRemaining);
 
     wrtr.writeBool(rasterIrqCompareMatched);
     wrtr.writeBool(rasterIrqDeferredReassert);
@@ -376,12 +377,13 @@ bool Vic::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         if (ver >= 11)
         {
             if (!rdr.readBool(vicState.lightPenInputHigh))          { rdr.exitChunkPayload(chunk); return false; }
+            if (vicState.lightPenTriggerSamplesRemaining > 4)       { rdr.exitChunkPayload(chunk); return false; }
         }
         else
         {
-            // Older VICX versions did not serialize
-            // the light pen input level.
-            vicState.lightPenInputHigh = true;
+            // Older save states did not contain a pending
+            // light pen trigger.
+            vicState.lightPenTriggerSamplesRemaining = 0;
         }
 
         if (ver >= 9)
