@@ -98,7 +98,12 @@ bool InputRouter::setMouseCaptured(bool captured)
     if (captured)
     {
         if (!input_ || input_->getActiveMousePort() == 0)
-        return false;
+            return false;
+
+        // The light pen requires absolute host mouse coordinates.
+        // Prevent relative mouse capture while it is attached.
+        if (input_->isLightPenAttached())
+            return false;
 
         if (SDL_GetKeyboardFocus() != window_)
             return false;
@@ -133,8 +138,8 @@ void InputRouter::updateMouseCapture()
     if (!isMouseCaptured())
         return;
 
-    if (!input_ || input_->getActiveMousePort() == 0 || uiPaused_.load(std::memory_order_relaxed) || SDL_GetKeyboardFocus() != window_ ||
-        (monitorCtl_ && monitorCtl_->isOpen()))
+    if (!input_ || input_->getActiveMousePort() == 0 || input_->isLightPenAttached() || uiPaused_.load(std::memory_order_relaxed) ||
+        SDL_GetKeyboardFocus() != window_ || (monitorCtl_ && monitorCtl_->isOpen()))
     {
         setMouseCaptured(false);
     }
