@@ -331,6 +331,21 @@ void CIA1::updateLightPenInput(uint8_t sampleEndDot)
     prevPB4High = pb4High;
 }
 
+void CIA1::synchronizeLightPenInput()
+{
+    // Resolve PB4 using the restored CIA output state,
+    // keyboard matrix and attached control port device.
+    const uint8_t pin = readPortB();
+    const bool pb4High = (pin & 0x10) != 0;
+
+    // Establish the current electrical baseline without
+    // generating a synthetic falling-edge event.
+    prevPB4High = pb4High;
+
+    if (vic)
+        vic->setLightPenInputLevel(pb4High);
+}
+
 std::string CIA1::dumpRegisters(const std::string& group) const
 {
     std::stringstream out;

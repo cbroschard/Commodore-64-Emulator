@@ -43,6 +43,7 @@ class CIA1 : public CIA6526
 
         // Light pen input sampling
         void updateLightPenInput(uint8_t sampleEndDot = 8);
+        void synchronizeLightPenInput();
 
         // Paddles helper
         int getSelectedPotPort() const;

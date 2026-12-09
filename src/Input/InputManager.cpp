@@ -435,6 +435,14 @@ void InputManager::postLoadState()
     // Release mouse buttons without resetting position counters.
     releaseMouseButtons();
 
+    // Reconcile the resolved PB4 signal after releasing
+    // all transient host and monitor input.
+    //
+    // Do not generate a new light pen latch or interrupt
+    // during save-state restoration.
+    if (cia1)
+        cia1->synchronizeLightPenInput();
+
     // Validate active mouse routing.
     if (activeMousePort == 1 && !mouse1)
         activeMousePort = 0;
