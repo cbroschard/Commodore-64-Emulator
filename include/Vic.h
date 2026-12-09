@@ -518,6 +518,7 @@ class Vic
         VicCycleSlot cycleSlotFor(int raster, int cycle) const;
 
         struct VICIRQSnapshot { uint8_t ier = 0; };
+
         inline uint8_t getIER() const { return registers.interruptEnable & 0x0F; }
         inline uint8_t getIFR() const { return registers.interruptStatus & 0x0F; }
         inline bool irqLineActive() const { return (registers.interruptStatus & registers.interruptEnable & 0x0F); }
@@ -540,6 +541,9 @@ class Vic
         inline uint16_t getColorMemoryStartForDebug() const { return COLOR_MEMORY_START; }
         inline uint8_t d018ForRasterPixelXForDebug ( int raster, int px, bool preferPreviousFrame) const
                                                    { return d018ForRasterPixelX(raster, px, preferPreviousFrame); }
+
+        // Light pen coordinate conversion
+        bool framebufferToRaster(int framebufferX, int framebufferY, uint16_t& rasterX, uint16_t& rasterY) const;
 
         uint8_t vicReadForDebug(uint16_t address, int raster) const;
         uint8_t vicReadColorForDebug(uint16_t address) const;
