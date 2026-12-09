@@ -376,13 +376,22 @@ bool Vic::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         if (!rdr.readBool(vicState.lightPenLatchedThisFrame))       { rdr.exitChunkPayload(chunk); return false; }
         if (ver >= 11)
         {
-            if (!rdr.readBool(vicState.lightPenInputHigh))          { rdr.exitChunkPayload(chunk); return false; }
-            if (vicState.lightPenTriggerSamplesRemaining > 4)       { rdr.exitChunkPayload(chunk); return false; }
+            if (!rdr.readBool(vicState.lightPenInputHigh))              { rdr.exitChunkPayload(chunk); return false; }
+            if (!rdr.readU8(vicState.lightPenTriggerSamplesRemaining))  { rdr.exitChunkPayload(chunk); return false; }
+
+            // Validate the remaining two-dot intervals.
+            if (vicState.lightPenTriggerSamplesRemaining > 4)
+            {
+                rdr.exitChunkPayload(chunk);
+                return false;
+            }
         }
         else
         {
-            // Older save states did not contain a pending
-            // light pen trigger.
+            // Older VICX versions did not serialize
+            // the persistent light pen input level
+            // or pending trigger latency.
+            vicState.lightPenInputHigh = true;
             vicState.lightPenTriggerSamplesRemaining = 0;
         }
 
