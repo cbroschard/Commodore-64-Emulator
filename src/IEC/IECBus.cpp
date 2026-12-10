@@ -1279,9 +1279,35 @@ void IECBus::recordC64Output(uint64_t cpuCycle, uint16_t pc, uint8_t value, uint
 
 void IECBus::recordDriveCIARead(int deviceNumber, uint64_t cpuCycle, uint16_t pc, uint8_t value, uint8_t prb, uint8_t ddrb, uint8_t pins)
 {
-    recordTrace(TraceType::DriveCIARead, cpuCycle, pc, deviceNumber, value);
-
     const size_t capacity = traceHistory.size();
+
+    // Suppress consecutive identical polling reads.
+    // Preserve reads when any electrical or register
+    // state changes.
+    if (traceCount > 0)
+    {
+        const size_t lastIndex = (traceWriteIndex + capacity - 1) % capacity;
+        const TraceEntry& last = traceHistory[lastIndex];
+
+        if (last.valid &&
+            last.type == TraceType::DriveCIARead &&
+            last.deviceNumber == deviceNumber &&
+            last.pc == pc &&
+            last.value == value &&
+            last.drivePRB == prb &&
+            last.driveDDRB == ddrb &&
+            last.drivePins == pins &&
+            last.atnHigh == busLines.atn &&
+            last.clkHigh == busLines.clk &&
+            last.dataHigh == busLines.data &&
+            last.srqHigh == line_srqin)
+        {
+            return;
+        }
+    }
+
+    recordTrace(TraceType::DriveCIARead, cpuCycle, pc, deviceNumber,  value);
+
     const size_t index = (traceWriteIndex + capacity - 1) % capacity;
 
     TraceEntry& e = traceHistory[index];
