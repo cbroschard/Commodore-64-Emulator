@@ -39,7 +39,8 @@ class IECBus
             PeripheralClk,
             PeripheralData,
             BusChange,
-            DriveCIARead
+            DriveCIARead,
+            DriveCIAWrite
         };
 
         struct DeviceElectricalSnapshot
@@ -208,6 +209,7 @@ class IECBus
         void recordC64Read(uint64_t cpuCycle, uint16_t pc, uint8_t value);
         void recordC64Output(uint64_t cpuCycle, uint16_t pc, uint8_t value, uint8_t ddra);
         void recordDriveCIARead(int deviceNumber, uint64_t cpuCycle, uint16_t pc, uint8_t value, uint8_t prb, uint8_t ddrb, uint8_t pins);
+        void recordDriveCIAWrite(int deviceNumber, uint64_t cpuCycle, uint16_t pc, uint8_t value, uint8_t prb, uint8_t ddrb, uint8_t pins);
         void clearTraceHistory();
 
         // Compatibility helpers

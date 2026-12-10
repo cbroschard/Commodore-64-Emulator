@@ -1291,6 +1291,20 @@ void IECBus::recordDriveCIARead(int deviceNumber, uint64_t cpuCycle, uint16_t pc
     e.drivePins = pins;
 }
 
+void IECBus::recordDriveCIAWrite(int deviceNumber, uint64_t cpuCycle, uint16_t pc, uint8_t value, uint8_t prb, uint8_t ddrb, uint8_t pins)
+{
+    recordTrace(TraceType::DriveCIAWrite, cpuCycle, pc, deviceNumber, value);
+
+    const size_t capacity = traceHistory.size();
+    const size_t index = (traceWriteIndex + capacity - 1) % capacity;
+
+    TraceEntry& e = traceHistory[index];
+
+    e.drivePRB = prb;
+    e.driveDDRB = ddrb;
+    e.drivePins = pins;
+}
+
 void IECBus::clearTraceHistory()
 {
     for (auto& e : traceHistory)

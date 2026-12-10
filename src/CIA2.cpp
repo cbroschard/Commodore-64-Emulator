@@ -198,7 +198,7 @@ uint8_t CIA2::readPortA()
             const bool kernalReceive = pc >= 0xEE5A && pc <= 0xEE74;
 
             // Record GEOS fastloader IEC activity.
-            const bool geosFastloader = pc >= 0x97D9 && pc <= 0x98D8;
+            const bool geosFastloader = (pc >= 0x97D9 && pc <= 0x98D8) || (pc >= 0x6852 && pc <= 0x688F);
 
             if (kernalReceive || geosFastloader)
                 iecBus->recordC64Read(cpu->getTotalCycles(), pc, result);

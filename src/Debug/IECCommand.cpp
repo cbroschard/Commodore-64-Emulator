@@ -356,6 +356,10 @@ void IECCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
                 case IECBus::TraceType::DriveCIARead:
                     type = "DRV CIA READ";
                     break;
+
+                case IECBus::TraceType::DriveCIAWrite:
+                    type = "DRV CIA WRITE";
+                    break;
             }
 
             std::cout
@@ -367,7 +371,8 @@ void IECCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
             // events, not generic electrical bus changes.
             if (e.type == IECBus::TraceType::C64Read ||
                 e.type == IECBus::TraceType::C64Output ||
-                e.type == IECBus::TraceType::DriveCIARead)
+                e.type == IECBus::TraceType::DriveCIARead ||
+                e.type == IECBus::TraceType::DriveCIAWrite)
             {
                 std::cout
                     << " cyc=" << e.cpuCycle
@@ -425,10 +430,13 @@ void IECCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
                     << static_cast<unsigned>(e.c64DDRA);
             }
 
-            if (e.type == IECBus::TraceType::DriveCIARead)
+            if (e.type == IECBus::TraceType::DriveCIARead || e.type == IECBus::TraceType::DriveCIAWrite)
             {
                 std::cout
-                    << " READ=$"
+                    << (e.type == IECBus::TraceType::DriveCIAWrite
+                        ? " WRITE=$"
+                        : " READ=$")
+
                     << std::hex << std::uppercase
                     << std::setw(2) << std::setfill('0')
                     << static_cast<unsigned>(e.value)

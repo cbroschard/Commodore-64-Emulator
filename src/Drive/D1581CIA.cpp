@@ -372,6 +372,22 @@ void D1581CIA::recordIECWrite(uint16_t pc, uint16_t retTarget, uint16_t address,
     e.prAfter = getPortBOutputRegister();
     e.ddrAfter = getDDRB();
 
+    // Record Port B writes in the shared IEC timeline.
+    if (reg == 1)
+    {
+        if (auto* d = drive())
+        {
+            if (auto* cpu = d->getDriveCPU())
+            {
+                if (d->iecBus)
+                {
+                    d->iecBus->recordDriveCIAWrite(d->getDeviceNumber(), cpu->getCycleDebugState().totalCycles, pc, value, e.prAfter, e.ddrAfter,
+                        getPortBPinsDebug());
+                }
+            }
+        }
+    }
+
     iecWriteHistoryPos = (iecWriteHistoryPos + 1) % IEC_WRITE_HISTORY_CAPACITY;
 }
 
