@@ -198,6 +198,9 @@ class D1581 : public Drive, public IECDevice, public IECDriveDiagnostics, public
 
         std::unique_ptr<CBMImage> diskImage;
 
+        // Host-to-drive CLK synchronization.
+        static constexpr uint8_t IEC_CLK_RELEASE_DELAY = 2;
+
         uint8_t currentSide;
 
         inline bool fdcIsWriteProtected() const override { return diskWriteProtected; }
@@ -232,6 +235,9 @@ class D1581 : public Drive, public IECDevice, public IECDriveDiagnostics, public
         bool powerLedOn;
         bool activityLedOn;
         mutable uint32_t activityPulseFrames;
+
+        bool lastHostClkLow;
+        uint8_t pendingClkReleaseCycles = 0;
 
         void pulseDiskActivity(uint8_t track, uint8_t sector);
 

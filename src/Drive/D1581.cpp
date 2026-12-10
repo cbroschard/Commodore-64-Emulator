@@ -26,7 +26,9 @@ D1581::D1581(int deviceNumber, const std::string& romName) :
     uiLedWasOn(false),
     powerLedOn(false),
     activityLedOn(false),
-    activityPulseFrames(0)
+    activityPulseFrames(0),
+    lastHostClkLow(false),
+    pendingClkReleaseCycles(0)
 {
     setDeviceNumber(deviceNumber);
 
@@ -61,7 +63,7 @@ void D1581::saveState(StateWriter& wrtr) const
     wrtr.beginChunk("D158");
 
     // Version
-    wrtr.writeU32(2);
+    wrtr.writeU32(3);
 
     // Identity / basic config
     wrtr.writeU8(static_cast<uint8_t>(deviceNumber));
@@ -99,6 +101,9 @@ void D1581::saveState(StateWriter& wrtr) const
     d1581mem.getCIA().saveState(wrtr);
     d1581mem.getFDC().saveState(wrtr);
 
+    wrtr.writeBool(lastHostClkLow);
+    wrtr.writeU8(pendingClkReleaseCycles);
+
     wrtr.endChunk();
 }
 
@@ -112,7 +117,7 @@ bool D1581::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     // Version
     uint32_t ver = 0;
     if (!rdr.readU32(ver))                                  { rdr.exitChunkPayload(chunk); return false; }
-    if (ver != 2)                                           { rdr.exitChunkPayload(chunk); return false; }
+    if (ver != 2 && ver != 3)                               { rdr.exitChunkPayload(chunk); return false; }
 
     // Identity / basic config
     uint8_t devU8 = 0;
@@ -208,6 +213,27 @@ bool D1581::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     if (!d1581mem.getCIA().loadState(rdr))                  { rdr.exitChunkPayload(chunk); return false; }
     if (!d1581mem.getFDC().loadState(rdr))                  { rdr.exitChunkPayload(chunk); return false; }
 
+    // Default timing state for older snapshots.
+    bool savedHostClkLow = false;
+    uint8_t savedClkReleaseCycles = 0;
+
+    // Version 3: IEC CLK release synchronization.
+    if (ver >= 3)
+    {
+        if (!rdr.readBool(savedHostClkLow) || !rdr.readU8(savedClkReleaseCycles))
+        {
+            rdr.exitChunkPayload(chunk);
+            return false;
+        }
+
+        // Reject invalid synchronization state.
+        if (savedClkReleaseCycles > IEC_CLK_RELEASE_DELAY || (savedHostClkLow && savedClkReleaseCycles > 0))
+        {
+            rdr.exitChunkPayload(chunk);
+            return false;
+        }
+    }
+
     rdr.exitChunkPayload(chunk);
 
     // Post-restore fixups
@@ -215,13 +241,23 @@ bool D1581::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     // Ensure the FDC remains configured for 1581 physical sectors
     d1581mem.getFDC().setSectorSize(512);
 
-    // Synchronize CIA inputs with the restored global IEC bus state
+    // Synchronize CIA inputs with the restored global IEC bus state.
     forceSyncIEC();
 
-    // Restore the drive's SRQ output
+    // Restore the drive's SRQ output.
     peripheralAssertSrq(srqAsserted);
 
-    // IRQ is derived from the restored CIA and FDC states
+    // Restore pending IEC synchronization state after the
+    // initial bus synchronization has completed.
+    if (ver >= 3)
+    {
+        lastHostClkLow = savedHostClkLow;
+        pendingClkReleaseCycles = savedClkReleaseCycles;
+
+        syncLiveIECInputs();
+    }
+
+    // IRQ is derived from the restored CIA and FDC states.
     updateIRQ();
 
     // UI state is derived rather than serialized
@@ -271,6 +307,9 @@ void D1581::reset()
     uiLedWasOn    = false;
     powerLedOn    = true;
     activityLedOn = false;
+
+    lastHostClkLow          = false;
+    pendingClkReleaseCycles = 0;
 
     // Release actual IEC outputs
     peripheralAssertClk(false);
@@ -338,8 +377,15 @@ void D1581::unloadDisk()
 
 void D1581::forceSyncIEC()
 {
+    pendingClkReleaseCycles = 0;
+
     if (!iecBus)
+    {
+        lastHostClkLow = false;
         return;
+    }
+
+    lastHostClkLow = iecBus->getC64DrivesClkLow();
 
     atnLineLow  = !iecBus->readAtnLine();
     clkLineLow  = !iecBus->readClkLine();
@@ -787,9 +833,26 @@ void D1581::syncLiveIECInputs()
     if (!iecBus)
         return;
 
-    atnLineLow  = !iecBus->readAtnLine();
-    clkLineLow  = !iecBus->readClkLine();
+    const bool hostClkLow = iecBus->getC64DrivesClkLow();
+
+    // Detect the C64 releasing CLK.
+    if (lastHostClkLow && !hostClkLow)
+        pendingClkReleaseCycles = IEC_CLK_RELEASE_DELAY;
+
+    // A new CLK assertion cancels a pending release.
+    if (hostClkLow)
+        pendingClkReleaseCycles = 0;
+
+    lastHostClkLow = hostClkLow;
+
+    atnLineLow = !iecBus->readAtnLine();
+
+    // Temporarily retain the previous low CLK input
+    // while the host release is pending.
+    clkLineLow = !iecBus->readClkLine() || pendingClkReleaseCycles > 0;
+
     dataLineLow = !iecBus->readDataLine();
+
     const bool srqInLow = !iecBus->readSrqLine();
 
     d1581mem.getCIA().setIECInputs(atnLineLow, clkLineLow, dataLineLow, srqInLow);
@@ -797,11 +860,24 @@ void D1581::syncLiveIECInputs()
 
 void D1581::executeCPUCycle()
 {
+    // Refresh the input state, including host output
+    // changes that did not change the resolved bus.
+    syncLiveIECInputs();
+
     // Advance the drive CPU by one external CPU cycle.
     driveCPU.tick();
 
     // Advance the CIA and FDC by the same amount.
     d1581mem.tick(1);
+
+    // Advance the experimental CLK release delay.
+    if (pendingClkReleaseCycles > 0)
+    {
+        --pendingClkReleaseCycles;
+
+        if (pendingClkReleaseCycles == 0)
+            syncLiveIECInputs();
+    }
 
     // Synchronize interrupt state.
     updateIRQ();
