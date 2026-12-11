@@ -176,10 +176,10 @@ bool SIDManager::addSID(const SIDConfig& config)
     // Validate primary SID configuration
     if (config.id == PRIMARY_SID_ID)
     {
-        if (config.baseAddress != 0xD400 || !config.enabled)
+        if (config.baseAddress != PRIMARY_SID_ADDRESS || !config.enabled)
             return false;
     }
-    else if (config.baseAddress == 0xD400)
+    else if (config.baseAddress == PRIMARY_SID_ADDRESS)
         return false;
 
     if (findSIDInstance(config.id))
@@ -372,12 +372,12 @@ const SID* SIDManager::getSID(uint8_t id) const
 
 SID* SIDManager::getPrimarySID()
 {
-    return getSID(0);
+    return getSID(PRIMARY_SID_ID);
 }
 
 const SID* SIDManager::getPrimarySID() const
 {
-    return getSID(0);
+    return getSID(PRIMARY_SID_ID);
 }
 
 const SIDManager::SIDConfig* SIDManager::getSIDConfig(uint8_t id) const
@@ -392,7 +392,7 @@ const SIDManager::SIDConfig* SIDManager::getSIDConfig(uint8_t id) const
 
 uint16_t SIDManager::normalizeAddress(uint16_t address) const
 {
-    return (address & 0x001F) + 0xD400;
+    return (address & (SID_REGISTER_COUNT - 1)) + PRIMARY_SID_ADDRESS;
 }
 
 const SIDManager::SIDInstance* SIDManager::resolveSID(uint16_t address) const
