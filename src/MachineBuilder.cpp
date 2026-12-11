@@ -120,7 +120,7 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
     components.sid->attachCPUInstance(components.cpu.get());
     components.sid->attachDataBusLatchInstance(components.dataBus.get());
     components.sid->attachTraceManagerInstance(&components.debug->trace());
-    components.sid->attachVicInstance(components.vic.get());
+    components.sid->attachVICInstance(components.vic.get());
 
     components.vic->attachBusInstance(components.bus.get());
     components.vic->attachCPUInstance(components.cpu.get());
