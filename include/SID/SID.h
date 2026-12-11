@@ -45,7 +45,7 @@ class SID
         inline void attachCPUInstance(CPU* cpu) { this->cpu = cpu; }
         inline void attachDataBusLatchInstance(DataBusLatch* dataBus) { this->dataBus = dataBus; }
         inline void attachTraceManagerInstance(TraceManager* traceMgr) { this->traceMgr = traceMgr; }
-        inline void attachVicInstance(Vic* vicII) { this->vicII = vicII; }
+        inline void attachVICInstance(Vic* vicII) { this->vicII = vicII; }
 
         // State management
         void saveState(StateWriter& wrtr) const;
