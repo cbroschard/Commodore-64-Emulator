@@ -7,6 +7,8 @@
 // strictly prohibited without the prior written consent of the author.
 #include <vector>
 #include "AudioOutput.h"
+#include "SID/SID.h"
+#include "SID/SIDManager.h"
 
 namespace
 {
@@ -58,8 +60,10 @@ void AudioOutput::fillAudioBuffer(Uint8* outputBuffer, int len)
     for (int i = 0; i < numSamplesPerChannel; ++i)
     {
         double s = 0.0;
-        if (sid)
-            s = sid->popSample();
+        auto* chip = sid ? sid->getPrimarySID() : nullptr;
+
+        if (chip)
+            s = chip->popSample();
 
         if (s > 1.0) s = 1.0;
         else if (s < -1.0) s = -1.0;

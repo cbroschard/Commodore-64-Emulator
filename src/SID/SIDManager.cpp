@@ -102,6 +102,125 @@ void SIDManager::attachVICInstance(Vic* vicII)
         instance.chip->attachVICInstance(vicII);
 }
 
+void SIDManager::saveState(StateWriter& wrtr) const
+{
+    wrtr.beginChunk("SIDM");
+    wrtr.writeU32(1); // Version
+
+    // Dump total # of SID chips
+    wrtr.writeU8(static_cast<uint8_t>(sidInstances.size()));
+
+    // Dump each attached SID
+    for (auto& instance : sidInstances)
+    {
+        wrtr.writeU8(instance.config.id);
+        wrtr.writeU8(static_cast<uint8_t>(instance.config.model));
+        wrtr.writeU16(instance.config.baseAddress);
+        wrtr.writeBool(instance.config.enabled);
+        wrtr.writeU8(instance.config.volume);
+        wrtr.writeI32(static_cast<int32_t>(instance.config.panning));
+        wrtr.writeBool(instance.config.muted);
+        instance.chip->saveState(wrtr);
+    }
+
+    wrtr.endChunk();
+}
+
+bool SIDManager::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
+{
+    if (std::memcmp(chunk.tag, "SIDM", 4) != 0)
+        return false;
+
+    rdr.enterChunkPayload(chunk);
+
+    // Validate version
+    uint32_t ver = 0;
+
+    if (!rdr.readU32(ver))                      { rdr.exitChunkPayload(chunk); return false; }
+    if (ver != 1)                               { rdr.exitChunkPayload(chunk); return false; }
+
+    // Restore installed SID count
+    uint8_t count = 0;
+
+    if (!rdr.readU8(count))                     { rdr.exitChunkPayload(chunk); return false; }
+    if (count == 0 || count > MAX_SID_COUNT)    { rdr.exitChunkPayload(chunk); return false; }
+
+    // Create a temporary SIDManager for restoring the saved state
+    SIDManager restored(sampleRate, mode);
+
+    // Remove the automatically constructed primary SID
+    // This only affects the temporary manager
+    restored.sidInstances.clear();
+
+    // Restore each saved SID
+    for (uint8_t i = 0; i < count; ++i)
+    {
+        SIDConfig config;
+
+        // Restore SID ID
+        if (!rdr.readU8(config.id))             { rdr.exitChunkPayload(chunk); return false; }
+
+        // Restore SID model
+        uint8_t model = 0;
+
+        if (!rdr.readU8(model)) { rdr.exitChunkPayload(chunk); return false; }
+
+        if (model != static_cast<uint8_t>(SIDModel::MOS6581) && model != static_cast<uint8_t>(SIDModel::MOS8580))
+        {
+            rdr.exitChunkPayload(chunk);
+            return false;
+        }
+
+        config.model = static_cast<SIDModel>(model);
+
+        // Restore SID configuration
+        if (!rdr.readU16(config.baseAddress))   { rdr.exitChunkPayload(chunk); return false; }
+        if (!rdr.readBool(config.enabled))      { rdr.exitChunkPayload(chunk); return false; }
+        if (!rdr.readU8(config.volume))         { rdr.exitChunkPayload(chunk); return false; }
+
+        // Restore panning
+        int32_t panning = 0;
+
+        if (!rdr.readI32(panning))              { rdr.exitChunkPayload(chunk); return false; }
+
+        if (panning < -100 || panning > 100)    { rdr.exitChunkPayload(chunk); return false; }
+
+        config.panning = static_cast<int8_t>(panning);
+
+        // Restore muted state
+        if (!rdr.readBool(config.muted))        { rdr.exitChunkPayload(chunk); return false; }
+
+        // Validate configuration and construct the SID
+        if (!restored.addSID(config))           { rdr.exitChunkPayload(chunk); return false; }
+
+        // Retrieve the newly constructed SID
+        auto* chip = restored.getSID(config.id);
+
+        if (!chip)                              { rdr.exitChunkPayload(chunk); return false; }
+
+        // Restore the individual SID hardware payload
+        if (!chip->loadState(rdr))              { rdr.exitChunkPayload(chunk); return false; }
+    }
+
+    // Ensure the save state contains a valid primary SID
+    if (!restored.getPrimarySID())              { rdr.exitChunkPayload(chunk); return false; }
+
+    // Reattach machine dependencies to the restored chips
+    restored.attachCIA1Instance(cia1);
+    restored.attachControlPort1Instance(controlPort1);
+    restored.attachControlPort2Instance(controlPort2);
+    restored.attachCPUInstance(cpu);
+    restored.attachDataBusLatchInstance(dataBus);
+    restored.attachTraceManagerInstance(traceMgr);
+    restored.attachVICInstance(vicII);
+
+    // Commit the restored SID instances
+    sidInstances.swap(restored.sidInstances);
+
+    rdr.exitChunkPayload(chunk);
+    return true;
+}
+
 void SIDManager::reset()
 {
     // Reset all SID chips
@@ -119,7 +238,7 @@ void SIDManager::tick(uint32_t cycles)
     }
 }
 
-uint8_t SIDManager::read(uint16_t address)
+uint8_t SIDManager::readRegister(uint16_t address)
 {
     const uint16_t normalizedAddress = normalizeAddress(address);
 
@@ -131,7 +250,7 @@ uint8_t SIDManager::read(uint16_t address)
     return 0xFF;
 }
 
-void SIDManager::write(uint16_t address, uint8_t value)
+void SIDManager::writeRegister(uint16_t address, uint8_t value)
 {
     const uint16_t normalizedAddress = normalizeAddress(address);
 
@@ -141,7 +260,7 @@ void SIDManager::write(uint16_t address, uint8_t value)
         instance->chip->writeRegister(normalizedAddress, value);
 }
 
-uint8_t SIDManager::peek(uint16_t address) const
+uint8_t SIDManager::peekRegister(uint16_t address) const
 {
     const uint16_t normalizedAddress = normalizeAddress(address);
 
@@ -348,6 +467,16 @@ bool SIDManager::setSIDMuted(uint8_t id, bool muted)
 bool SIDManager::handlesAddress(uint16_t address) const
 {
     return resolveSID(address) != nullptr;
+}
+
+int SIDManager::getAudioBufferedSamples() const
+{
+    const auto* primary = getPrimarySID();
+
+    if (!primary)
+        return 0;
+
+    return primary->getAudioBufferedSamples();
 }
 
 SID* SIDManager::getSID(uint8_t id)

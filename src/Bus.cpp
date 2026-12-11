@@ -18,7 +18,7 @@
 #include "MLMonitor.h"
 #include "PLA.h"
 #include "REU.h"
-#include "SID/SID.h"
+#include "SID/SIDManager.h"
 #include "Expansion/SwiftLink.h"
 #include "Debug/TraceManager.h"
 #include "Expansion/Turbo232.h"
@@ -372,20 +372,24 @@ uint8_t Bus::readIO(uint16_t address)
     }
     else if (address >= IO_SID_START && address <= IO_SID_END)
     {
-        // Handle SID address mirroring
-        uint16_t mirroredAddress = (address & 0x001F) + 0xD400;
         if (traceMgr && traceMgr->busDetailOn(TraceManager::TraceDetail::BUS_IO))
         {
             std::ostringstream out;
+
             out << "[BUS:IO] read SID $"
-                << std::hex << std::uppercase << std::setw(4) << std::setfill('0') << mirroredAddress
-                << " via $" << std::setw(4) << address;
-            traceMgr->recordCustomEvent(out.str(), traceMgr->makeStamp(cpu ? cpu->getTotalCycles() : 0, vic ? vic->getCurrentRaster() : 0,
-                                    vic ? vic->getRasterDot() : 0));
+                << std::hex << std::uppercase
+                << std::setw(4) << std::setfill('0')
+                << address;
+
+            traceMgr->recordCustomEvent(out.str(),
+                traceMgr->makeStamp(
+                    cpu ? cpu->getTotalCycles() : 0,
+                    vic ? vic->getCurrentRaster() : 0,
+                    vic ? vic->getRasterDot() : 0));
         }
 
         if (sid)
-            return sid->readRegister(mirroredAddress);
+            return sid->readRegister(address);
     }
     else if (address >= IO_CIA1_START && address <= IO_CIA1_END)
     {
@@ -466,25 +470,28 @@ void Bus::writeIO(uint16_t address, uint8_t value)
             return;
         }
     }
-    else if (address >= 0xD400 && address <= 0xD7FF)
+    else if (address >= IO_SID_START && address <= IO_SID_END)
     {
-        uint16_t mirroredAddress = (address & 0x001F) + 0xD400;
         if (traceMgr && traceMgr->busDetailOn(TraceManager::TraceDetail::BUS_IO))
         {
             std::ostringstream out;
+
             out << "[BUS:IO] write SID $"
-                << std::hex << std::uppercase << std::setw(4) << std::setfill('0') << mirroredAddress
-                << " via $" << std::setw(4) << address
+                << std::hex << std::uppercase
+                << std::setw(4) << std::setfill('0')
+                << address
                 << " value=$" << std::setw(2) << int(value);
+
             traceMgr->recordCustomEvent(out.str(),
-                traceMgr->makeStamp(cpu ? cpu->getTotalCycles() : 0,
-                                    vic ? vic->getCurrentRaster() : 0,
-                                    vic ? vic->getRasterDot() : 0));
+                traceMgr->makeStamp(
+                    cpu ? cpu->getTotalCycles() : 0,
+                    vic ? vic->getCurrentRaster() : 0,
+                    vic ? vic->getRasterDot() : 0));
         }
 
         if (sid)
         {
-            sid->writeRegister(mirroredAddress,value);
+            sid->writeRegister(address, value);
             return;
         }
     }
@@ -985,10 +992,8 @@ uint8_t Bus::peekIO(uint16_t address) const
     }
     else if (address >= IO_SID_START && address <= IO_SID_END)
     {
-        const uint16_t mirroredAddress = static_cast<uint16_t>((address & 0x001F) + 0xD400);
-
         if (sid)
-            return sid->peekRegister(mirroredAddress);
+            return sid->peekRegister(address);
     }
     else if (address >= IO_CIA1_START && address <= IO_CIA1_END)
     {

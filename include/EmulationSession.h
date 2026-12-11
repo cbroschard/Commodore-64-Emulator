@@ -29,7 +29,7 @@ class InputRouter;
 class MediaManager;
 class Memory;
 class PLA;
-class SID;
+class SIDManager;
 class UIBridge;
 class Vic;
 class VideoOutput;
@@ -40,60 +40,58 @@ struct MachineRomConfig;
 
 class EmulationSession
 {
-public:
-    EmulationSession(Computer& host, MachineComponents& components,
-                     MachineRuntimeState& runtime,
-                     MachineRomConfig& roms,
-                     std::atomic<bool>& uiQuit);
-    ~EmulationSession();
+    public:
+        EmulationSession(Computer& host, MachineComponents& components, MachineRuntimeState& runtime,
+                         MachineRomConfig& roms, std::atomic<bool>& uiQuit);
+        ~EmulationSession();
 
-    bool run();
+        bool run();
 
-private:
-    bool initializeMachine();
-    void processEvents();
-    bool runFrame();
-    bool finalizeFrame();
-    void shutdown();
+    private:
+        bool initializeMachine();
+        void processEvents();
+        bool runFrame();
+        bool finalizeFrame();
+        void shutdown();
 
-private:
-    Computer& host_;
-    MachineComponents& components_;
-    MachineRuntimeState& runtime_;
-    MachineRomConfig& roms_;
-    std::atomic<bool>& uiQuit_;
+    private:
+        Computer& host_;
+        MachineComponents& components_;
+        MachineRuntimeState& runtime_;
+        MachineRomConfig& roms_;
+        std::atomic<bool>& uiQuit_;
 
-    // Cached hot references for debug-build performance
-    AudioOutput& audioOutput_;
-    Cartridge& cart_;
-    CIA1& cia1_;
-    CIA2& cia2_;
-    CPU& cpu_;
-    DataBusLatch& dataBus_;
-    DebugManager& debug_;
-    EmulatorUI& ui_;
-    IECBus& iecBus_;
-    InputManager& inputMgr_;
-    InputRouter& inputRouter_;
-    MediaManager& media_;
-    Memory& mem_;
-    PLA& pla_;
-    SID& sid_;
-    UIBridge& uiBridge_;
-    Vic& vic_;
-    VideoOutput& videoOutput_;
+        // Cached hot references for debug-build performance
+        AudioOutput& audioOutput_;
+        Cartridge& cart_;
+        CIA1& cia1_;
+        CIA2& cia2_;
+        CPU& cpu_;
+        DataBusLatch& dataBus_;
+        DebugManager& debug_;
+        EmulatorUI& ui_;
+        IECBus& iecBus_;
+        InputManager& inputMgr_;
+        InputRouter& inputRouter_;
+        MediaManager& media_;
+        Memory& mem_;
+        PLA& pla_;
+        SIDManager& sid_;
+        UIBridge& uiBridge_;
+        Vic& vic_;
+        VideoOutput& videoOutput_;
 
-    std::chrono::duration<double, std::milli> frameDuration_;
-    std::chrono::steady_clock::time_point nextFrameTime_;
+        std::chrono::duration<double, std::milli> frameDuration_;
+        std::chrono::steady_clock::time_point nextFrameTime_;
 
-    VideoMode lastVideoMode_;
-    const CPUConfig* lastCpuCfg_;
+        VideoMode lastVideoMode_;
+        const CPUConfig* lastCpuCfg_;
 
-    bool audioPausedForMonitor_;
-    bool audioStarted_;
-    bool audioCatchupMode_;
+        bool audioPausedForMonitor_;
+        bool audioStarted_;
+        bool audioCatchupMode_;
 
-    void syncTimingFromRuntimeMode();
+        void syncTimingFromRuntimeMode();
 };
 
 #endif // EMULATION_SESSION_H

@@ -17,7 +17,7 @@
 #include "Memory.h"
 #include "PLA.h"
 #include "ResetController.h"
-#include "SID/SID.h"
+#include "SID/SIDManager.h"
 #include "UserPort/UserPort.h"
 #include "Vic.h"
 
@@ -30,7 +30,7 @@ ResetController::ResetController(
     CIA1& cia1,
     CIA2& cia2,
     Vic& vic,
-    SID& sid,
+    SIDManager& sid,
     IECBus& iecBus,
     InputManager& inputMgr,
     Cartridge& cart,
@@ -93,7 +93,7 @@ void ResetController::setSIDModel(const std::string& model)
     else
         sidModel_ = SIDModel::MOS6581;
 
-    sid_.setSIDModel(sidModel_);
+    sid_.setSIDModel(0, sidModel_);
 }
 
 void ResetController::warmReset()

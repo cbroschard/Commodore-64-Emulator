@@ -55,9 +55,6 @@ SID::~SID() = default;
 
 void SID::saveState(StateWriter& wrtr) const
 {
-    // SID0 = "core" and registers
-    wrtr.beginChunk("SID0");
-
     wrtr.writeU32(1); // Version
 
     // Dump Registers
@@ -87,22 +84,9 @@ void SID::saveState(StateWriter& wrtr) const
     wrtr.writeU8(sidRegisters.filter.resonanceControl);
     wrtr.writeU8(sidRegisters.filter.volume);
 
-    // End the chunk
-    wrtr.endChunk();
-
-    // SIDX = Runtime state
-    wrtr.beginChunk("SIDX");
-
-    wrtr.writeU32(1); // Version
-
+    // Dump runtime
     wrtr.writeU8(sidBusLatch);
     wrtr.writeU32(sidBusDecayCycles);
-
-    // Dump current video mode
-    wrtr.writeU8(static_cast<uint8_t>(mode_));
-
-    // Dump SID Model
-    wrtr.writeU8(static_cast<uint8_t>(sidModel_));
 
     // Dump fractional accumulator
     wrtr.writeF64(sidCycleCounter);
@@ -175,122 +159,107 @@ void SID::saveState(StateWriter& wrtr) const
     wrtr.writeF64(filterobj.getLowPassOut());
     wrtr.writeF64(filterobj.getBandPassOut());
 
-    // Dump Filter runtime state
-    wrtr.writeF64(filterobj.getLowPassOut());
-    wrtr.writeF64(filterobj.getBandPassOut());
-
     // Dump potentiometer conversion state
     wrtr.writeU8(potXValue);
     wrtr.writeU8(potYValue);
     wrtr.writeU32(potCycleCounter);
-
-    // End the chunk
-    wrtr.endChunk();
 }
 
-bool SID::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
+bool SID::loadState(StateReader& rdr)
 {
-    if (std::memcmp(chunk.tag, "SID0", 4) == 0)
+    // Validate SID hardware payload version
+    uint32_t ver = 0;
+
+    if (!rdr.readU32(ver)) return false;
+    if (ver != 1) return false;
+
+    // Restore Voice1 registers
+    if (!rdr.readU8(sidRegisters.voice1.frequencyLow))   return false;
+    if (!rdr.readU8(sidRegisters.voice1.frequencyHigh))  return false;
+    if (!rdr.readU8(sidRegisters.voice1.pulseWidthLow))  return false;
+    if (!rdr.readU8(sidRegisters.voice1.pulseWidthHigh)) return false;
+    if (!rdr.readU8(sidRegisters.voice1.control))        return false;
+    if (!rdr.readU8(sidRegisters.voice1.attackDecay))    return false;
+    if (!rdr.readU8(sidRegisters.voice1.sustainRelease)) return false;
+
+    // Restore Voice2 registers
+    if (!rdr.readU8(sidRegisters.voice2.frequencyLow))   return false;
+    if (!rdr.readU8(sidRegisters.voice2.frequencyHigh))  return false;
+    if (!rdr.readU8(sidRegisters.voice2.pulseWidthLow))  return false;
+    if (!rdr.readU8(sidRegisters.voice2.pulseWidthHigh)) return false;
+    if (!rdr.readU8(sidRegisters.voice2.control))        return false;
+    if (!rdr.readU8(sidRegisters.voice2.attackDecay))    return false;
+    if (!rdr.readU8(sidRegisters.voice2.sustainRelease)) return false;
+
+    // Restore Voice3 registers
+    if (!rdr.readU8(sidRegisters.voice3.frequencyLow))   return false;
+    if (!rdr.readU8(sidRegisters.voice3.frequencyHigh))  return false;
+    if (!rdr.readU8(sidRegisters.voice3.pulseWidthLow))  return false;
+    if (!rdr.readU8(sidRegisters.voice3.pulseWidthHigh)) return false;
+    if (!rdr.readU8(sidRegisters.voice3.control))        return false;
+    if (!rdr.readU8(sidRegisters.voice3.attackDecay))    return false;
+    if (!rdr.readU8(sidRegisters.voice3.sustainRelease)) return false;
+
+    // Restore filter registers
+    if (!rdr.readU8(sidRegisters.filter.cutoffLow))        return false;
+    if (!rdr.readU8(sidRegisters.filter.cutoffHigh))       return false;
+    if (!rdr.readU8(sidRegisters.filter.resonanceControl)) return false;
+    if (!rdr.readU8(sidRegisters.filter.volume))           return false;
+
+    // Reapply register-derived state before restoring runtime state
     {
-        rdr.enterChunkPayload(chunk);
+        // Frequencies
+        uint16_t f1 = combineBytes(sidRegisters.voice1.frequencyHigh, sidRegisters.voice1.frequencyLow);
+        uint16_t f2 = combineBytes(sidRegisters.voice2.frequencyHigh, sidRegisters.voice2.frequencyLow);
+        uint16_t f3 = combineBytes(sidRegisters.voice3.frequencyHigh, sidRegisters.voice3.frequencyLow);
 
-        uint32_t ver = 0;
-        if (!rdr.readU32(ver))                                          { rdr.exitChunkPayload(chunk); return false; }
-        if (ver != 1 && ver != 2)                                       { rdr.exitChunkPayload(chunk); return false; }
+        voice1.setFrequency(f1);
+        voice2.setFrequency(f2);
+        voice3.setFrequency(f3);
 
-        // Read registers in the exact order we wrote them.
-        if (!rdr.readU8(sidRegisters.voice1.frequencyLow))              { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice1.frequencyHigh))             { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice1.pulseWidthLow))             { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice1.pulseWidthHigh))            { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice1.control))                   { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice1.attackDecay))               { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice1.sustainRelease))            { rdr.exitChunkPayload(chunk); return false; }
+        // Pulse widths (only lower nibble of high register is used)
+        uint16_t pw1 = combineBytes(sidRegisters.voice1.pulseWidthHigh & 0x0F, sidRegisters.voice1.pulseWidthLow);
+        uint16_t pw2 = combineBytes(sidRegisters.voice2.pulseWidthHigh & 0x0F, sidRegisters.voice2.pulseWidthLow);
+        uint16_t pw3 = combineBytes(sidRegisters.voice3.pulseWidthHigh & 0x0F, sidRegisters.voice3.pulseWidthLow);
 
-        if (!rdr.readU8(sidRegisters.voice2.frequencyLow))              { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice2.frequencyHigh))             { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice2.pulseWidthLow))             { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice2.pulseWidthHigh))            { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice2.control))                   { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice2.attackDecay))               { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice2.sustainRelease))            { rdr.exitChunkPayload(chunk); return false; }
+        voice1.setPulseWidth(pw1);
+        voice2.setPulseWidth(pw2);
+        voice3.setPulseWidth(pw3);
 
-        if (!rdr.readU8(sidRegisters.voice3.frequencyLow))              { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice3.frequencyHigh))             { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice3.pulseWidthLow))             { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice3.pulseWidthHigh))            { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice3.control))                   { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice3.attackDecay))               { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.voice3.sustainRelease))            { rdr.exitChunkPayload(chunk); return false; }
+        // Control registers
+        voice1.setControl(sidRegisters.voice1.control);
+        voice2.setControl(sidRegisters.voice2.control);
+        voice3.setControl(sidRegisters.voice3.control);
 
-        if (!rdr.readU8(sidRegisters.filter.cutoffLow))                 { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.filter.cutoffHigh))                { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.filter.resonanceControl))          { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sidRegisters.filter.volume))                    { rdr.exitChunkPayload(chunk); return false; }
+        // Reconnect oscillator sources
+        configureOscillatorSources();
 
-        // Re-apply derived state WITHOUT triggering envelopes like writeRegister() would.
-        {
-            // Frequencies
-            uint16_t f1 = combineBytes(sidRegisters.voice1.frequencyHigh, sidRegisters.voice1.frequencyLow);
-            uint16_t f2 = combineBytes(sidRegisters.voice2.frequencyHigh, sidRegisters.voice2.frequencyLow);
-            uint16_t f3 = combineBytes(sidRegisters.voice3.frequencyHigh, sidRegisters.voice3.frequencyLow);
-            voice1.setFrequency(f1);
-            voice2.setFrequency(f2);
-            voice3.setFrequency(f3);
+        // Envelope parameters derived from ADSR registers
+        updateEnvelopeParameters(voice1, sidRegisters.voice1);
+        updateEnvelopeParameters(voice2, sidRegisters.voice2);
+        updateEnvelopeParameters(voice3, sidRegisters.voice3);
 
-            // Pulse width (only high nibble used)
-            uint16_t pw1 = combineBytes(sidRegisters.voice1.pulseWidthHigh & 0x0F, sidRegisters.voice1.pulseWidthLow);
-            uint16_t pw2 = combineBytes(sidRegisters.voice2.pulseWidthHigh & 0x0F, sidRegisters.voice2.pulseWidthLow);
-            uint16_t pw3 = combineBytes(sidRegisters.voice3.pulseWidthHigh & 0x0F, sidRegisters.voice3.pulseWidthLow);
-            voice1.setPulseWidth(pw1);
-            voice2.setPulseWidth(pw2);
-            voice3.setPulseWidth(pw3);
-
-            voice1.setControl(sidRegisters.voice1.control);
-            voice2.setControl(sidRegisters.voice2.control);
-            voice3.setControl(sidRegisters.voice3.control);
-
-            configureOscillatorSources();
-
-            // Envelope parameters derived from ADSR regs
-            updateEnvelopeParameters(voice1, sidRegisters.voice1);
-            updateEnvelopeParameters(voice2, sidRegisters.voice2);
-            updateEnvelopeParameters(voice3, sidRegisters.voice3);
-
-            // Filter derived from regs
-            updateCutoffFromRegisters();
-            filterobj.setMode((sidRegisters.filter.volume >> 4) & 0x07);
-            filterobj.setResonance(sidRegisters.filter.resonanceControl);
-        }
-        rdr.exitChunkPayload(chunk);
-        return true;
+        // Filter parameters derived from registers
+        updateCutoffFromRegisters();
+        filterobj.setMode((sidRegisters.filter.volume >> 4) & 0x07);
+        filterobj.setResonance(sidRegisters.filter.resonanceControl);
     }
 
-    if (std::memcmp(chunk.tag, "SIDX", 4) == 0)
+    // Restore SID bus runtime state
+    if (!rdr.readU8(sidBusLatch))        return false;
+    if (!rdr.readU32(sidBusDecayCycles)) return false;
+
+    // Restore fractional accumulator
+    if (!rdr.readF64(sidCycleCounter)) return false;
+
+    // Restore high-pass filter history
+    if (!rdr.readF64(hpPrevIn))  return false;
+    if (!rdr.readF64(hpPrevOut)) return false;
+
+    // Helper for restoring individual voice runtime state
+    auto loadVoiceRuntime = [&](Voice& v) -> bool
     {
-        rdr.enterChunkPayload(chunk);
-
-        uint32_t ver = 0;
-        if (!rdr.readU32(ver))                              { rdr.exitChunkPayload(chunk); return false; }
-        if (ver != 1)                                       { rdr.exitChunkPayload(chunk); return false; }
-
-        if (!rdr.readU8(sidBusLatch))                       { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU32(sidBusDecayCycles))                { rdr.exitChunkPayload(chunk); return false; }
-
-        uint8_t modeU8 = 0;
-        if (!rdr.readU8(modeU8))                            { rdr.exitChunkPayload(chunk); return false; }
-        setMode(static_cast<VideoMode>(modeU8));
-
-        uint8_t sidModeU8 = 0;
-        if (!rdr.readU8(sidModeU8))                         { rdr.exitChunkPayload(chunk); return false; }
-        setSIDModel(static_cast<SIDModel>(sidModeU8));
-
-        if (!rdr.readF64(sidCycleCounter))                  { rdr.exitChunkPayload(chunk); return false; }
-
-        if (!rdr.readF64(hpPrevIn))                         { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readF64(hpPrevOut))                        { rdr.exitChunkPayload(chunk); return false; }
-
-        auto loadVoiceRuntime = [&](Voice& v) -> bool {
+        // Oscillator runtime state
         double phase = 0.0;
         bool overflow = false;
         uint32_t lfsr = 0;
@@ -300,6 +269,7 @@ bool SID::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         uint16_t pulseOutput = 0;
         uint16_t nextPulseOutput = 0;
 
+        // Envelope runtime state
         uint8_t envStateU8 = 0;
         uint8_t envCounter = 0;
 
@@ -314,29 +284,29 @@ bool SID::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         uint16_t rateCounter = 0;
         bool holdZero = true;
 
-        if (!rdr.readF64(phase))                            { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readBool(overflow))                        { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU32(lfsr))                             { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU32(noiseShiftPipeline))               { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU32(accumulator24))                    { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU16(frequencyReg))                     { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU16(pulseOutput))                      { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU16(nextPulseOutput))                  { rdr.exitChunkPayload(chunk); return false; }
+        // Read oscillator runtime state
+        if (!rdr.readF64(phase))               return false;
+        if (!rdr.readBool(overflow))           return false;
+        if (!rdr.readU32(lfsr))                return false;
+        if (!rdr.readU32(noiseShiftPipeline))  return false;
+        if (!rdr.readU32(accumulator24))       return false;
+        if (!rdr.readU16(frequencyReg))        return false;
+        if (!rdr.readU16(pulseOutput))         return false;
+        if (!rdr.readU16(nextPulseOutput))     return false;
 
-        if (!rdr.readU8(envStateU8))                        { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(envCounter))                        { rdr.exitChunkPayload(chunk); return false; }
+        // Read envelope runtime state
+        if (!rdr.readU8(envStateU8))            return false;
+        if (!rdr.readU8(envCounter))            return false;
+        if (!rdr.readU8(attackRate))            return false;
+        if (!rdr.readU8(decayRate))             return false;
+        if (!rdr.readU8(sustainRate))           return false;
+        if (!rdr.readU8(releaseRate))           return false;
+        if (!rdr.readU32(exponentialCounter))   return false;
+        if (!rdr.readU32(exponentialPeriod))    return false;
+        if (!rdr.readU16(rateCounter))          return false;
+        if (!rdr.readBool(holdZero))            return false;
 
-        if (!rdr.readU8(attackRate))                        { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(decayRate))                         { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(sustainRate))                       { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU8(releaseRate))                       { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU32(exponentialCounter))               { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readU32(exponentialPeriod))                { rdr.exitChunkPayload(chunk); return false; }
-
-        if (!rdr.readU16(rateCounter))                      { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readBool(holdZero))                        { rdr.exitChunkPayload(chunk); return false; }
-
-        // Oscillator runtime state.
+        // Restore oscillator runtime state
         v.getOscillator().setFrequency(frequencyReg);
         v.getOscillator().setPhase(phase);
         v.getOscillator().setAccumulator24(accumulator24);
@@ -346,7 +316,7 @@ bool SID::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         v.getOscillator().setPulseOutput(pulseOutput);
         v.getOscillator().setNextPulseOutput(nextPulseOutput);
 
-        // Envelope rate/state.
+        // Restore envelope runtime state
         v.getEnvelope().setADSR(attackRate, decayRate, sustainRate, releaseRate);
         v.getEnvelope().setState(static_cast<Envelope::State>(envStateU8));
         v.getEnvelope().setEnvelopeCounter(envCounter);
@@ -358,42 +328,30 @@ bool SID::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         return true;
     };
 
-        if (!loadVoiceRuntime(voice1))                      { rdr.exitChunkPayload(chunk); return false; }
-        if (!loadVoiceRuntime(voice2))                      { rdr.exitChunkPayload(chunk); return false; }
-        if (!loadVoiceRuntime(voice3))                      { rdr.exitChunkPayload(chunk); return false; }
+    // Restore all three voices
+    if (!loadVoiceRuntime(voice1)) return false;
+    if (!loadVoiceRuntime(voice2)) return false;
+    if (!loadVoiceRuntime(voice3)) return false;
 
-        double lp=0.0, bp=0.0;
-        if (!rdr.readF64(lp))                               { rdr.exitChunkPayload(chunk); return false; }
-        if (!rdr.readF64(bp))                               { rdr.exitChunkPayload(chunk); return false; }
+    // Restore filter runtime state
+    double lp = 0.0;
+    double bp = 0.0;
 
-        filterobj.setLowPassOut(lp);
-        filterobj.setBandPassOut(bp);
+    if (!rdr.readF64(lp)) return false;
+    if (!rdr.readF64(bp)) return false;
 
-        // Restore potentiometer conversion state.
-        if (ver >= 2)
-        {
-            if (!rdr.readU8(potXValue))                     { rdr.exitChunkPayload(chunk); return false; }
-            if (!rdr.readU8(potYValue))                     { rdr.exitChunkPayload(chunk); return false; }
+    filterobj.setLowPassOut(lp);
+    filterobj.setBandPassOut(bp);
 
-            if (!rdr.readU32(potCycleCounter))              { rdr.exitChunkPayload(chunk); return false; }
+    // Restore potentiometer conversion state
+    if (!rdr.readU8(potXValue))        return false;
+    if (!rdr.readU8(potYValue))        return false;
+    if (!rdr.readU32(potCycleCounter)) return false;
 
-            // Normalize the conversion counter.
-            potCycleCounter %= POT_CONVERSION_CYCLES;
-        }
-        else
-        {
-            // Compatibility with older save states.
-            potXValue = 0xFF;
-            potYValue = 0xFF;
-            potCycleCounter = 0;
-        }
+    // Normalize potentiometer conversion counter
+    potCycleCounter %= POT_CONVERSION_CYCLES;
 
-        rdr.exitChunkPayload(chunk);
-        return true;
-    }
-
-    // Unknown chunk tag for SID
-    return false;
+    return true;
 }
 
 void SID::setMode(VideoMode mode)

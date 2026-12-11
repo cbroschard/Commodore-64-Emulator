@@ -24,7 +24,7 @@ class Memory;
 class MLMonitor;
 class PLA;
 class REU;
-class SID;
+class SIDManager;
 class SwiftLink;
 class TraceManager;
 class Turbo232;
@@ -49,7 +49,7 @@ class Bus : public CPUBus
         inline void attachMonitorInstance(MLMonitor* monitor) { this->monitor = monitor; }
         inline void attachPLAInstance(PLA* pla) { this->pla = pla; }
         inline void attachREUInstance(REU* reu) { this->reu = reu; }
-        inline void attachSIDInstance(SID* sid) { this->sid = sid; }
+        inline void attachSIDInstance(SIDManager* sid) { this->sid = sid; }
         inline void attachSwiftLinkInstance(SwiftLink* swiftLink) { this->swiftLink = swiftLink; }
         inline void attachTraceManagerInstance(TraceManager* traceMgr) { this->traceMgr = traceMgr; }
         inline void attachTurbo232Instance(Turbo232* turbo232) { this->turbo232 = turbo232; }
@@ -105,7 +105,7 @@ class Bus : public CPUBus
         MLMonitor* monitor;
         PLA* pla;
         REU* reu;
-        SID* sid;
+        SIDManager* sid;
         SwiftLink* swiftLink;
         TraceManager* traceMgr;
         Turbo232* turbo232;

@@ -11,7 +11,7 @@
 class CIA1;
 class Keyboard;
 class MonitorController;
-class SID;
+class SIDManager;
 
 #include <algorithm>
 #include <cmath>
@@ -40,7 +40,7 @@ class InputManager
         inline void attachKeyboardInstance(Keyboard* keyb) { this->keyb = keyb; }
         inline void attachMonitorControllerInstance(MonitorController* monitorCtl) { this->monitorCtl = monitorCtl; }
         void attachCIA1Instance(CIA1* cia1);
-        void attachSIDInstance(SID* sid);
+        void attachSIDInstance(SIDManager* sid);
 
         // Mouse attachment
         inline Mouse1351* getMouse1() const { return mouse1.get(); }
@@ -117,7 +117,7 @@ class InputManager
         CIA1* cia1;
         Keyboard* keyb;
         MonitorController* monitorCtl;
-        SID* sid;
+        SIDManager* sid;
 
         ControlPort controlPort1{1};
         ControlPort controlPort2{2};

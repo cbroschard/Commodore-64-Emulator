@@ -9,7 +9,8 @@
 #define AUDIOOUTPUT_H
 
 #include <SDL3/SDL.h>
-#include "SID/SID.h"
+
+class SIDManager;
 
 class AudioOutput
 {
@@ -23,7 +24,7 @@ class AudioOutput
         AudioOutput(AudioOutput&&) = delete;
         AudioOutput& operator=(AudioOutput&&) = delete;
 
-        inline void attachSIDInstance(SID* sid) { this->sid = sid; }
+        inline void attachSIDInstance(SIDManager* sid) { this->sid = sid; }
 
         bool playAudio();
         void pauseAudio();
@@ -39,7 +40,7 @@ class AudioOutput
 
     private:
         // Non-owning pointer
-        SID* sid;
+        SIDManager* sid;
 
         // SDL-owned audio stream handle
         SDL_AudioStream* stream;

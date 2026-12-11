@@ -14,7 +14,7 @@
 #include "Input/InputManager.h"
 #include "Input/Keyboard.h"
 #include "MonitorController.h"
-#include "SID/SID.h"
+#include "SID/SIDManager.h"
 
 InputManager::InputManager() :
     cia1(nullptr),
@@ -60,7 +60,7 @@ void InputManager::attachCIA1Instance(CIA1* cia1)
     }
 }
 
-void InputManager::attachSIDInstance(SID* sid)
+void InputManager::attachSIDInstance(SIDManager* sid)
 {
     this->sid = sid;
 

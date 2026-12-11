@@ -270,6 +270,7 @@ bool StateManager::loadInternal(const std::string& path)
     uint8_t mode = 0;
     if (!rdr.readU8(mode)) return false;
     runtime_.videoMode = static_cast<VideoMode>(mode);
+    components_.sid->setMode(runtime_.videoMode);
 
     // Restore SID Model
     uint8_t model = 0;
@@ -436,6 +437,7 @@ bool StateManager::loadInternal(const std::string& path)
 
     bool printerStateRestored = false;
     bool printerIECStateRestored = false;
+    bool sidStateRestored = false;
 
     while (rdr.nextChunk(chunk))
     {
@@ -455,8 +457,7 @@ bool StateManager::loadInternal(const std::string& path)
         const bool isVIC = (std::memcmp(chunk.tag, "VIC0", 4) == 0) ||
                            (std::memcmp(chunk.tag, "VICX", 4) == 0);
 
-        const bool isSID = (std::memcmp(chunk.tag, "SID0", 4) == 0) ||
-                           (std::memcmp(chunk.tag, "SIDX", 4) == 0);
+        const bool isSID = (std::memcmp(chunk.tag, "SIDM", 4) == 0);
 
         #ifdef Debug
         std::cout << "CHUNK: "
@@ -511,9 +512,24 @@ bool StateManager::loadInternal(const std::string& path)
         }
         else if (isSID)
         {
-            if (!components_.sid->loadState(chunk, rdr)) return false;
+            if (sidStateRestored)
+                return false;
+
+            if (!components_.sid->loadState(chunk, rdr))
+                return false;
+
+            // Synchronize the runtime SID model with the restored primary SID
+            const auto* primaryConfig = components_.sid->getSIDConfig(0);
+
+            if (!primaryConfig)
+                return false;
+
+            runtime_.sidModel = primaryConfig->model;
+
+            sidStateRestored = true;
+
             #ifdef Debug
-            std::cout << "Loaded SID\n";
+            std::cout << "Loaded SID Manager\n";
             #endif
         }
         else if (std::memcmp(chunk.tag, "MEM0", 4) == 0)
@@ -687,6 +703,9 @@ bool StateManager::loadInternal(const std::string& path)
     // An attached printer must have both hardware
     // and IEC state present in the save file.
     if (printerAttached && (!printerStateRestored || !printerIECStateRestored))
+        return false;
+
+    if (!sidStateRestored)
         return false;
 
     components_.cpu->postLoadState();

@@ -39,7 +39,7 @@ class MLMonitorBackend
         inline void attachKeyboardInstance(Keyboard* keyb) { this->keyb = keyb; }
         inline void attachPLAInstance(PLA* pla) { this->pla = pla; }
         inline void attachREUInstance(REU* reu) { this->reu = reu; }
-        inline void attachSIDInstance(SID* sid) { this->sid = sid; }
+        inline void attachSIDInstance(SIDManager* sid) { this->sid = sid; }
         inline void attachSwiftLinkInstance(SwiftLink* swiftLink) { this->swiftLink = swiftLink; }
         inline void attachTurbo232Instance(Turbo232* turbo232) { this->turbo232 = turbo232; }
         inline void attachUserPortInstance(UserPort* userPort) { this->userPort = userPort; }
@@ -278,16 +278,16 @@ class MLMonitorBackend
         inline std::string reuSelfTest() { return reu ? reu->selfTest() : "REU not attached\n"; }
 
         // ML Monitor SID Register Dumps
-        inline std::string dumpSIDRegs() const { return sid ? sid->dumpRegisters("all") : "SID not attached\n"; }
-        inline std::string dumpSIDVoice1() const { return sid ? sid->dumpRegisters("voice1") : "SID not attached\n"; }
-        inline std::string dumpSIDVoice2() const { return sid ? sid->dumpRegisters("voice2") : "SID not attached\n"; }
-        inline std::string dumpSIDVoice3() const { return sid ? sid->dumpRegisters("voice3") : "SID not attached\n"; }
-        inline std::string dumpSIDVoices() const { return sid ? sid->dumpRegisters("voices") : "SID not attached\n"; }
-        inline std::string dumpSIDFilter() const { return sid ? sid->dumpRegisters("filter") : "SID not attached\n"; }
-        inline std::string dumpSIDPot() const { return sid ? sid->dumpRegisters("pot") : "SID not attached\n"; }
-        inline std::string dumpSIDAudio() const  { return sid ? sid->dumpAudioStats() : "SID not attached\n"; }
-        inline std::string dumpSIDCutoffTable() const { return sid ? sid->dumpCutoffTable() : "SID not attached\n"; }
-        inline void resetSIDAudioStats() { if (sid) sid->resetAudioStats(); }
+        std::string dumpSIDRegs() const;
+        std::string dumpSIDVoice1() const;
+        std::string dumpSIDVoice2() const;
+        std::string dumpSIDVoice3() const;
+        std::string dumpSIDVoices() const;
+        std::string dumpSIDFilter() const;
+        std::string dumpSIDPot() const;
+        std::string dumpSIDAudio() const;
+        std::string dumpSIDCutoffTable() const;
+        void resetSIDAudioStats();
 
         // ML Monitor SwiftLink
         inline std::string swiftLinkDebug(const std::string& subCommand) const
@@ -356,7 +356,7 @@ class MLMonitorBackend
         Keyboard* keyb;
         PLA* pla;
         REU* reu;
-        SID* sid;
+        SIDManager* sid;
         SwiftLink* swiftLink;
         Turbo232* turbo232;
         UserPort* userPort;
@@ -369,6 +369,8 @@ class MLMonitorBackend
         std::string jamModeToString() const;
         std::string decodeDriveStatus(Drive::DriveStatus status);
         const Printer* resolvePrinter() const;
+
+        inline SID* getPrimarySID() const { return sid ? sid->getPrimarySID() : nullptr; }
 };
 
 #endif // MLMONITORBACKEND_H

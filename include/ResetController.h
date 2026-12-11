@@ -24,7 +24,7 @@ class InputManager;
 class MediaManager;
 class Memory;
 class PLA;
-class SID;
+class SIDManager;
 class UserPort;
 class Vic;
 
@@ -42,7 +42,7 @@ public:
         CIA1& cia1,
         CIA2& cia2,
         Vic& vic,
-        SID& sid,
+        SIDManager& sid,
         IECBus& iecBus,
         InputManager& inputMgr,
         Cartridge& cart,
@@ -71,7 +71,7 @@ private:
     CIA1& cia1_;
     CIA2& cia2_;
     Vic& vic_;
-    SID& sid_;
+    SIDManager& sid_;
     IECBus& iecBus_;
     InputManager& inputMgr_;
     Cartridge& cart_;

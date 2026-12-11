@@ -14,6 +14,8 @@
 #include <vector>
 #include "Common/SIDModel.h"
 #include "Common/VideoMode.h"
+#include "StateReader.h"
+#include "StateWriter.h"
 
 // Forward declarations
 class CIA1;
@@ -49,20 +51,24 @@ class SIDManager
         void attachTraceManagerInstance(TraceManager* traceMgr);
         void attachVICInstance(Vic* vicII);
 
+        void saveState(StateWriter& wrtr) const;
+        bool loadState(const StateReader::Chunk& chunk, StateReader& rdr);
+
         void reset();
 
         void tick(uint32_t cycles);
 
         // Memory API
-        uint8_t read(uint16_t address);
-        void write(uint16_t address, uint8_t value);
-        uint8_t peek(uint16_t address) const;
+        uint8_t readRegister(uint16_t address);
+        void writeRegister(uint16_t address, uint8_t value);
+        uint8_t peekRegister(uint16_t address) const;
 
         // Management
         bool addSID(const SIDConfig& config);
         bool removeSID(uint8_t id);
 
         // Getters
+        int getAudioBufferedSamples() const;
         SID* getSID(uint8_t id);
         const SID* getSID(uint8_t id) const;
         SID* getPrimarySID();

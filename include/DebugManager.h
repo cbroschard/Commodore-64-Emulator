@@ -34,7 +34,7 @@ class IRQLine;
 class Keyboard;
 class PLA;
 class REU;
-class SID;
+class SIDManager;
 class UserPort;
 class Vic;
 
@@ -71,7 +71,7 @@ class DebugManager
                          Keyboard* keyb,
                          PLA* pla,
                          REU* reu,
-                         SID* sid,
+                         SIDManager* sid,
                          UserPort* userPort,
                          Vic* vic);
 

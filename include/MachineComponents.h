@@ -37,7 +37,7 @@
 #include "SDLContext.h"
 #include "Serial/RS232Device.h"
 #include "Serial/VirtualModem.h"
-#include "SID/SID.h"
+#include "SID/SIDManager.h"
 #include "Expansion/SwiftLink.h"
 #include "Expansion/Turbo232.h"
 #include "UserPort/UserPort.h"
@@ -82,7 +82,7 @@ struct MachineComponents
     std::unique_ptr<ResetController> resetCtl;
     std::unique_ptr<REU> reu;
     std::unique_ptr<RS232Device> rs232Device;
-    std::unique_ptr<SID> sid;
+    std::unique_ptr<SIDManager> sid;
     std::unique_ptr<AudioOutput> audioOutput;
     std::unique_ptr<StateManager> stateMgr;
     std::unique_ptr<SwiftLink> swiftLink;

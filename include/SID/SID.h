@@ -49,7 +49,7 @@ class SID
 
         // State management
         void saveState(StateWriter& wrtr) const;
-        bool loadState(const StateReader::Chunk& chunk, StateReader& rdr);
+        bool loadState(StateReader& rdr);
 
         // Getters
         inline double getSidCyclesPerAudioSample() const { return sidCyclesPerAudioSample; }
