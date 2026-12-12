@@ -19,8 +19,13 @@ class SIDController
         SIDController(AudioOutput& audioOutput, SIDManager& sidManager);
         ~SIDController();
 
+        // CHIP Management
         bool addSID(const SIDManager::SIDConfig& config);
         bool removeSID(uint8_t id);
+
+        // Setters
+        bool setSIDEnabled(uint8_t id, bool enabled);
+        bool setSIDModel(uint8_t id, SIDModel model);
 
     private:
         AudioOutput& audioOutput;

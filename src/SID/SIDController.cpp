@@ -57,3 +57,58 @@ bool SIDController::removeSID(uint8_t id)
     audioOutput.clearQueuedAudio();
     return true;
 }
+
+bool SIDController::setSIDEnabled(uint8_t id, bool enabled)
+{
+    AudioOutput::AudioLockGuard audioGuard(audioOutput);
+
+    if (!audioGuard.isLocked())
+    {
+        std::cerr << "Unable to lock audio stream!" << std::endl;
+        return false;
+    }
+
+    const SIDManager::SIDConfig *config = sidManager.getSIDConfig(id);
+
+    if (!config)
+        return false;
+
+    if (config->enabled == enabled)
+        return true;
+
+    if (!sidManager.setSIDEnabled(id, enabled))
+        return false;
+
+    sidManager.clearAudioBuffers();
+    sidManager.synchronizeAudioTiming();
+
+    audioOutput.clearQueuedAudio();
+    return true;
+}
+
+bool SIDController::setSIDModel(uint8_t id, SIDModel model)
+{
+    AudioOutput::AudioLockGuard audioGuard(audioOutput);
+
+    if (!audioGuard.isLocked())
+    {
+        std::cerr << "Unable to lock audio stream!" << std::endl;
+        return false;
+    }
+
+    const SIDManager::SIDConfig *config = sidManager.getSIDConfig(id);
+
+    if (!config)
+        return false;
+
+    if (config->model == model)
+        return true;
+
+    if (!sidManager.setSIDModel(id, model))
+        return false;
+
+    sidManager.clearAudioBuffers();
+
+    audioOutput.clearQueuedAudio();
+    return true;
+}
