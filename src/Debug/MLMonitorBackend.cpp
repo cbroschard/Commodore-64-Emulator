@@ -3323,6 +3323,28 @@ std::string MLMonitorBackend::dumpSIDList() const
     return out.str();
 }
 
+bool MLMonitorBackend::addSID(uint8_t id, uint16_t address, SIDModel model)
+{
+    if (!sidController)
+        return false;
+
+    SIDManager::SIDConfig config{};
+
+    config.id = id;
+    config.baseAddress = address;
+    config.model = model;
+
+    return sidController->addSID(config);
+}
+
+bool MLMonitorBackend::removeSID(uint8_t id)
+{
+    if (!sidController)
+        return false;
+
+    return sidController->removeSID(id);
+}
+
 void MLMonitorBackend::resetSIDAudioStats()
 {
     auto* chip = getPrimarySID();

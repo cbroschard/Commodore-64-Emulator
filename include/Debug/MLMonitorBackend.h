@@ -290,6 +290,10 @@ class MLMonitorBackend
         std::string dumpSIDAudio() const;
         std::string dumpSIDCutoffTable() const;
         std::string dumpSIDList() const;
+
+        // ML Monitor SID Management
+        bool addSID(uint8_t id, uint16_t address, SIDModel model);
+        bool removeSID(uint8_t id);
         void resetSIDAudioStats();
 
         // ML Monitor SwiftLink
