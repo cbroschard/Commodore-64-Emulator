@@ -247,7 +247,7 @@ SIDManager::StereoSample SIDManager::popStereoSample()
 
     int audioFramesAvailable = getAudioBufferedSamples();
 
-    if (audioFramesAvailable == 0)
+    if (audioFramesAvailable <= 0)
         return stereoSample;
 
     for (auto& instance : sidInstances)
