@@ -53,10 +53,12 @@ class SID
 
         // Getters
         inline double getSidCyclesPerAudioSample() const { return sidCyclesPerAudioSample; }
+        inline double getSIDCycleCounter() const { return sidCycleCounter; }
 
-        // Setters for mode (NTSC or PAL)
+        // Setters
         void setMode(VideoMode mode);
         void setSampleRate(double sample);
+        void setSIDCycleCounter(double value) { sidCycleCounter = value; }
 
         // Register read/write
         uint8_t readRegister(uint16_t address);
