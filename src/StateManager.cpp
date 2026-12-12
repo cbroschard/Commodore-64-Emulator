@@ -182,6 +182,8 @@ bool StateManager::load(const std::string& path)
             if (components_.inputMgr)
                 components_.inputMgr->postLoadState();
 
+            components_.audioOutput->clearQueuedAudio();
+
             std::error_code ec;
             std::filesystem::remove(rollbackPath, ec);
 

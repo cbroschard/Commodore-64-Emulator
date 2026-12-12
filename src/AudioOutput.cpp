@@ -62,32 +62,6 @@ AudioOutput::AudioLockGuard::~AudioLockGuard()
         audioOutput.unlockAudio();
 }
 
-void AudioOutput::fillAudioBuffer(Uint8* outputBuffer, int len)
-{
-    if (!outputBuffer || len <= 0)
-        return;
-
-    Sint16* buffer = reinterpret_cast<Sint16*>(outputBuffer);
-    const int numSamplesPerChannel = len / (sizeof(Sint16) * CHANNELS);
-
-    for (int i = 0; i < numSamplesPerChannel; ++i)
-    {
-        double s = 0.0;
-        auto* chip = sid ? sid->getPrimarySID() : nullptr;
-
-        if (chip)
-            s = chip->popSample();
-
-        if (s > 1.0) s = 1.0;
-        else if (s < -1.0) s = -1.0;
-
-        const auto sample16 = static_cast<Sint16>(s * 32767.0);
-
-        buffer[i * CHANNELS + 0] = sample16;
-        buffer[i * CHANNELS + 1] = sample16;
-    }
-}
-
 bool AudioOutput::playAudio()
 {
     if (stream)
@@ -160,5 +134,40 @@ void AudioOutput::unlockAudio()
     {
         if (!SDL_UnlockAudioStream(stream))
             SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Couldn't unlock audio stream: %s", SDL_GetError());
+    }
+}
+
+void AudioOutput::clearQueuedAudio()
+{
+    if (stream)
+    {
+        if (!SDL_ClearAudioStream(stream))
+            SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Couldn't clear audio stream: %s", SDL_GetError());
+    }
+}
+
+void AudioOutput::fillAudioBuffer(Uint8* outputBuffer, int len)
+{
+    if (!outputBuffer || len <= 0)
+        return;
+
+    Sint16* buffer = reinterpret_cast<Sint16*>(outputBuffer);
+    const int numSamplesPerChannel = len / (sizeof(Sint16) * CHANNELS);
+
+    for (int i = 0; i < numSamplesPerChannel; ++i)
+    {
+        double s = 0.0;
+        auto* chip = sid ? sid->getPrimarySID() : nullptr;
+
+        if (chip)
+            s = chip->popSample();
+
+        if (s > 1.0) s = 1.0;
+        else if (s < -1.0) s = -1.0;
+
+        const auto sample16 = static_cast<Sint16>(s * 32767.0);
+
+        buffer[i * CHANNELS + 0] = sample16;
+        buffer[i * CHANNELS + 1] = sample16;
     }
 }

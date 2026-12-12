@@ -49,12 +49,16 @@ class AudioOutput
         void pauseAudio();
         void stopAudio();
         void resumeAudio();
+
         bool lockAudio();
         void unlockAudio();
-        inline int getBlockSamples() const { return BUFFER_SIZE; }
-        inline int getSampleRate() const { return SAMPLE_RATE; }
+
+        void clearQueuedAudio();
+
         void fillAudioBuffer(Uint8* buffer, int len);
 
+        inline int getBlockSamples() const { return BUFFER_SIZE; }
+        inline int getSampleRate() const { return SAMPLE_RATE; }
         inline bool isPaused() const { return stream && SDL_AudioStreamDevicePaused(stream); }
 
     protected:
