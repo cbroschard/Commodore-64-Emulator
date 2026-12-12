@@ -245,6 +245,11 @@ SIDManager::StereoSample SIDManager::popStereoSample()
     double totalLeftGain = 0.0;
     double totalRightGain = 0.0;
 
+    int audioFramesAvailable = getAudioBufferedSamples();
+
+    if (audioFramesAvailable == 0)
+        return stereoSample;
+
     for (auto& instance : sidInstances)
     {
         if (!instance.config.enabled)
