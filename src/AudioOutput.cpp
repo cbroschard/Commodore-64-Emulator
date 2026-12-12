@@ -132,3 +132,20 @@ void AudioOutput::resumeAudio()
             SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Couldn't resume audio: %s", SDL_GetError());
     }
 }
+
+bool AudioOutput::lockAudio()
+{
+    if (!stream)
+        return true;
+
+    return SDL_LockAudioStream(stream);
+}
+
+void AudioOutput::unlockAudio()
+{
+    if (stream)
+    {
+        if (!SDL_UnlockAudioStream(stream))
+            SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Couldn't unlock audio stream: %s", SDL_GetError());
+    }
+}

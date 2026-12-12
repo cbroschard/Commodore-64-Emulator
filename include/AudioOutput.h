@@ -30,6 +30,8 @@ class AudioOutput
         void pauseAudio();
         void stopAudio();
         void resumeAudio();
+        bool lockAudio();
+        void unlockAudio();
         inline int getBlockSamples() const { return BUFFER_SIZE; }
         inline int getSampleRate() const { return SAMPLE_RATE; }
         void fillAudioBuffer(Uint8* buffer, int len);
