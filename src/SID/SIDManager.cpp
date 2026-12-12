@@ -238,6 +238,12 @@ void SIDManager::tick(uint32_t cycles)
     }
 }
 
+void SIDManager::clearAudioBuffers()
+{
+    for (auto& instance : sidInstances)
+        instance.chip->clearAudioBuffer();
+}
+
 SIDManager::StereoSample SIDManager::popStereoSample()
 {
     StereoSample stereoSample;

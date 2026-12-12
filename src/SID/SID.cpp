@@ -922,6 +922,19 @@ double SID::popSample()
     return underrunOutputSample;
 }
 
+void SID::clearAudioBuffer()
+{
+    audioBuf.clear();
+
+    audioBufferedSamples.store(0, std::memory_order_relaxed);
+
+    lastOutputSample        = 0.0;
+    underrunOutputSample    = 0.0;
+    recoveryStartSample     = 0.0;
+    audioWasUnderrunning    = false;
+    underrunRecoverySamples = 0;
+}
+
 void SID::reset()
 {
     sidBusLatch = 0x00;

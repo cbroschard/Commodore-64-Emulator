@@ -64,6 +64,8 @@ class SIDManager
 
         void tick(uint32_t cycles);
 
+        void clearAudioBuffers();
+
         // Audio API
         StereoSample popStereoSample();
 

@@ -66,7 +66,10 @@ class SID
         double generateAudioSample();
 
         void tick(uint32_t cycles);
+
         double popSample();
+
+        void clearAudioBuffer();
 
         // Full reset to default power on state
         void reset();
