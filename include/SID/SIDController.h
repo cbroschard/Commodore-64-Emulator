@@ -1,0 +1,30 @@
+// Copyright (c) 2025 Christopher Broschard
+// All rights reserved.
+//
+// This source code is provided for personal, educational, and
+// non-commercial use only. Redistribution, modification, or use
+// of this code in whole or in part for any other purpose is
+// strictly prohibited without the prior written consent of the author.
+#ifndef SIDCONTROLLER_H
+#define SIDCONTROLLER_H
+
+#include <cstdint>
+#include "SID/SIDManager.h"
+
+class AudioOutput;
+
+class SIDController
+{
+    public:
+        SIDController(AudioOutput& audioOutput, SIDManager& sidManager);
+        ~SIDController();
+
+        bool addSID(const SIDManager::SIDConfig& config);
+        bool removeSID(uint8_t id);
+
+    private:
+        AudioOutput& audioOutput;
+        SIDManager& sidManager;
+};
+
+#endif // SIDCONTROLLER_H
