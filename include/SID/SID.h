@@ -55,6 +55,8 @@ class SID
         inline double getSidCyclesPerAudioSample() const { return sidCyclesPerAudioSample; }
         inline double getSIDCycleCounter() const { return sidCycleCounter; }
 
+        inline bool isAudioBufferFull() const { return audioBuf.full(); }
+
         // Setters
         void setMode(VideoMode mode);
         void setSampleRate(double sample);
@@ -67,7 +69,7 @@ class SID
 
         double generateAudioSample();
 
-        void tick(uint32_t cycles);
+        void tick(uint32_t cycles, bool bufferAudio = true);
 
         double popSample();
         double popUnderrunSample();

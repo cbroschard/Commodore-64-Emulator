@@ -230,11 +230,13 @@ void SIDManager::reset()
 
 void SIDManager::tick(uint32_t cycles)
 {
+    const bool bufferAudio = canBufferAudioFrame();
+
     // Advance all SID Chips
     for (auto& instance : sidInstances)
     {
         if (instance.config.enabled)
-            instance.chip->tick(cycles);
+            instance.chip->tick(cycles, bufferAudio);
     }
 }
 
@@ -639,7 +641,7 @@ bool SIDManager::isValidAddress(uint16_t address) const
 
 bool SIDManager::isAddressAvailable(uint16_t address) const
 {
-    for (auto& instance : sidInstances)
+    for (const auto& instance : sidInstances)
     {
         if (instance.config.baseAddress == address)
             return false;
@@ -651,17 +653,36 @@ bool SIDManager::isAddressAvailable(uint16_t address) const
 SIDManager::SIDInstance* SIDManager::findSIDInstance(uint8_t id)
 {
     for (auto& instance : sidInstances)
+    {
         if (instance.config.id == id)
             return &instance;
+    }
 
     return nullptr;
 }
 
 const SIDManager::SIDInstance* SIDManager::findSIDInstance(uint8_t id) const
 {
-    for (auto& instance : sidInstances)
+    for (const auto& instance : sidInstances)
+
+    {
         if (instance.config.id == id)
             return &instance;
+    }
 
     return nullptr;
+}
+
+bool SIDManager::canBufferAudioFrame() const
+{
+    for (const auto& instance : sidInstances)
+    {
+        if (!instance.config.enabled)
+            continue;
+
+        if (instance.chip->isAudioBufferFull())
+            return false;
+    }
+
+    return true;
 }

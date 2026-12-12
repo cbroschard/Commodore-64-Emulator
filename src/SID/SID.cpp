@@ -819,7 +819,7 @@ double SID::generateAudioSample()
     return hp;
 }
 
-void SID::tick(uint32_t cycles)
+void SID::tick(uint32_t cycles, bool bufferAudio)
 {
     // Advance analog input conversion.
     updatePotentiometers(cycles);
@@ -863,7 +863,7 @@ void SID::tick(uint32_t cycles)
     {
         double sample = generateAudioSample();
 
-        if (audioBuf.push(sample))
+        if (bufferAudio && audioBuf.push(sample))
             audioGeneratedSamples.fetch_add(1, std::memory_order_relaxed);
     }
 }

@@ -55,6 +55,13 @@ public:
 
     std::size_t capacity() const noexcept { return N - 1; }
 
+    bool full() const noexcept
+    {
+        auto h = head.load(std::memory_order_relaxed);
+        auto next = (h + 1) & mask;
+        return next == tail.load(std::memory_order_acquire);
+    }
+
     void clear() noexcept
     {
         tail.store(head.load(std::memory_order_acquire), std::memory_order_release);

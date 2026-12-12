@@ -149,6 +149,7 @@ class SIDManager
         bool isAddressAvailable(uint16_t address) const;
         SIDInstance* findSIDInstance(uint8_t id);
         const SIDInstance* findSIDInstance(uint8_t id) const;
+        bool canBufferAudioFrame() const;
 };
 
 #endif // SIDMANAGER_H
