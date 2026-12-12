@@ -14,6 +14,7 @@
 #include "MachineRomConfig.h"
 #include "MachineRunTimeState.h"
 #include "MonitorController.h"
+#include "SID/SIDController.h"
 #include "UIBridge.h"
 
 EmulationSession::EmulationSession(Computer& host, MachineComponents& components,
@@ -40,6 +41,7 @@ EmulationSession::EmulationSession(Computer& host, MachineComponents& components
       mem_(*components.mem),
       pla_(*components.pla),
       sid_(*components.sid),
+      sidController_(*components.sidController),
       uiBridge_(*components.uiBridge),
       vic_(*components.vic),
       videoOutput_(*components.videoOutput),
@@ -313,11 +315,17 @@ bool EmulationSession::finalizeFrame()
 
     syncTimingFromRuntimeMode();
 
+    if (!sidController_.recoverAudioSynchronization())
+    {
+        std::cerr << "Failed to recover SID audio synchronization!" << std::endl;
+        runtime_.running = false;
+        return false;
+    }
+
     ui_.setMediaViewState(uiBridge_.buildMediaViewState());
 
     auto now = std::chrono::steady_clock::now();
-    const auto frameStep =
-        std::chrono::duration_cast<std::chrono::steady_clock::duration>(frameDuration_);
+    const auto frameStep = std::chrono::duration_cast<std::chrono::steady_clock::duration>(frameDuration_);
 
     const int blockSamples = std::max(1, audioOutput_.getBlockSamples());
 

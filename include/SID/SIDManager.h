@@ -102,6 +102,7 @@ class SIDManager
 
         // Helpers
         bool handlesAddress(uint16_t address) const;
+        bool isAudioTimingSynchronized() const;
 
     private:
         // Non owning pointers
@@ -149,7 +150,7 @@ class SIDManager
         bool isAddressAvailable(uint16_t address) const;
         SIDInstance* findSIDInstance(uint8_t id);
         const SIDInstance* findSIDInstance(uint8_t id) const;
-        bool canBufferAudioFrame() const;
+        bool canBufferAudioFrame(uint32_t cycles) const;
 };
 
 #endif // SIDMANAGER_H

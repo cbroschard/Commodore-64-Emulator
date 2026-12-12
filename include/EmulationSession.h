@@ -29,6 +29,7 @@ class InputRouter;
 class MediaManager;
 class Memory;
 class PLA;
+class SIDController;
 class SIDManager;
 class UIBridge;
 class Vic;
@@ -77,6 +78,7 @@ class EmulationSession
         Memory& mem_;
         PLA& pla_;
         SIDManager& sid_;
+        SIDController& sidController_;
         UIBridge& uiBridge_;
         Vic& vic_;
         VideoOutput& videoOutput_;

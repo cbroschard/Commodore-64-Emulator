@@ -56,6 +56,7 @@ class SID
         inline double getSIDCycleCounter() const { return sidCycleCounter; }
 
         inline bool isAudioBufferFull() const { return audioBuf.full(); }
+        inline size_t getAudioBufferFreeSpace() const { return audioBuf.freeSpace(); }
 
         // Setters
         void setMode(VideoMode mode);
@@ -68,6 +69,8 @@ class SID
         void writeRegister(uint16_t address, uint8_t value);
 
         double generateAudioSample();
+
+        size_t getPendingAudioSamples(uint32_t cycles) const;
 
         void tick(uint32_t cycles, bool bufferAudio = true);
 

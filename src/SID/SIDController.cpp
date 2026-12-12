@@ -196,3 +196,23 @@ bool SIDController::setSIDMuted(uint8_t id, bool muted)
 
     return sidManager.setSIDMuted(id, muted);
 }
+
+bool SIDController::recoverAudioSynchronization()
+{
+    if (sidManager.isAudioTimingSynchronized())
+        return true;
+
+    AudioOutput::AudioLockGuard audioGuard(audioOutput);
+
+    if (!audioGuard.isLocked())
+    {
+        std::cerr << "Unable to lock audio stream!" << std::endl;
+        return false;
+    }
+
+    sidManager.clearAudioBuffers();
+    sidManager.synchronizeAudioTiming();
+
+    audioOutput.clearQueuedAudio();
+    return sidManager.isAudioTimingSynchronized();
+}

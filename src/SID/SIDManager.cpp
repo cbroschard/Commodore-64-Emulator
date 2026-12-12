@@ -230,7 +230,7 @@ void SIDManager::reset()
 
 void SIDManager::tick(uint32_t cycles)
 {
-    const bool bufferAudio = canBufferAudioFrame();
+    const bool bufferAudio = canBufferAudioFrame(cycles);
 
     // Advance all SID Chips
     for (auto& instance : sidInstances)
@@ -673,14 +673,55 @@ const SIDManager::SIDInstance* SIDManager::findSIDInstance(uint8_t id) const
     return nullptr;
 }
 
-bool SIDManager::canBufferAudioFrame() const
+bool SIDManager::canBufferAudioFrame(uint32_t cycles) const
 {
+    size_t expectedSamples = 0;
+    bool firstEnabledSID = true;
+
     for (const auto& instance : sidInstances)
     {
         if (!instance.config.enabled)
             continue;
 
-        if (instance.chip->isAudioBufferFull())
+        const size_t pendingSamples = instance.chip->getPendingAudioSamples(cycles);
+
+        if (firstEnabledSID)
+        {
+            expectedSamples = pendingSamples;
+            firstEnabledSID = false;
+        }
+        else if (pendingSamples != expectedSamples)
+            return false;
+
+        if (pendingSamples > 0)
+        {
+            const size_t freeSpace = instance.chip->getAudioBufferFreeSpace();
+
+            if (pendingSamples > freeSpace)
+                return false;
+        }
+    }
+
+    return true;
+}
+
+bool SIDManager::isAudioTimingSynchronized() const
+{
+    auto* primary = getPrimarySID();
+
+    if (!primary)
+        return false;
+
+    const double sidCycleCounter = primary->getSIDCycleCounter();
+
+    constexpr double TIMING_TOLERANCE = 1e-9;
+
+    for (const auto& instance : sidInstances)
+    {
+        if (!instance.config.enabled)
+            continue;
+
+        if (std::abs(sidCycleCounter - instance.chip->getSIDCycleCounter()) > TIMING_TOLERANCE)
             return false;
     }
 

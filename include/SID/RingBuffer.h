@@ -55,6 +55,8 @@ public:
 
     std::size_t capacity() const noexcept { return N - 1; }
 
+    std::size_t freeSpace() const noexcept { return capacity() - size(); }
+
     bool full() const noexcept
     {
         auto h = head.load(std::memory_order_relaxed);

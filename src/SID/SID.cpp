@@ -819,6 +819,15 @@ double SID::generateAudioSample()
     return hp;
 }
 
+size_t SID::getPendingAudioSamples(uint32_t cycles) const
+{
+    if (sidCyclesPerAudioSample <= 0.0)
+        return 0;
+
+    const double projectedCycleCounter = sidCycleCounter + static_cast<double>(cycles);
+    return static_cast<size_t>(projectedCycleCounter / sidCyclesPerAudioSample);
+}
+
 void SID::tick(uint32_t cycles, bool bufferAudio)
 {
     // Advance analog input conversion.

@@ -31,6 +31,8 @@ class SIDController
         bool setSIDPanning(uint8_t id, int8_t panning);
         bool setSIDMuted(uint8_t id, bool muted);
 
+        bool recoverAudioSynchronization();
+
     private:
         AudioOutput& audioOutput;
         SIDManager& sidManager;
