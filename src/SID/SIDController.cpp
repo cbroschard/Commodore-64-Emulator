@@ -112,3 +112,87 @@ bool SIDController::setSIDModel(uint8_t id, SIDModel model)
     audioOutput.clearQueuedAudio();
     return true;
 }
+
+bool SIDController::setSIDAddress(uint8_t id, uint16_t address)
+{
+    AudioOutput::AudioLockGuard audioGuard(audioOutput);
+
+    if (!audioGuard.isLocked())
+    {
+        std::cerr << "Unable to lock audio stream!" << std::endl;
+        return false;
+    }
+
+    const SIDManager::SIDConfig *config = sidManager.getSIDConfig(id);
+
+    if (!config)
+        return false;
+
+    if (config->baseAddress == address)
+        return true;
+
+     return sidManager.setSIDAddress(id, address);
+}
+
+bool SIDController::setSIDVolume(uint8_t id, uint8_t volume)
+{
+    AudioOutput::AudioLockGuard audioGuard(audioOutput);
+
+    if (!audioGuard.isLocked())
+    {
+        std::cerr << "Unable to lock audio stream!" << std::endl;
+        return false;
+    }
+
+    const SIDManager::SIDConfig *config = sidManager.getSIDConfig(id);
+
+    if (!config)
+        return false;
+
+    if (config->volume == volume)
+        return true;
+
+    return sidManager.setSIDVolume(id, volume);
+}
+
+bool SIDController::setSIDPanning(uint8_t id, int8_t panning)
+{
+    AudioOutput::AudioLockGuard audioGuard(audioOutput);
+
+    if (!audioGuard.isLocked())
+    {
+        std::cerr << "Unable to lock audio stream!" << std::endl;
+        return false;
+    }
+
+    const SIDManager::SIDConfig *config = sidManager.getSIDConfig(id);
+
+    if (!config)
+        return false;
+
+    if (config->panning == panning)
+        return true;
+
+    return sidManager.setSIDPanning(id, panning);
+}
+
+bool SIDController::setSIDMuted(uint8_t id, bool muted)
+{
+    AudioOutput::AudioLockGuard audioGuard(audioOutput);
+
+    if (!audioGuard.isLocked())
+    {
+        std::cerr << "Unable to lock audio stream!" << std::endl;
+        return false;
+    }
+
+    const SIDManager::SIDConfig *config = sidManager.getSIDConfig(id);
+
+    if (!config)
+        return false;
+
+    if (config->muted == muted)
+        return true;
+
+    return sidManager.setSIDMuted(id, muted);
+}

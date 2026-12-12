@@ -26,6 +26,10 @@ class SIDController
         // Setters
         bool setSIDEnabled(uint8_t id, bool enabled);
         bool setSIDModel(uint8_t id, SIDModel model);
+        bool setSIDAddress(uint8_t id, uint16_t address);
+        bool setSIDVolume(uint8_t id, uint8_t volume);
+        bool setSIDPanning(uint8_t id, int8_t panning);
+        bool setSIDMuted(uint8_t id, bool muted);
 
     private:
         AudioOutput& audioOutput;
