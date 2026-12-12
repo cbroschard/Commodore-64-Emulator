@@ -529,7 +529,17 @@ int SIDManager::getAudioBufferedSamples() const
     if (!primary)
         return 0;
 
-    return primary->getAudioBufferedSamples();
+    int min = primary->getAudioBufferedSamples();
+
+    for (const auto& instance : sidInstances)
+    {
+        if (!instance.config.enabled)
+            continue;
+
+        min = std::min(min, instance.chip->getAudioBufferedSamples());
+    }
+
+    return min;
 }
 
 SID* SIDManager::getSID(uint8_t id)
