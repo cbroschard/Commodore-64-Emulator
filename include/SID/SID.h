@@ -82,7 +82,7 @@ class SID
 
         // ML Monitor access
         std::string dumpRegisters(const std::string& group) const;
-        inline int getAudioBufferedSamples() const { return audioBufferedSamples.load(std::memory_order_relaxed); }
+        inline int getAudioBufferedSamples() const { return static_cast<int>(audioBuf.size()); }
         std::string dumpAudioStats() const;
         std::string dumpCutoffTable() const;
         void resetAudioStats();
@@ -135,7 +135,6 @@ class SID
         std::atomic<uint64_t> audioGeneratedSamples {0};
         std::atomic<uint64_t> audioConsumedSamples  {0};
         std::atomic<uint64_t> audioUnderrunCount    {0};
-        std::atomic<int> audioBufferedSamples       {0};
 
         // Synthesis components:
         Voice voice1;

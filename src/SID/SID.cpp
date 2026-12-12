@@ -864,10 +864,7 @@ void SID::tick(uint32_t cycles)
         double sample = generateAudioSample();
 
         if (audioBuf.push(sample))
-        {
             audioGeneratedSamples.fetch_add(1, std::memory_order_relaxed);
-            audioBufferedSamples.fetch_add(1, std::memory_order_relaxed);
-        }
     }
 }
 
@@ -881,10 +878,6 @@ double SID::popSample()
 
     if (audioBuf.pop(s))
     {
-        int buffered = audioBufferedSamples.load(std::memory_order_relaxed);
-        if (buffered > 0)
-            audioBufferedSamples.fetch_sub(1, std::memory_order_relaxed);
-
         if (audioWasUnderrunning)
         {
             audioWasUnderrunning = false;
@@ -925,8 +918,6 @@ double SID::popSample()
 void SID::clearAudioBuffer()
 {
     audioBuf.clear();
-
-    audioBufferedSamples.store(0, std::memory_order_relaxed);
 
     lastOutputSample        = 0.0;
     underrunOutputSample    = 0.0;
@@ -972,7 +963,6 @@ void SID::reset()
     audioGeneratedSamples.store(0, std::memory_order_relaxed);
     audioConsumedSamples.store(0, std::memory_order_relaxed);
     audioUnderrunCount.store(0, std::memory_order_relaxed);
-    audioBufferedSamples.store(0, std::memory_order_relaxed);
 }
 
 uint16_t SID::combineBytes(uint8_t high, uint8_t low)
@@ -1244,34 +1234,20 @@ std::string SID::dumpVoice(const voiceRegisters& regs, const Voice& voice, int i
 
 std::string SID::dumpAudioStats() const
 {
-    const uint64_t generated =
-        audioGeneratedSamples.load(std::memory_order_relaxed);
+    const uint64_t buffered = getAudioBufferedSamples();
 
-    const uint64_t consumed =
-        audioConsumedSamples.load(std::memory_order_relaxed);
+    const uint64_t generated = audioGeneratedSamples.load(std::memory_order_relaxed);
+    const uint64_t consumed = audioConsumedSamples.load(std::memory_order_relaxed);
 
-    const uint64_t underruns =
-        audioUnderrunCount.load(std::memory_order_relaxed);
-
-    const int buffered =
-        audioBufferedSamples.load(std::memory_order_relaxed);
-
-    const uint64_t deficit =
-        (consumed > generated) ? (consumed - generated) : 0;
-
-    const uint64_t surplus =
-        (generated > consumed) ? (generated - consumed) : 0;
+    const uint64_t underruns = audioUnderrunCount.load(std::memory_order_relaxed);
+    const uint64_t deficit = (consumed > generated) ? (consumed - generated) : 0;
+    const uint64_t surplus = (generated > consumed) ? (generated - consumed) : 0;
 
     const double sr = (sampleRate > 0.0) ? sampleRate : 44100.0;
 
-    const double bufferedMs =
-        (static_cast<double>(buffered) / sr) * 1000.0;
-
-    const double deficitMs =
-        (static_cast<double>(deficit) / sr) * 1000.0;
-
-    const double surplusMs =
-        (static_cast<double>(surplus) / sr) * 1000.0;
+    const double bufferedMs = (static_cast<double>(buffered) / sr) * 1000.0;
+    const double deficitMs = (static_cast<double>(deficit) / sr) * 1000.0;
+    const double surplusMs = (static_cast<double>(surplus) / sr) * 1000.0;
 
     std::ostringstream out;
 
@@ -1363,17 +1339,12 @@ std::string SID::dumpCutoffTable() const
 void SID::resetAudioStats()
 {
     // Preserve current queue depth instead of blindly zeroing it.
-    // audioBufferedSamples is current state, not just a stat counter.
-    const int buffered = audioBufferedSamples.load(std::memory_order_relaxed);
+    // Buffer occupancy is derived directly from the audio ring buffer.
+    const int buffered = getAudioBufferedSamples();
 
     audioGeneratedSamples.store(static_cast<uint64_t>(std::max(0, buffered)), std::memory_order_relaxed);
     audioConsumedSamples.store(0, std::memory_order_relaxed);
     audioUnderrunCount.store(0, std::memory_order_relaxed);
-
-    // Do not reset lastOutputSample / underrun smoothing here.
-    // This command should reset counters, not create an audible discontinuity.
-    audioWasUnderrunning = false;
-    underrunRecoverySamples = 0;
 }
 
 void SID::updatePotentiometers(uint32_t cycles)
