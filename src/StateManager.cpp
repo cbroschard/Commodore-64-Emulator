@@ -7,6 +7,7 @@
 // strictly prohibited without the prior written consent of the author.
 #include <chrono>
 #include <filesystem>
+#include "AudioOutput.h"
 #include "CPUTiming.h"
 #include "Drive/Drive.h"
 #include "MachineComponents.h"
@@ -145,6 +146,11 @@ bool StateManager::save(const std::string& path)
 
 bool StateManager::load(const std::string& path)
 {
+    AudioOutput::AudioLockGuard audioGuard(*components_.audioOutput);
+
+    if (!audioGuard.isLocked())
+        return false;
+
     // Temporary rollback state.
     //
     // If loading the requested state fails after partially modifying
