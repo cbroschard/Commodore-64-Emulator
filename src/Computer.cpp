@@ -75,6 +75,7 @@ Computer::Computer() :
     components_.pla = std::make_unique<PLA>();
     components_.reu = std::make_unique<REU>();
     components_.sid = std::make_unique<SIDManager>(44100, videoMode_);
+    components_.sidController = std::make_unique<SIDController>(*components_.audioOutput, *components_.sid);
     components_.userPort = std::make_unique<UserPort>();
     components_.rs232Device = std::make_unique<RS232Device>();
     components_.userPortRS232Adapter = std::make_unique<UserPortRS232Adapter>();
@@ -172,6 +173,7 @@ Computer::~Computer() noexcept
             components_.ui->releasePrinterPreviewTexture();
 
         // SDL-dependent objects must die before SDLContext.
+        components_.sidController.reset();
         components_.audioOutput.reset();
         components_.videoOutput.reset();
 
