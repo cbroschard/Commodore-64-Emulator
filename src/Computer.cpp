@@ -770,6 +770,76 @@ void Computer::setSIDModel(const std::string& model)
     if (components_.resetCtl) components_.resetCtl->setSIDModel(model);
 }
 
+bool Computer::addSID(const SIDManager::SIDConfig& config)
+{
+    if (!components_.sidController)
+        return false;
+
+    return components_.sidController->addSID(config);
+}
+
+bool Computer::removeSID(uint8_t id)
+{
+    if (!components_.sidController)
+        return false;
+
+    return components_.sidController->removeSID(id);
+}
+
+bool Computer::setSIDEnabled(uint8_t id, bool enabled)
+{
+    if (!components_.sidController)
+        return false;
+
+    return components_.sidController->setSIDEnabled(id, enabled);
+}
+
+bool Computer::setSIDModel(uint8_t id, SIDModel model)
+{
+    if (!components_.sidController)
+        return false;
+
+    if (!components_.sidController->setSIDModel(id, model))
+        return false;
+
+    if (id == 0)
+        sidModel_ = model;
+
+    return true;
+}
+
+bool Computer::setSIDAddress(uint8_t id, uint16_t address)
+{
+    if (!components_.sidController)
+        return false;
+
+    return components_.sidController->setSIDAddress(id, address);
+}
+
+bool Computer::setSIDVolume(uint8_t id, uint8_t volume)
+{
+    if (!components_.sidController)
+        return false;
+
+    return components_.sidController->setSIDVolume(id, volume);
+}
+
+bool Computer::setSIDPanning(uint8_t id, int8_t panning)
+{
+    if (!components_.sidController)
+        return false;
+
+    return components_.sidController->setSIDPanning(id, panning);
+}
+
+bool Computer::setSIDMuted(uint8_t id, bool muted)
+{
+    if (!components_.sidController)
+        return false;
+
+    return components_.sidController->setSIDMuted(id, muted);
+}
+
 double Computer::getCPUClockHz() const
 {
     return cpuCfg_ ? cpuCfg_->clockSpeedHz : 0.0;

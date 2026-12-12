@@ -50,9 +50,20 @@ class Computer : public ICartridgeHost
         void warmReset();
         void coldReset();
 
-        // Setters for video mode/SID Model
         void setVideoMode(const std::string& mode);
+
+        // SID CHIP Management
         void setSIDModel(const std::string& model);
+
+        bool addSID(const SIDManager::SIDConfig& config);
+        bool removeSID(uint8_t id);
+
+        bool setSIDEnabled(uint8_t id, bool enabled);
+        bool setSIDModel(uint8_t id, SIDModel model);
+        bool setSIDAddress(uint8_t id, uint16_t address);
+        bool setSIDVolume(uint8_t id, uint8_t volume);
+        bool setSIDPanning(uint8_t id, int8_t panning);
+        bool setSIDMuted(uint8_t id, bool muted);
 
         // Attachments
         inline void setCartridgeAttached(bool flag) { if (components_.media) components_.media->setCartAttached(flag); }
