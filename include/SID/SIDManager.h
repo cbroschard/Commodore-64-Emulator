@@ -66,6 +66,8 @@ class SIDManager
 
         void clearAudioBuffers();
 
+        void synchronizeAudioTiming();
+
         // Audio API
         StereoSample popStereoSample();
 

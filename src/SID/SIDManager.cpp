@@ -244,6 +244,19 @@ void SIDManager::clearAudioBuffers()
         instance.chip->clearAudioBuffer();
 }
 
+void SIDManager::synchronizeAudioTiming()
+{
+    auto* primary = getPrimarySID();
+
+    if (!primary)
+        return;
+
+    double cycleCounter = primary->getSIDCycleCounter();
+
+    for (auto& instance : sidInstances)
+        instance.chip->setSIDCycleCounter(cycleCounter);
+}
+
 SIDManager::StereoSample SIDManager::popStereoSample()
 {
     StereoSample stereoSample;
