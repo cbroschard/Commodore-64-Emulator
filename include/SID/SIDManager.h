@@ -43,6 +43,12 @@ class SIDManager
             bool muted = false;
         };
 
+        struct StereoSample
+        {
+            double left = 0.0;
+            double right = 0.0;
+        };
+
         void attachCIA1Instance(CIA1* cia1);
         void attachControlPort1Instance(ControlPort* port);
         void attachControlPort2Instance(ControlPort* port);
@@ -57,6 +63,9 @@ class SIDManager
         void reset();
 
         void tick(uint32_t cycles);
+
+        // Audio API
+        StereoSample popStereoSample();
 
         // Memory API
         uint8_t readRegister(uint16_t address);

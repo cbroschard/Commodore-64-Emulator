@@ -238,6 +238,59 @@ void SIDManager::tick(uint32_t cycles)
     }
 }
 
+SIDManager::StereoSample SIDManager::popStereoSample()
+{
+    StereoSample stereoSample;
+
+    double totalLeftGain = 0.0;
+    double totalRightGain = 0.0;
+
+    for (auto& instance : sidInstances)
+    {
+        if (!instance.config.enabled)
+            continue;
+
+        double sample = instance.chip->popSample();
+
+        if (instance.config.muted)
+            continue;
+
+        // Calculate volume
+        double calculatedVolume = instance.config.volume / 100.0;
+        sample *= calculatedVolume;
+
+        // Calculate panning
+        double calculatedPanning = instance.config.panning / 100.0;
+        double leftGain = 1.0;
+        double rightGain = 1.0;
+
+        if (calculatedPanning < 0)
+            rightGain += calculatedPanning;
+        else if (calculatedPanning > 0)
+             leftGain -= calculatedPanning;
+
+        // Add gain
+        stereoSample.left += sample * leftGain;
+        stereoSample.right += sample * rightGain;
+
+        totalLeftGain += calculatedVolume * leftGain;
+        totalRightGain += calculatedVolume * rightGain;
+    }
+
+    double normalizationFactor = std::max(totalLeftGain, totalRightGain);
+
+    if (normalizationFactor > 1.0)
+    {
+        stereoSample.left /= normalizationFactor;
+        stereoSample.right /= normalizationFactor;
+    }
+
+    stereoSample.left = std::clamp(stereoSample.left, -1.0, 1.0);
+    stereoSample.right = std::clamp(stereoSample.right, -1.0, 1.0);
+
+    return stereoSample;
+}
+
 uint8_t SIDManager::readRegister(uint16_t address)
 {
     const uint16_t normalizedAddress = normalizeAddress(address);
