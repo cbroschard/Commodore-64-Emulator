@@ -5,6 +5,7 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <iostream>
 #include "AudioOutput.h"
 #include "Bus.h"
 #include "Cartridge.h"
@@ -98,10 +99,13 @@ void ResetController::setSIDModel(const std::string& model)
 
 void ResetController::warmReset()
 {
-    const bool audioWasPaused = audioOutput_.isPaused();
+    AudioOutput::AudioLockGuard audioGuard(audioOutput_);
 
-    if (!audioWasPaused)
-        audioOutput_.pauseAudio();
+    if (!audioGuard.isLocked())
+    {
+        std::cerr << "Unable to lock audio stream!" << std::endl;
+        return;
+    }
 
     // Stop the tape if playing
     if (media_)
@@ -139,18 +143,18 @@ void ResetController::warmReset()
     cpu_.setRDY(vic_.getBA());
     cpu_.setAEC(vic_.getAEC());
 
-    if (!audioWasPaused)
-        audioOutput_.resumeAudio();
+    audioOutput_.clearQueuedAudio();
 }
 
 void ResetController::coldReset()
 {
-    const bool audioWasPaused = audioOutput_.isPaused();
+    AudioOutput::AudioLockGuard audioGuard(audioOutput_);
 
-    if (!audioWasPaused)
-        audioOutput_.pauseAudio();
-
-    sid_.reset();
+    if (!audioGuard.isLocked())
+    {
+        std::cerr << "Unable to lock audio stream!" << std::endl;
+        return;
+    }
 
     // Stop the tape if playing
     if (media_)
@@ -196,6 +200,5 @@ void ResetController::coldReset()
     cpu_.setRDY(vic_.getBA());
     cpu_.setAEC(vic_.getAEC());
 
-    if (!audioWasPaused)
-        audioOutput_.resumeAudio();
+    audioOutput_.clearQueuedAudio();
 }
