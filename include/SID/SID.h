@@ -70,6 +70,7 @@ class SID
         void tick(uint32_t cycles);
 
         double popSample();
+        double popUnderrunSample();
 
         void clearAudioBuffer();
 
@@ -179,6 +180,7 @@ class SID
         void updateCutoffFromRegisters();
         static void applyVoiceControl(Voice& voice, uint8_t oldControl, uint8_t newControl);
         void configureOscillatorSources();
+        double handleAudioUnderrun();
 
         // Potentiometer conversion
         void updatePotentiometers(uint32_t cycles);

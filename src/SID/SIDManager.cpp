@@ -264,17 +264,14 @@ SIDManager::StereoSample SIDManager::popStereoSample()
     double totalLeftGain = 0.0;
     double totalRightGain = 0.0;
 
-    int audioFramesAvailable = getAudioBufferedSamples();
-
-    if (audioFramesAvailable <= 0)
-        return stereoSample;
+    const bool frameAvailable = getAudioBufferedSamples() > 0;
 
     for (auto& instance : sidInstances)
     {
         if (!instance.config.enabled)
             continue;
 
-        double sample = instance.chip->popSample();
+        double sample = frameAvailable ? instance.chip->popSample() : instance.chip->popUnderrunSample();
 
         if (instance.config.muted)
             continue;

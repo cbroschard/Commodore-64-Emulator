@@ -904,15 +904,14 @@ double SID::popSample()
         return s;
     }
 
-    audioUnderrunCount.fetch_add(1, std::memory_order_relaxed);
+    return handleAudioUnderrun();
+}
 
-    audioWasUnderrunning = true;
+double SID::popUnderrunSample()
+{
+    audioConsumedSamples.fetch_add(1, std::memory_order_relaxed);
 
-    // Fade toward silence during starvation.
-    underrunOutputSample *= 0.995;
-
-    lastOutputSample = underrunOutputSample;
-    return underrunOutputSample;
+    return handleAudioUnderrun();
 }
 
 void SID::clearAudioBuffer()
@@ -1022,6 +1021,20 @@ void SID::configureOscillatorSources()
 
     voice3.getOscillator().setSyncSource(&voice2.getOscillator());
     voice3.getOscillator().setRingSource(&voice2.getOscillator());
+}
+
+double SID::handleAudioUnderrun()
+{
+   audioUnderrunCount.fetch_add(1, std::memory_order_relaxed);
+
+    audioWasUnderrunning = true;
+
+    // Fade toward silence during starvation.
+    underrunOutputSample *= 0.995;
+
+    lastOutputSample = underrunOutputSample;
+
+    return underrunOutputSample;
 }
 
 std::string SID::dumpRegisters(const std::string& group) const
