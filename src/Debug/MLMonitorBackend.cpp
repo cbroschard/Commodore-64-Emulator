@@ -1149,7 +1149,7 @@ MLMonitorBackend::MLMonitorBackend() :
     cass(nullptr),
     cia1(nullptr),
     cia2(nullptr),
-    comp(nullptr),
+    host(nullptr),
     cpu(nullptr),
     dataBusLatch(nullptr),
     executionHistory(nullptr),
@@ -1174,12 +1174,12 @@ MLMonitorBackend::~MLMonitorBackend() = default;
 
 void MLMonitorBackend::detachCartridge()
 {
-    if (comp) comp->setCartridgeAttached(false);
+    if (host) host->setCartridgeAttached(false);
 }
 
 bool MLMonitorBackend::getCartridgeAttached()
 {
-    if (comp) return comp->getCartridgeAttached();
+    if (host) return host->getCartridgeAttached();
     else return false;
 }
 
@@ -2653,7 +2653,7 @@ std::string MLMonitorBackend::vicDumpMemory(uint16_t address, int count) const
 
 void MLMonitorBackend::vicFFRaster(int targetRaster)
 {
-    if (!vic || !comp)
+    if (!vic || !host)
         return;
 
     const int maxRaster = vic->getMaxRasterLinesForDebug();
@@ -2662,23 +2662,23 @@ void MLMonitorBackend::vicFFRaster(int targetRaster)
         return;
 
     while (static_cast<int>(vic->getCurrentRaster()) != targetRaster)
-        comp->tickCycle();
+        host->tickCycle();
 }
 
 void MLMonitorBackend::enterMonitor()
 {
-    if (comp) comp->enterMonitor();
+    if (host) host->enterMonitor();
 }
 
 void MLMonitorBackend::coldReset()
 {
-    if (comp) comp->coldReset();
+    if (host) host->coldReset();
     else std::cerr << "Error: No Computer attached, cannot perform reset!\n";
 }
 
 void MLMonitorBackend::warmReset()
 {
-    if (comp) comp->warmReset();
+    if (host) host->warmReset();
     else std::cerr << "Error: No Computer attached, cannot perform reset!\n";
 }
 
@@ -3364,14 +3364,14 @@ void MLMonitorBackend::setPC(uint16_t value)
 
 void MLMonitorBackend::cpuStepInstruction()
 {
-    if (!cpu || !comp)
+    if (!cpu || !host)
         return;
 
     int guard = 128;
 
     do
     {
-        comp->tickCycle();
+        host->tickCycle();
     }
     while (!cpu->isAtInstructionBoundary() && --guard > 0);
 

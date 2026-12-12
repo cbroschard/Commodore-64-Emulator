@@ -28,7 +28,7 @@ class MLMonitorBackend
         inline void attachCassetteInstance(Cassette* cass) { this->cass = cass; }
         inline void attachCIA1Instance(CIA1* cia1) { this->cia1 = cia1; }
         inline void attachCIA2Instance(CIA2* cia2) { this->cia2 = cia2; }
-        inline void attachComputerInstance(Computer* comp) { this->comp = comp; }
+        inline void attachComputerInstance(Computer* host) { this->host = host; }
         inline void attachCPUInstance(CPU* cpu) { this->cpu = cpu; }
         inline void attachCPUBusInstance(CPUBus* bus) { this->bus = bus; }
         inline void attachDataBusLatchInstance(DataBusLatch* dataBusLatch) { this->dataBusLatch = dataBusLatch; }
@@ -86,7 +86,7 @@ class MLMonitorBackend
         void warmReset();
 
         // ML Monitor CPU Methods
-        inline void cpuStepCycle() { if (comp) comp->tickCycle(); }
+        inline void cpuStepCycle() { if (host) host->tickCycle(); }
         inline CPUState getCPUState() const { return cpu ? cpu->getState() : CPUState{}; }
         inline uint8_t cpuGetSR() { return cpu ? cpu->getSR() : 0; }
         inline std::string getJamMode() const { return cpu ? jamModeToString() : "CPU not attached\n"; }
@@ -352,7 +352,7 @@ class MLMonitorBackend
         Cassette* cass;
         CIA1* cia1;
         CIA2* cia2;
-        Computer* comp;
+        Computer* host;
         CPU* cpu;
         DataBusLatch* dataBusLatch;
         ExecutionHistory* executionHistory;
