@@ -30,7 +30,7 @@ std::string SIDCommand::category() const
 
 std::string SIDCommand::shortHelp() const
 {
-    return "sid       - Show SID registers, voices, filter, cutoff, or audio state";
+    return "sid       - Inspect SID configurations, registers, voices, filter, and audio state";
 }
 
 std::string SIDCommand::help() const
@@ -38,6 +38,7 @@ std::string SIDCommand::help() const
     return R"(sid - SID chip inspection commands
 
 Usage:
+    sid list            List all installed SID chips and configurations
     sid all             Dump all SID registers and runtime state
     sid voice1          Dump registers/state for Voice 1
     sid voice2          Dump registers/state for Voice 2
@@ -56,6 +57,7 @@ Description:
     configuration, preview cutoff mapping, or inspect SDL/SID audio-buffer health.
 
 Examples:
+    sid list            Display installed SID chips and stereo settings
     sid all             Show all register values
     sid voice1          Inspect ADSR/waveform/registers for Voice 1
     sid voices          Summarize the 3 voices
@@ -83,6 +85,12 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
     }
 
     const std::string& subcmd = args[1];
+
+    if (subcmd == "list")
+    {
+        std::cout << backend->dumpSIDList();
+        return;
+    }
 
     if (subcmd == "all")
     {

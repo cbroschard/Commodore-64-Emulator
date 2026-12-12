@@ -28,6 +28,7 @@
 #include "Input/Keyboard.h"
 #include "PLA.h"
 #include "REU.h"
+#include "SID/SIDController.h"
 #include "SID/SIDManager.h"
 #include "Vic.h"
 #include "Computer.h"
@@ -86,6 +87,7 @@ void DebugManager::wireBackend(Bus* c64Bus,
                               Keyboard* keyb,
                               PLA* pla,
                               REU* reu,
+                              SIDController* sidController,
                               SIDManager* sid,
                               UserPort* userPort,
                               Vic* vic)
@@ -110,6 +112,7 @@ void DebugManager::wireBackend(Bus* c64Bus,
     backend_->attachKeyboardInstance(keyb);
     backend_->attachPLAInstance(pla);
     backend_->attachREUInstance(reu);
+    backend_->attachSIDControllerInstance(sidController);
     backend_->attachSIDInstance(sid);
     backend_->attachUserPortInstance(userPort);
     backend_->attachVICInstance(vic);

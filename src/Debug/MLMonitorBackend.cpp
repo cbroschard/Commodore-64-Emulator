@@ -21,6 +21,7 @@
 #include "Printer/Printer.h"
 #include "Printer/MPS803.h"
 #include "SID/SID.h"
+#include "SID/SIDcontroller.h"
 
 static const char* cpuBusCycleTypeName(CPU::CpuBusCycleType type)
 {
@@ -1160,6 +1161,7 @@ MLMonitorBackend::MLMonitorBackend() :
     pla(nullptr),
     reu(nullptr),
     sid(nullptr),
+    sidController(nullptr),
     swiftLink(nullptr),
     turbo232(nullptr),
     userPort(nullptr),
@@ -3262,6 +3264,63 @@ std::string MLMonitorBackend::dumpSIDCutoffTable() const
 {
     auto* chip = getPrimarySID();
     return chip ? chip->dumpCutoffTable() : "SID not attached\n";
+}
+
+std::string MLMonitorBackend::dumpSIDList() const
+{
+    if (!sid)
+        return "SID Manager not attached\n";
+
+    std::ostringstream out;
+    const auto configs = sid->getSIDConfigs();
+
+    out << "INSTALLED SID CHIPS\n";
+    out << "-------------------------------------------------------------\n";
+
+    out << std::left
+        << std::setw(4) << "ID"
+        << std::setw(9) << "ADDRESS"
+        << std::setw(9) << "MODEL"
+        << std::setw(9) << "ENABLED"
+        << std::setw(8) << "VOLUME"
+        << std::setw(6) << "PAN"
+        << "MUTED\n";
+
+    out << "-------------------------------------------------------------\n";
+
+    for (const auto& config : configs)
+    {
+        // Format the hexadecimal base address.
+        std::ostringstream address;
+
+        address << "$"
+                << std::hex
+                << std::uppercase
+                << std::setw(4)
+                << std::setfill('0')
+                << config.baseAddress;
+
+        // Format the volume percentage.
+        const std::string volume =
+            std::to_string(static_cast<int>(config.volume)) + "%";
+
+        // Output the SID configuration.
+        out << std::left
+            << std::setw(4) << static_cast<int>(config.id)
+            << std::setw(9) << address.str()
+            << std::setw(9) << (config.model == SIDModel::MOS6581
+                               ? "MOS6581" : "MOS8580")
+            << std::setw(9) << (config.enabled ? "YES" : "NO")
+            << std::setw(8) << volume
+            << std::setw(6) << static_cast<int>(config.panning)
+            << (config.muted ? "YES" : "NO")
+            << "\n";
+    }
+
+    out << "-------------------------------------------------------------\n";
+    out << "Total installed: " << configs.size() << " / 8\n";
+
+    return out.str();
 }
 
 void MLMonitorBackend::resetSIDAudioStats()

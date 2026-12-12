@@ -87,6 +87,7 @@ class SIDManager
         SID* getPrimarySID();
         const SID* getPrimarySID() const;
         const SIDConfig* getSIDConfig(uint8_t id) const;
+        std::vector<SIDConfig> getSIDConfigs() const;
 
         inline std::size_t getSIDCount() const { return sidInstances.size(); }
 

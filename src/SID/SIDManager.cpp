@@ -605,6 +605,17 @@ const SIDManager::SIDConfig* SIDManager::getSIDConfig(uint8_t id) const
     return nullptr;
 }
 
+std::vector<SIDManager::SIDConfig> SIDManager::getSIDConfigs() const
+{
+    std::vector<SIDConfig> configList;
+    configList.reserve(sidInstances.size());
+
+    for (const auto& instance : sidInstances)
+        configList.push_back(instance.config);
+
+    return configList;
+}
+
 uint16_t SIDManager::normalizeAddress(uint16_t address) const
 {
     return (address & (SID_REGISTER_COUNT - 1)) + PRIMARY_SID_ADDRESS;

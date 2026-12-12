@@ -14,6 +14,7 @@
 
 class InputManager;
 class Printer;
+class SIDController;
 
 class MLMonitorBackend
 {
@@ -40,6 +41,7 @@ class MLMonitorBackend
         inline void attachPLAInstance(PLA* pla) { this->pla = pla; }
         inline void attachREUInstance(REU* reu) { this->reu = reu; }
         inline void attachSIDInstance(SIDManager* sid) { this->sid = sid; }
+        inline void attachSIDControllerInstance(SIDController* sidController) { this->sidController = sidController; }
         inline void attachSwiftLinkInstance(SwiftLink* swiftLink) { this->swiftLink = swiftLink; }
         inline void attachTurbo232Instance(Turbo232* turbo232) { this->turbo232 = turbo232; }
         inline void attachUserPortInstance(UserPort* userPort) { this->userPort = userPort; }
@@ -287,6 +289,7 @@ class MLMonitorBackend
         std::string dumpSIDPot() const;
         std::string dumpSIDAudio() const;
         std::string dumpSIDCutoffTable() const;
+        std::string dumpSIDList() const;
         void resetSIDAudioStats();
 
         // ML Monitor SwiftLink
@@ -357,6 +360,7 @@ class MLMonitorBackend
         PLA* pla;
         REU* reu;
         SIDManager* sid;
+        SIDController* sidController;
         SwiftLink* swiftLink;
         Turbo232* turbo232;
         UserPort* userPort;

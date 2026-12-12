@@ -29,7 +29,8 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                    components.cia2.get(), components.cpu.get(), components.bus.get(), components.dataBus.get(),
                                    components.executionHistory.get(), components.iecBus.get(), components.ieee488Bus.get(),
                                    components.inputMgr.get(), components.irq.get(), components.keyb.get(), components.pla.get(),
-                                   components.reu.get(), components.sid.get(), components.userPort.get(), components.vic.get());
+                                   components.reu.get(), components.sidController.get(), components.sid.get(),
+                                   components.userPort.get(), components.vic.get());
 
     components.debug->wireTrace(components.cpu.get());
 
