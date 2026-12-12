@@ -16,7 +16,26 @@ class AudioOutput
 {
     public:
         AudioOutput();
-        virtual ~AudioOutput();
+        ~AudioOutput();
+
+        class AudioLockGuard
+        {
+            public:
+                AudioLockGuard(AudioOutput& audioOutput);
+                ~AudioLockGuard();
+
+                AudioLockGuard(const AudioLockGuard&) = delete;
+                AudioLockGuard& operator=(const AudioLockGuard&) = delete;
+
+                AudioLockGuard(AudioLockGuard&&) = delete;
+                AudioLockGuard& operator=(AudioLockGuard&&) = delete;
+
+                inline bool isLocked() const { return locked; }
+
+            private:
+                AudioOutput& audioOutput;
+                bool locked;
+        };
 
         AudioOutput(const AudioOutput&) = delete;
         AudioOutput& operator=(const AudioOutput&) = delete;

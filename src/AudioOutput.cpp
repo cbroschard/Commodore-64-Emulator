@@ -49,6 +49,19 @@ AudioOutput::~AudioOutput()
     stopAudio();
 }
 
+AudioOutput::AudioLockGuard::AudioLockGuard(AudioOutput& audioOutput) :
+    audioOutput(audioOutput),
+    locked(audioOutput.lockAudio())
+{
+
+}
+
+AudioOutput::AudioLockGuard::~AudioLockGuard()
+{
+    if (locked)
+        audioOutput.unlockAudio();
+}
+
 void AudioOutput::fillAudioBuffer(Uint8* outputBuffer, int len)
 {
     if (!outputBuffer || len <= 0)
