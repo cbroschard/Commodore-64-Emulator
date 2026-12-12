@@ -156,18 +156,15 @@ void AudioOutput::fillAudioBuffer(Uint8* outputBuffer, int len)
 
     for (int i = 0; i < numSamplesPerChannel; ++i)
     {
-        double s = 0.0;
-        auto* chip = sid ? sid->getPrimarySID() : nullptr;
+        SIDManager::StereoSample stereoSample{};
 
-        if (chip)
-            s = chip->popSample();
+        if (sid)
+            stereoSample = sid->popStereoSample();
 
-        if (s > 1.0) s = 1.0;
-        else if (s < -1.0) s = -1.0;
+        const auto leftSample = static_cast<Sint16>(stereoSample.left * 32767.0);
+        const auto rightSample = static_cast<Sint16>(stereoSample.right * 32767.0);
 
-        const auto sample16 = static_cast<Sint16>(s * 32767.0);
-
-        buffer[i * CHANNELS + 0] = sample16;
-        buffer[i * CHANNELS + 1] = sample16;
+        buffer[i * CHANNELS + 0] = leftSample;
+        buffer[i * CHANNELS + 1] = rightSample;
     }
 }
