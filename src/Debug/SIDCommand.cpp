@@ -30,41 +30,83 @@ std::string SIDCommand::category() const
 
 std::string SIDCommand::shortHelp() const
 {
-    return "sid       - Inspect SID configurations, registers, voices, filter, and audio state";
+    return "sid       - Manage SID chips, inspect registers, and diagnose audio";
 }
 
 std::string SIDCommand::help() const
 {
-    return R"(sid - SID chip inspection commands
+    return R"(sid - SID chip management and inspection commands
 
 Usage:
-    sid list            List all installed SID chips and configurations
-    sid all             Dump all SID registers and runtime state
-    sid voice1          Dump registers/state for Voice 1
-    sid voice2          Dump registers/state for Voice 2
-    sid voice3          Dump registers/state for Voice 3
-    sid voices          Dump summary of all 3 voices
-    sid filter          Dump filter and volume registers
-    sid pot             Dump POTX/POTY values and conversion state
-    sid cutoff          Show model-specific cutoff mapping table
-    sid audio           Dump SID audio queue / underrun health
-    sid audio reset     Reset SID audio underrun/stat counters
-    sid help            Show this help page
+
+    SID Management:
+        sid list                            List all installed SID chips and configurations
+        sid add <id> <address> <6581|8580>  Install an additional SID chip
+        sid remove <id>                     Remove SID chip by ID
+
+    SID Inspection:
+        sid all                             Dump all SID registers and runtime state
+        sid voice1                          Dump registers/state for Voice 1
+        sid voice2                          Dump registers/state for Voice 2
+        sid voice3                          Dump registers/state for Voice 3
+        sid voices                          Dump summary of all three voices
+        sid filter                          Dump filter and volume registers
+        sid pot                             Dump POTX/POTY values and conversion state
+        sid cutoff                          Show model-specific cutoff mapping table
+
+    Audio Diagnostics:
+        sid audio                           Display audio buffer and underrun statistics
+        sid audio reset                     Reset audio statistics and underrun counters
+
+    General:
+        sid help                            Show this help page
 
 Description:
-    The 'sid' command lets you inspect the current state of the SID sound chip.
-    You can view all registers, inspect individual voices, check filter
-    configuration, preview cutoff mapping, or inspect SDL/SID audio-buffer health.
+    The 'sid' command provides management, inspection, and diagnostic
+    capabilities for the emulated SID sound chips.
+
+    Up to eight SID chips may be installed simultaneously, including
+    the primary SID located at $D400.
+
+    The primary SID uses ID 0 and cannot be added or removed.
+    Additional SID chips use IDs 1 through 7.
+
+    Supported SID Models:
+        6581                                MOS6581
+        8580                                MOS8580
+
+    Supported SID Base Address Ranges:
+        $D400-$D7E0                         Standard SID address space
+        $DE00-$DEE0                         Expansion I/O 1
+        $DF00-$DFE0                         Expansion I/O 2
+
+    Additional SID addresses must be available and aligned to a
+    32-byte register boundary.
+
+    SID inspection and audio diagnostic commands currently target
+    the primary SID.
 
 Examples:
-    sid list            Display installed SID chips and stereo settings
-    sid all             Show all register values
-    sid voice1          Inspect ADSR/waveform/registers for Voice 1
-    sid voices          Summarize the 3 voices
-    sid filter          Inspect filter cutoff/resonance and volume control
-    sid cutoff          Preview model-specific cutoff mapping table
-    sid audio           Dump SID audio queue / underrun health
-    sid audio reset     Reset SID audio underrun/stat counters
+
+    SID Management:
+        sid list                            Display installed SID configurations
+        sid add 1 D420 8580                 Install a secondary MOS8580 SID
+        sid add 2 D440 6581                 Install an additional MOS6581 SID
+        sid remove 1                        Remove SID chip with id 1
+
+    SID Inspection:
+        sid all                             Show all primary SID register values
+        sid voice1                          Inspect Voice 1 ADSR and waveform
+        sid voice2                          Inspect Voice 2 ADSR and waveform
+        sid voice3                          Inspect Voice 3 ADSR and waveform
+        sid voices                          Summarize all three voices
+        sid filter                          Inspect filter and volume control
+        sid pot                             Inspect potentiometer state
+        sid cutoff                          Preview model-specific cutoff mapping
+
+    Audio Diagnostics:
+        sid audio                           Display audio buffer and underrun statistics
+        sid audio reset                     Reset audio statistics and underrun counters
 )";
 }
 
@@ -89,6 +131,92 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
     if (subcmd == "list")
     {
         std::cout << backend->dumpSIDList();
+        return;
+    }
+
+    if (subcmd == "add")
+    {
+        if (args.size() != 5)
+        {
+            std::cout << "Usage: sid add <id> <address> <6581|8580>\n";
+            return;
+        }
+
+        try
+        {
+            std::size_t pos = 0;
+            const int id = std::stoi(args[2], &pos, 10);
+
+            if (pos != args[2].size() || id < 1 || id > 7)
+            {
+                std::cout << "Error: ID must be between 1 and 7\n";
+                return;
+            }
+
+            const uint16_t address = parseAddress(args[3]);
+
+            SIDModel model;
+
+            if (args[4] == "6581")
+                model = SIDModel::MOS6581;
+            else if (args[4] == "8580")
+                model = SIDModel::MOS8580;
+            else
+            {
+                std::cerr << "Error: Model must be 6581 or 8580\n";
+                return;
+            }
+
+            if (!backend->addSID(static_cast<uint8_t>(id), address, model))
+            {
+                std::cout << "Error: Unable to add SID. Check ID, address, and installed SID count.\n";
+                return;
+            }
+
+            std::cout << "SID " << id << " successfully added.\n";
+        }
+        catch (const std::exception&)
+        {
+            std::cout << "Error: Invalid SID arguments\n";
+            std::cout << "Usage: sid add <id> <address> <6581|8580>\n";
+        }
+
+        return;
+    }
+
+    if (subcmd == "remove")
+    {
+        if (args.size() != 3)
+        {
+            std::cout << "Usage: sid remove <id>\n";
+            return;
+        }
+
+        try
+        {
+            std::size_t pos = 0;
+            const int id = std::stoi(args[2], &pos, 10);
+
+            if (pos != args[2].size() || id < 1 || id > 7)
+            {
+                std::cout << "Error: ID must be between 1 and 7\n";
+                return;
+            }
+
+            if (!backend->removeSID(static_cast<uint8_t>(id)))
+            {
+                std::cout << "Error: Unable to remove SID " << id << ".\n";
+                return;
+            }
+
+            std::cout << "SID " << id << " successfully removed.\n";
+        }
+        catch (const std::exception&)
+        {
+            std::cout << "Error: Invalid SID arguments\n";
+            std::cout << "Usage: sid remove <id>\n";
+        }
+
         return;
     }
 
