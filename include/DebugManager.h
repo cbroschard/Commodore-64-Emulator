@@ -56,7 +56,7 @@ class DebugManager
         void closeMonitor();
 
         void wireBackend(Bus* c64Bus,
-                         Computer* computer,
+                         Computer* host,
                          Cartridge* cart,
                          Cassette* cass,
                          CIA1* cia1,

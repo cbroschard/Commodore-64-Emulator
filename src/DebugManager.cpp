@@ -71,7 +71,7 @@ void DebugManager::closeMonitor()
 }
 
 void DebugManager::wireBackend(Bus* c64Bus,
-                              Computer* computer,
+                              Computer* host,
                               Cartridge* cart,
                               Cassette* cass,
                               CIA1* cia1,
@@ -101,7 +101,7 @@ void DebugManager::wireBackend(Bus* c64Bus,
     backend_->attachCassetteInstance(cass);
     backend_->attachCIA1Instance(cia1);
     backend_->attachCIA2Instance(cia2);
-    backend_->attachComputerInstance(computer);
+    backend_->attachComputerInstance(host);
     backend_->attachCPUInstance(cpu);
     backend_->attachDataBusLatchInstance(dataBus);
     backend_->attachExecutionHistoryInstance(executionHistory);
