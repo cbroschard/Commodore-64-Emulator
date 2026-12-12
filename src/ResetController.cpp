@@ -68,6 +68,14 @@ ResetController::ResetController(
 
 void ResetController::setVideoMode(const std::string& mode)
 {
+    AudioOutput::AudioLockGuard audioGuard(audioOutput_);
+
+    if (!audioGuard.isLocked())
+    {
+        std::cerr << "Unable to lock audio stream!" << std::endl;
+        return;
+    }
+
     if (mode == "PAL" || mode == "pal")
     {
         videoMode_ = VideoMode::PAL;
@@ -85,16 +93,31 @@ void ResetController::setVideoMode(const std::string& mode)
     cia1_.setMode(videoMode_);
     cia2_.setMode(videoMode_);
     if (media_) media_->setVideoMode(videoMode_);
+
+    sid_.clearAudioBuffers();
+    sid_.synchronizeAudioTiming();
+    audioOutput_.clearQueuedAudio();
 }
 
 void ResetController::setSIDModel(const std::string& model)
 {
+    AudioOutput::AudioLockGuard audioGuard(audioOutput_);
+
+    if (!audioGuard.isLocked())
+    {
+        std::cerr << "Unable to lock audio stream!" << std::endl;
+        return;
+    }
+
     if (model == "8580" || model == "MOS8580")
         sidModel_ = SIDModel::MOS8580;
     else
         sidModel_ = SIDModel::MOS6581;
 
     sid_.setSIDModel(0, sidModel_);
+
+    sid_.clearAudioBuffers();
+    audioOutput_.clearQueuedAudio();
 }
 
 void ResetController::warmReset()
