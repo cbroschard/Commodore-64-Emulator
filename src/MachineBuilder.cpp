@@ -154,11 +154,9 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                       components.inputMgr.get(), runtime.uiPaused, runtime.running,
                                                       [host](const std::string& p) { host->saveStateToFile(p); },
                                                       [host](const std::string& p) { host->loadStateFromFile(p); }, [host]() { host->warmReset(); },
-                                                      [host]() { host->coldReset(); }, [host](const std::string& model) { host->setSIDModel(model); },
-                                                      [host](const std::string& mode) { host->setVideoMode(mode); },
+                                                      [host]() { host->coldReset(); }, [host](const std::string& mode) { host->setVideoMode(mode); },
                                                       [host]() { host->enterMonitor(); },
                                                       [&videoMode = runtime.videoMode]() -> bool { return videoMode == VideoMode::PAL; },
-                                                      [&sidModel = runtime.sidModel]() -> bool { return sidModel == SIDModel::MOS8580; },
                                                       [&components]() -> bool
                                                       {
                                                           return components.debug && components.debug->monitorController().isOpen();

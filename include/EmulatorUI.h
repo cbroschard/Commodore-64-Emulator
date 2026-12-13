@@ -199,7 +199,6 @@ class EmulatorUI
 
             bool paused                         = false;
             bool pal                            = true;
-            bool sid8580                        = true;
 
             bool t64Attached                    = false;
             size_t selectedT64Entry             = 0;

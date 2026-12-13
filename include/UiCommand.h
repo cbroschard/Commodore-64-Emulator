@@ -109,8 +109,6 @@ struct UiCommand
         SetActiveMousePort,
         SetMouseSensitivity,
 
-        SetMOS6581,
-        SetMOS8580,
         SetSIDMuted,
         SetSIDVolume,
         SetSIDPanning,
