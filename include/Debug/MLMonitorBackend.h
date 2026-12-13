@@ -295,6 +295,7 @@ class MLMonitorBackend
         bool addSID(uint8_t id, uint16_t address, SIDModel model);
         bool removeSID(uint8_t id);
         bool setSIDEnabled(uint8_t id, bool enabled);
+        bool setSIDModel(uint8_t id, SIDModel model);
         void resetSIDAudioStats();
 
         // ML Monitor SID helpers

@@ -45,6 +45,7 @@ Usage:
         sid remove <id>                     Remove SID chip by ID
         sid enable <id>                     Enable an installed SID chip
         sid disable <id>                    Disable an installed SID chip
+        sid model <id> <6581|8580>          Change the model of an installed SID chip
 
     SID Inspection:
         sid all                             Dump all SID registers and runtime state
@@ -85,6 +86,13 @@ Description:
         6581                                MOS6581
         8580                                MOS8580
 
+    The model of any installed SID chip, including the primary
+    SID (ID 0), can be changed at runtime without removing or
+    reinstalling the chip.
+
+    Model changes preserve the SID's assigned address, enabled
+    state, volume, panning, and mute configuration.
+
     Supported SID Base Address Ranges:
         $D400-$D7E0                         Standard SID address space
         $DE00-$DEE0                         Expansion I/O 1
@@ -98,13 +106,16 @@ Description:
 
 Examples:
 
-    SID Management:
+     SID Management:
         sid list                            Display installed SID configurations
         sid add 1 D420 8580                 Install a secondary MOS8580 SID
         sid add 2 D440 6581                 Install an additional MOS6581 SID
-        sid remove 1                        Remove SID chip with id 1
+        sid remove 1                        Remove SID chip with ID 1
         sid enable 2                        Enable SID chip with ID 2
         sid disable 2                       Disable SID chip with ID 2
+        sid model 0 8580                    Change primary SID to MOS8580
+        sid model 0 6581                    Change primary SID to MOS6581
+        sid model 2 8580                    Change SID 2 to MOS8580
 
     SID Inspection:
         sid all                             Show all primary SID register values
@@ -146,7 +157,7 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
         return;
     }
 
-    if (subcmd == "add")
+    else if (subcmd == "add")
     {
         if (args.size() != 5)
         {
@@ -196,7 +207,7 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
         return;
     }
 
-    if (subcmd == "remove")
+    else if (subcmd == "remove")
     {
         if (args.size() != 3)
         {
@@ -232,7 +243,7 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
         return;
     }
 
-    if (subcmd == "enable" || subcmd == "disable")
+    else if (subcmd == "enable" || subcmd == "disable")
     {
         if (args.size() != 3)
         {
@@ -275,55 +286,104 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
         return;
     }
 
-    if (subcmd == "all")
+    else if (subcmd == "model")
+    {
+        if (args.size() != 4)
+        {
+            std::cout << "Usage: sid model <id> <6581|8580>\n";
+            return;
+        }
+        try
+        {
+            std::size_t pos = 0;
+            const int id = std::stoi(args[2], &pos, 10);
+
+            if (pos != args[2].size() || id < 0 || id > 7)
+            {
+                std::cout << "Error: ID must be between 0 and 7\n";
+                return;
+            }
+
+            if (!backend->isSIDInstalled(static_cast<uint8_t>(id)))
+            {
+                std::cout << "Error: SID " << id << " is not installed.\n";
+                return;
+            }
+
+            if (args[3] != "6581" && args[3] != "8580")
+            {
+                std::cout << "Error: Model must be either 6581 or 8580\n";
+                return;
+            }
+
+            const SIDModel model = (args[3] == "6581") ? SIDModel::MOS6581 : SIDModel::MOS8580;
+
+            if (!backend->setSIDModel(static_cast<uint8_t>(id), model))
+            {
+                std::cerr << "Error: Unable to set model MOS" << args[3] << " on SID " << id << ".\n";
+                return;
+            }
+
+            std::cout << "SID " << id << " model successfully changed to MOS" << args[3] << ".\n";
+        }
+        catch (const std::exception&)
+        {
+            std::cout << "Error: Invalid SID arguments\n";
+            std::cout << "Usage: sid model <id> <6581|8580>\n";
+        }
+
+        return;
+    }
+
+    else if (subcmd == "all")
     {
         std::cout << backend->dumpSIDRegs();
         return;
     }
 
-    if (subcmd == "voice1")
+    else if (subcmd == "voice1")
     {
         std::cout << backend->dumpSIDVoice1();
         return;
     }
 
-    if (subcmd == "voice2")
+    else if (subcmd == "voice2")
     {
         std::cout << backend->dumpSIDVoice2();
         return;
     }
 
-    if (subcmd == "voice3")
+    else if (subcmd == "voice3")
     {
         std::cout << backend->dumpSIDVoice3();
         return;
     }
 
-    if (subcmd == "voices")
+    else if (subcmd == "voices")
     {
         std::cout << backend->dumpSIDVoices();
         return;
     }
 
-    if (subcmd == "filter")
+    else if (subcmd == "filter")
     {
         std::cout << backend->dumpSIDFilter();
         return;
     }
 
-    if (subcmd == "pot")
+    else if (subcmd == "pot")
     {
         std::cout << backend->dumpSIDPot();
         return;
     }
 
-    if (subcmd == "cutoff")
+    else if (subcmd == "cutoff")
     {
         std::cout << backend->dumpSIDCutoffTable();
         return;
     }
 
-    if (subcmd == "audio")
+    else if (subcmd == "audio")
     {
         if (args.size() >= 3)
         {

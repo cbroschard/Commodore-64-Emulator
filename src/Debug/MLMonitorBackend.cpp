@@ -3353,6 +3353,14 @@ bool MLMonitorBackend::setSIDEnabled(uint8_t id, bool enabled)
     return sidController->setSIDEnabled(id, enabled);
 }
 
+bool MLMonitorBackend::setSIDModel(uint8_t id, SIDModel model)
+{
+    if (!host)
+        return false;
+
+    return host->setSIDModel(id, model);
+}
+
 void MLMonitorBackend::resetSIDAudioStats()
 {
     auto* chip = getPrimarySID();
