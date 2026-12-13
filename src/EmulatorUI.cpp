@@ -1373,9 +1373,71 @@ void EmulatorUI::installMenu(const MediaViewState& v)
                 {
                     ImGui::PushID(static_cast<int>(sid.id));
 
-                    ImGui::Text("SID %d - $%04X",
-                                static_cast<int>(sid.id),
-                                static_cast<unsigned int>(sid.baseAddress));
+                    ImGui::Text("SID %d - $%04X", static_cast<int>(sid.id), static_cast<unsigned int>(sid.baseAddress));
+
+                    char currentAddress[8];
+
+                    std::snprintf(currentAddress, sizeof(currentAddress), "$%04X", static_cast<unsigned int>(sid.baseAddress));
+
+                    ImGui::BeginDisabled(sid.id == 0);
+
+                    ImGui::SetNextItemWidth(150.0f);
+
+                    if (ImGui::BeginCombo("Address", currentAddress))
+                    {
+                        auto drawAddressRange = [&](uint16_t start, uint16_t end)
+                        {
+                            for (uint16_t address = start; address <= end; address += 0x20)
+                            {
+                                bool occupied = false;
+
+                                for (const auto& other : v.sidConfigs)
+                                {
+                                    if (other.id != sid.id && other.baseAddress == address)
+                                    {
+                                        occupied = true;
+                                        break;
+                                    }
+                                }
+
+                                if (occupied)
+                                    continue;
+
+                                char label[8];
+
+                                std::snprintf(label, sizeof(label), "$%04X", static_cast<unsigned int>(address));
+
+                                const bool selected = (sid.baseAddress == address);
+
+                                if (ImGui::Selectable(label, selected) && !selected)
+                                {
+                                    std::lock_guard<std::mutex> lock(outMutex_);
+
+                                    UiCommand c;
+
+                                    c.type = UiCommand::Type::SetSIDAddress;
+                                    c.sidId = sid.id;
+                                    c.sidBaseAddress = address;
+
+                                    out_.push_back(std::move(c));
+                                }
+
+                                if (selected)
+                                    ImGui::SetItemDefaultFocus();
+                            }
+                        };
+
+                        drawAddressRange(0xD420, 0xD7E0);
+                        drawAddressRange(0xDE00, 0xDEE0);
+                        drawAddressRange(0xDF00, 0xDFE0);
+
+                        ImGui::EndCombo();
+                    }
+
+                    ImGui::EndDisabled();
+
+                    if (sid.id == 0 && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                        ImGui::SetTooltip("The primary SID is permanently mapped to $D400.");
 
                     int model = sid.sid8580 ? 1 : 0;
 

@@ -37,7 +37,8 @@ UIBridge::UIBridge(EmulatorUI& ui,
                    UIBridge::SetSIDVolumeFn setSIDVolume,
                    UIBridge::SetSIDPanningFn setSIDPanning,
                    UIBridge::SetSIDEnabledFn setSIDEnabled,
-                   UIBridge::SetSIDModelFn setSIDChipModel)
+                   UIBridge::SetSIDModelFn setSIDChipModel,
+                   UIBridge::SetSIDAddressFn setSIDAddress)
     : ui_(ui),
       expansionManager_(expansionManager),
       media_(media),
@@ -59,6 +60,7 @@ UIBridge::UIBridge(EmulatorUI& ui,
       setSIDPanning_(std::move(setSIDPanning)),
       setSIDEnabled_(std::move(setSIDEnabled)),
       setSIDChipModel_(std::move(setSIDChipModel)),
+      setSIDAddress_(std::move(setSIDAddress)),
       manualPaused_(false),
       dialogPaused_(false),
       isMonitorOpen_(std::move(isMonitorOpen))
@@ -848,6 +850,11 @@ void UIBridge::processCommands()
             case UiCommand::Type::SetSIDModel:
                 if (setSIDChipModel_)
                     setSIDChipModel_(cmd.sidId, cmd.sid8580);
+                break;
+
+            case UiCommand::Type::SetSIDAddress:
+                if (setSIDAddress_)
+                    setSIDAddress_(cmd.sidId, cmd.sidBaseAddress);
                 break;
 
             case UiCommand::Type::SetREU:

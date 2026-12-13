@@ -208,6 +208,10 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                           [host](uint8_t id, bool sid8580) -> bool
                                                           {
                                                               return host->setSIDModel(id, sid8580 ? SIDModel::MOS8580 : SIDModel::MOS6581);
+                                                          },
+                                                          [host](uint8_t id, uint16_t address) -> bool
+                                                          {
+                                                              return host->setSIDAddress(id, address);
                                                           });
 
     components.stateMgr = std::make_unique<StateManager>(components, runtime);
