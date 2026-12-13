@@ -43,23 +43,34 @@ uint16_t parseAddress(const std::string& arg)
 uint32_t parseAddress32(const std::string& arg)
 {
     if (arg.empty())
-        throw std::runtime_error("Invalid address format: empty");
+        throw std::invalid_argument("Empty address");
 
-    unsigned long value = 0;
+    std::string value = arg;
+    int base = 10;
 
-    if (arg[0] == '$')
-        value = std::stoul(arg.substr(1), nullptr, 16);
-    else if (arg.rfind("0x", 0) == 0 || arg.rfind("0X", 0) == 0)
-        value = std::stoul(arg.substr(2), nullptr, 16);
-    else if (arg.find_first_of("ABCDEFabcdef") != std::string::npos)
-        value = std::stoul(arg, nullptr, 16);
-    else
-        value = std::stoul(arg, nullptr, 10);
+    if (value[0] == '$')
+    {
+        value.erase(0, 1);
+        base = 16;
+    }
+    else if (value.rfind("0x", 0) == 0 || value.rfind("0X", 0) == 0)
+    {
+        value.erase(0, 2);
+        base = 16;
+    }
+    else if (value.find_first_of("ABCDEFabcdef") != std::string::npos)
+        base = 16;
 
-    if (value > 0xFFFFFFul)
-        throw std::runtime_error("REU address out of range");
+    if (value.empty() || value.find_first_not_of(base == 16 ? "0123456789ABCDEFabcdef" : "0123456789") != std::string::npos)
+        throw std::invalid_argument("Invalid address format");
 
-    return static_cast<uint32_t>(value);
+    std::size_t pos = 0;
+    const unsigned long address = std::stoul(value, &pos, base);
+
+    if (pos != value.size() || address > 0xFFFFFFul)
+        throw std::out_of_range("REU address out of range");
+
+    return static_cast<uint32_t>(address);
 }
 
 std::string hex2(uint8_t value)
