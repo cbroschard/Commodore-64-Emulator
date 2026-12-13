@@ -112,6 +112,7 @@ struct UiCommand
         SetMOS6581,
         SetMOS8580,
         SetSIDMuted,
+        SetSIDVolume,
 
         SetREU,
 
@@ -160,6 +161,7 @@ struct UiCommand
     // SID configuration
     uint8_t sidId                   = 0;
     bool sidMuted                   = false;
+    uint8_t sidVolume               = 100;
 
     // Mouse configuration
     int mousePort                   = 0;

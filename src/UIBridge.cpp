@@ -33,7 +33,8 @@ UIBridge::UIBridge(EmulatorUI& ui,
                    UIBridge::BoolFn is8580,
                    UIBridge::BoolFn isMonitorOpen,
                    UIBridge::SIDConfigsFn getSIDConfigs,
-                   UIBridge::SetSIDMutedFn setSIDMuted)
+                   UIBridge::SetSIDMutedFn setSIDMuted,
+                   UIBridge::SetSIDVolumeFn setSIDVolume)
     : ui_(ui),
       expansionManager_(expansionManager),
       media_(media),
@@ -51,6 +52,7 @@ UIBridge::UIBridge(EmulatorUI& ui,
       is8580_(std::move(is8580)),
       getSIDConfigs_(std::move(getSIDConfigs)),
       setSIDMuted_(std::move(setSIDMuted)),
+      setSIDVolume_(std::move(setSIDVolume)),
       manualPaused_(false),
       dialogPaused_(false),
       isMonitorOpen_(std::move(isMonitorOpen))
@@ -820,6 +822,11 @@ void UIBridge::processCommands()
             case UiCommand::Type::SetSIDMuted:
                 if (setSIDMuted_)
                     setSIDMuted_(cmd.sidId, cmd.sidMuted);
+                break;
+
+            case UiCommand::Type::SetSIDVolume:
+                if (setSIDVolume_)
+                    setSIDVolume_(cmd.sidId, cmd.sidVolume);
                 break;
 
             case UiCommand::Type::SetREU:

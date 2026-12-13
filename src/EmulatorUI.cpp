@@ -1379,7 +1379,24 @@ void EmulatorUI::installMenu(const MediaViewState& v)
 
                     ImGui::Text("Model: %s", sid.sid8580 ? "MOS8580" : "MOS6581");
                     ImGui::Text("Enabled: %s", sid.enabled ? "Yes" : "No");
-                    ImGui::Text("Volume: %d%%", static_cast<int>(sid.volume));
+
+                    int volume = static_cast<int>(sid.volume);
+
+                    ImGui::SetNextItemWidth(150.0f);
+
+                    if (ImGui::SliderInt("Volume", &volume, 0, 100, "%d%%"))
+                    {
+                        std::lock_guard<std::mutex> lock(outMutex_);
+
+                        UiCommand c;
+
+                        c.type = UiCommand::Type::SetSIDVolume;
+                        c.sidId = sid.id;
+                        c.sidVolume = static_cast<uint8_t>(volume);
+
+                        out_.push_back(std::move(c));
+                    }
+
                     ImGui::Text("Panning: %d", static_cast<int>(sid.panning));
                     ImGui::Text("Muted: %s", sid.muted ? "Yes" : "No");
 

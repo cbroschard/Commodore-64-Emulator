@@ -192,6 +192,10 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                           [host](uint8_t id, bool muted) -> bool
                                                           {
                                                               return host->setSIDMuted(id, muted);
+                                                          },
+                                                          [host](uint8_t id, uint8_t volume) -> bool
+                                                          {
+                                                              return host->setSIDVolume(id, volume);
                                                           });
 
     components.stateMgr = std::make_unique<StateManager>(components, runtime);
