@@ -8,17 +8,35 @@
 #include <array>
 #include <boost/program_options.hpp>
 #include <cctype>
+#include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <system_error>
 #include "SID/SIDConfiguration.h"
 
 bool SIDConfiguration::save(const std::string& filename, const std::vector<SIDManager::SIDConfig>& configs)
 {
-    std::ofstream file(filename);
+    namespace fs = std::filesystem;
+
+    const fs::path targetPath(filename);
+    fs::path tempPath = targetPath;
+
+    tempPath += ".tmp";
+
+    std::error_code ec;
+
+    // Write to a temporary file first.
+    std::ofstream file(tempPath, std::ios::out | std::ios::trunc);
 
     if (!file.is_open())
+    {
+        std::cerr
+            << "[SIDConfiguration] Unable to open temporary file: "
+            << tempPath << '\n';
+
         return false;
+    }
 
     for (const auto& config : configs)
     {
@@ -40,7 +58,9 @@ bool SIDConfiguration::save(const std::string& filename, const std::vector<SIDMa
              << std::dec
              << '\n';
 
-        file << "Enabled=" << config.enabled << '\n';
+        file << "Enabled="
+             << config.enabled
+             << '\n';
 
         file << "Volume="
              << static_cast<int>(config.volume)
@@ -50,14 +70,45 @@ bool SIDConfiguration::save(const std::string& filename, const std::vector<SIDMa
              << static_cast<int>(config.panning)
              << '\n';
 
-        file << "Muted=" << config.muted << '\n';
+        file << "Muted="
+             << config.muted
+             << '\n';
 
         file << '\n';
     }
 
+    file.flush();
     file.close();
 
-    return !file.fail();
+    // Ensure writing completed successfully.
+    if (file.fail())
+    {
+        std::cerr
+            << "[SIDConfiguration] Failed to write: "
+            << tempPath << '\n';
+
+        fs::remove(tempPath, ec);
+
+        return false;
+    }
+
+    // Replace the original configuration.
+    fs::rename(tempPath, targetPath, ec);
+
+    if (ec)
+    {
+        std::cerr
+            << "[SIDConfiguration] Unable to replace configuration: "
+            << ec.message() << '\n';
+
+        std::error_code cleanupError;
+
+        fs::remove(tempPath, cleanupError);
+
+        return false;
+    }
+
+    return true;
 }
 
 bool SIDConfiguration::load(const std::string& filename, std::vector<SIDManager::SIDConfig>& configs)
