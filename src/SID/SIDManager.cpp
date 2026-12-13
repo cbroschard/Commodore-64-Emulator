@@ -350,6 +350,9 @@ uint8_t SIDManager::peekRegister(uint16_t address) const
 
 bool SIDManager::addSID(const SIDConfig& config)
 {
+    if (config.id >= MAX_SID_COUNT)
+        return false;
+
     if (sidInstances.size() >= MAX_SID_COUNT)
         return false;
 
