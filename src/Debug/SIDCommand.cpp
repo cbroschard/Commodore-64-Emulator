@@ -742,9 +742,14 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
             return;
         }
 
+        std::cout << "SID " << static_cast<int>(id) << " Audio Diagnostics\n";
+        std::cout << "----------------------------------------\n";
+        std::cout << backend->dumpSIDAudio(id);
+        return;
+    }
+
     std::cout << "Unknown SID subcommand: " << subcmd << "\n";
     std::cout << "Try: sid help\n";
-    }
 }
 
 bool SIDCommand::parseSIDID(const std::string& arg, uint8_t& id) const
