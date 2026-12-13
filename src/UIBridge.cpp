@@ -34,7 +34,8 @@ UIBridge::UIBridge(EmulatorUI& ui,
                    UIBridge::BoolFn isMonitorOpen,
                    UIBridge::SIDConfigsFn getSIDConfigs,
                    UIBridge::SetSIDMutedFn setSIDMuted,
-                   UIBridge::SetSIDVolumeFn setSIDVolume)
+                   UIBridge::SetSIDVolumeFn setSIDVolume,
+                   UIBridge::SetSIDPanningFn setSIDPanning)
     : ui_(ui),
       expansionManager_(expansionManager),
       media_(media),
@@ -53,6 +54,7 @@ UIBridge::UIBridge(EmulatorUI& ui,
       getSIDConfigs_(std::move(getSIDConfigs)),
       setSIDMuted_(std::move(setSIDMuted)),
       setSIDVolume_(std::move(setSIDVolume)),
+      setSIDPanning_(std::move(setSIDPanning)),
       manualPaused_(false),
       dialogPaused_(false),
       isMonitorOpen_(std::move(isMonitorOpen))
@@ -827,6 +829,11 @@ void UIBridge::processCommands()
             case UiCommand::Type::SetSIDVolume:
                 if (setSIDVolume_)
                     setSIDVolume_(cmd.sidId, cmd.sidVolume);
+                break;
+
+            case UiCommand::Type::SetSIDPanning:
+                if (setSIDPanning_)
+                    setSIDPanning_(cmd.sidId, cmd.sidPanning);
                 break;
 
             case UiCommand::Type::SetREU:

@@ -1397,7 +1397,28 @@ void EmulatorUI::installMenu(const MediaViewState& v)
                         out_.push_back(std::move(c));
                     }
 
-                    ImGui::Text("Panning: %d", static_cast<int>(sid.panning));
+                    int panning = static_cast<int>(sid.panning);
+
+                    ImGui::SetNextItemWidth(150.0f);
+
+                    if (ImGui::SliderInt("Panning", &panning, -100, 100, "%d"))
+                    {
+                        std::lock_guard<std::mutex> lock(outMutex_);
+
+                        UiCommand c;
+
+                        c.type = UiCommand::Type::SetSIDPanning;
+                        c.sidId = sid.id;
+                        c.sidPanning = static_cast<int8_t>(panning);
+
+                        out_.push_back(std::move(c));
+                    }
+
+                    if (ImGui::IsItemHovered())
+                    {
+                        ImGui::SetTooltip("Left: -100 | Center: 0 | Right: 100");
+                    }
+
                     ImGui::Text("Muted: %s", sid.muted ? "Yes" : "No");
 
                     bool muted = sid.muted;

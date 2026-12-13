@@ -196,6 +196,10 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                           [host](uint8_t id, uint8_t volume) -> bool
                                                           {
                                                               return host->setSIDVolume(id, volume);
+                                                          },
+                                                          [host](uint8_t id, int8_t panning) -> bool
+                                                          {
+                                                              return host->setSIDPanning(id, panning);
                                                           });
 
     components.stateMgr = std::make_unique<StateManager>(components, runtime);

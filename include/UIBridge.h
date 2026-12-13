@@ -28,6 +28,7 @@ class UIBridge
         using SIDConfigsFn      = std::function<std::vector<EmulatorUI::SIDConfigView>()>;
         using SetSIDMutedFn     = std::function<bool(uint8_t, bool)>;
         using SetSIDVolumeFn    = std::function<bool(uint8_t, uint8_t)>;
+        using SetSIDPanningFn   = std::function<bool(uint8_t, int8_t)>;
 
         UIBridge(EmulatorUI& ui,
          ExpansionManager& expansionManager,
@@ -47,7 +48,8 @@ class UIBridge
          BoolFn isMonitorOpen,
          SIDConfigsFn getSIDConfigs,
          SetSIDMutedFn setSIDMuted,
-         SetSIDVolumeFn setSIDVolume);
+         SetSIDVolumeFn setSIDVolume,
+         SetSIDPanningFn setSIDPanning);
 
         virtual ~UIBridge();
 
@@ -82,6 +84,7 @@ class UIBridge
         SIDConfigsFn getSIDConfigs_;
         SetSIDMutedFn setSIDMuted_;
         SetSIDVolumeFn setSIDVolume_;
+        SetSIDPanningFn setSIDPanning_;
 
         bool manualPaused_;
         bool dialogPaused_;
