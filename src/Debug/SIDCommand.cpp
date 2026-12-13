@@ -53,18 +53,18 @@ Usage:
         sid unmute <id>                     Unmute an installed SID chip
 
     SID Inspection:
-        sid all                             Dump all SID registers and runtime state
-        sid voice1                          Dump registers/state for Voice 1
-        sid voice2                          Dump registers/state for Voice 2
-        sid voice3                          Dump registers/state for Voice 3
-        sid voices                          Dump summary of all three voices
-        sid filter                          Dump filter and volume registers
-        sid pot                             Dump POTX/POTY values and conversion state
-        sid cutoff                          Show model-specific cutoff mapping table
+        sid all [id]                        Dump all SID registers and runtime state
+        sid voice1 [id]                     Dump registers/state for Voice 1
+        sid voice2 [id]                     Dump registers/state for Voice 2
+        sid voice3 [id]                     Dump registers/state for Voice 3
+        sid voices [id]                     Dump summary of all three voices
+        sid filter [id]                     Dump filter and volume registers
+        sid pot [id]                        Dump POTX/POTY values and conversion state
+        sid cutoff [id]                     Show model-specific cutoff mapping table
 
     Audio Diagnostics:
-        sid audio                           Display audio buffer and underrun statistics
-        sid audio reset                     Reset audio statistics and underrun counters
+        sid audio [id]                      Display audio buffer and underrun statistics
+        sid audio reset [id]                Reset audio statistics and underrun counters
 
     General:
         sid help                            Show this help page
@@ -171,8 +171,27 @@ Description:
     Unlike disabling a SID, muting an enabled SID allows it
     to continue processing clock cycles and register accesses.
 
-    SID inspection and audio diagnostic commands currently target
-    the primary SID.
+    SID Inspection and Audio Diagnostics:
+
+    Inspection and audio diagnostic commands support an optional
+    SID ID between 0 and 7.
+
+    When no SID ID is specified, the command targets the primary
+    SID (ID 0).
+
+    Any installed SID chip can be inspected, regardless of its
+    enabled or muted state.
+
+    Audio statistics are maintained independently for each SID.
+    Resetting audio statistics for one SID does not reset the
+    statistics of other installed SID chips.
+
+    Audio diagnostic operations are synchronized with the SDL
+    audio callback to ensure safe and consistent access to
+    audio statistics.
+
+    Resetting audio statistics does not clear audio buffers
+    or modify the SID's emulated hardware state.
 
 Examples:
 
@@ -204,18 +223,23 @@ Examples:
         sid unmute 1                        Restore SID 1 audio output
 
     SID Inspection:
-        sid all                             Show all primary SID register values
-        sid voice1                          Inspect Voice 1 ADSR and waveform
-        sid voice2                          Inspect Voice 2 ADSR and waveform
-        sid voice3                          Inspect Voice 3 ADSR and waveform
-        sid voices                          Summarize all three voices
-        sid filter                          Inspect filter and volume control
-        sid pot                             Inspect potentiometer state
-        sid cutoff                          Preview model-specific cutoff mapping
+        sid all                             Inspect primary SID registers
+        sid all 1                           Inspect SID 1 registers
+        sid voice1 1                        Inspect Voice 1 of SID 1
+        sid voice2 2                        Inspect Voice 2 of SID 2
+        sid voice3 1                        Inspect Voice 3 of SID 1
+        sid voices 2                        Inspect all voices of SID 2
+        sid filter 1                        Inspect SID 1 filter registers
+        sid pot 0                           Inspect primary SID potentiometers
+        sid cutoff 1                        Show SID 1 cutoff mapping table
 
     Audio Diagnostics:
-        sid audio                           Display audio buffer and underrun statistics
-        sid audio reset                     Reset audio statistics and underrun counters
+        sid audio                           Display primary SID audio statistics
+        sid audio 1                         Display SID 1 audio statistics
+        sid audio 2                         Display SID 2 audio statistics
+        sid audio reset                     Reset primary SID audio statistics
+        sid audio reset 1                   Reset SID 1 audio statistics
+        sid audio reset 2                   Reset SID 2 audio statistics
 )";
 }
 
@@ -705,23 +729,22 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
 
         if (reset)
         {
-            backend->resetSIDAudioStats(id);
+            if (!backend->resetSIDAudioStats(id))
+            {
+                std::cerr << "Error: Unable to reset SID "
+                          << static_cast<int>(id)
+                          << " audio stats.\n";
+                return;
+            }
 
             std::cout << "SID " << static_cast<int>(id)
-                      << " audio stats reset.\n";
+                      << " audio stats reset successfully.\n";
             return;
         }
 
-        std::cout << "SID " << static_cast<int>(id)
-                  << " Audio Diagnostics\n";
-        std::cout << "----------------------------------------\n";
-        std::cout << backend->dumpSIDAudio(id);
-
-        return;
-    }
-
     std::cout << "Unknown SID subcommand: " << subcmd << "\n";
     std::cout << "Try: sid help\n";
+    }
 }
 
 bool SIDCommand::parseSIDID(const std::string& arg, uint8_t& id) const

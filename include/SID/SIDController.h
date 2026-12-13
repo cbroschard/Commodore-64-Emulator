@@ -9,6 +9,7 @@
 #define SIDCONTROLLER_H
 
 #include <cstdint>
+#include <string>
 #include "SID/SIDManager.h"
 
 class AudioOutput;
@@ -30,6 +31,10 @@ class SIDController
         bool setSIDVolume(uint8_t id, uint8_t volume);
         bool setSIDPanning(uint8_t id, int8_t panning);
         bool setSIDMuted(uint8_t id, bool muted);
+
+        // Audio Diagnostics
+        std::string dumpSIDAudioStats(uint8_t id) const;
+        bool resetSIDAudioStats(uint8_t id);
 
         bool recoverAudioSynchronization();
 

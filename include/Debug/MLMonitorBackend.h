@@ -301,7 +301,7 @@ class MLMonitorBackend
         bool setSIDPanning(uint8_t id, int8_t panning);
         bool setSIDMuted(uint8_t id, bool muted);
 
-        void resetSIDAudioStats(uint8_t id = 0);
+        bool resetSIDAudioStats(uint8_t id = 0);
 
         // ML Monitor SID helpers
         inline bool isSIDInstalled(uint8_t id) const { return sid && sid->getSID(id) != nullptr; }

@@ -7,6 +7,7 @@
 // strictly prohibited without the prior written consent of the author.
 #include <iostream>
 #include "AudioOutput.h"
+#include "SID/SID.h"
 #include "SID/SIDController.h"
 
 SIDController::SIDController(AudioOutput& audioOutput, SIDManager& sidManager) :
@@ -195,6 +196,38 @@ bool SIDController::setSIDMuted(uint8_t id, bool muted)
         return true;
 
     return sidManager.setSIDMuted(id, muted);
+}
+
+std::string SIDController::dumpSIDAudioStats(uint8_t id) const
+{
+    AudioOutput::AudioLockGuard audioGuard(audioOutput);
+
+    if (!audioGuard.isLocked())
+        return "Error: Unable to lock audio stream.\n";
+
+    const auto* chip = sidManager.getSID(id);
+
+    if (!chip)
+        return "Error: SID is not installed.\n";
+
+    return chip->dumpAudioStats();
+}
+
+bool SIDController::resetSIDAudioStats(uint8_t id)
+{
+    AudioOutput::AudioLockGuard audioGuard(audioOutput);
+
+    if (!audioGuard.isLocked())
+        return false;
+
+    auto* chip = sidManager.getSID(id);
+
+    if (!chip)
+        return false;
+
+    chip->resetAudioStats();
+
+    return true;
 }
 
 bool SIDController::recoverAudioSynchronization()

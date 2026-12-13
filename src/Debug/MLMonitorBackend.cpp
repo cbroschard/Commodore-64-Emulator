@@ -3256,8 +3256,10 @@ std::string MLMonitorBackend::dumpSIDPot(uint8_t id) const
 
 std::string MLMonitorBackend::dumpSIDAudio(uint8_t id) const
 {
-    auto* chip = getSID(id);
-    return chip ? chip->dumpAudioStats() : "SID not attached\n";
+    if (!sidController)
+        return "SID Controller not attached\n";
+
+    return sidController->dumpSIDAudioStats(id);
 }
 
 std::string MLMonitorBackend::dumpSIDCutoffTable(uint8_t id) const
@@ -3393,12 +3395,12 @@ bool MLMonitorBackend::setSIDMuted(uint8_t id, bool muted)
     return sidController->setSIDMuted(id, muted);
 }
 
-void MLMonitorBackend::resetSIDAudioStats(uint8_t id)
+bool MLMonitorBackend::resetSIDAudioStats(uint8_t id)
 {
-    auto* chip = getSID(id);
+    if (!sidController)
+        return false;
 
-    if (chip)
-        chip->resetAudioStats();
+    return sidController->resetSIDAudioStats(id);
 }
 
 void MLMonitorBackend::setPC(uint16_t value)
