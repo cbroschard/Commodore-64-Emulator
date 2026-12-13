@@ -3369,6 +3369,14 @@ bool MLMonitorBackend::setSIDAddress(uint8_t id, uint16_t address)
     return sidController->setSIDAddress(id, address);
 }
 
+bool MLMonitorBackend::setSIDVolume(uint8_t id, uint8_t volume)
+{
+    if (!sidController)
+        return false;
+
+    return sidController->setSIDVolume(id, volume);
+}
+
 void MLMonitorBackend::resetSIDAudioStats()
 {
     auto* chip = getPrimarySID();

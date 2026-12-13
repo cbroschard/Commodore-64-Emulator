@@ -47,6 +47,7 @@ Usage:
         sid disable <id>                    Disable an installed SID chip
         sid model <id> <6581|8580>          Change the model of an installed SID chip
         sid address <id> <address>          Change the base address of an installed SID chip
+        sid volume <id> <0-100>             Set the mixer volume of an installed SID chip
 
     SID Inspection:
         sid all                             Dump all SID registers and runtime state
@@ -114,6 +115,23 @@ Description:
     Addresses already assigned to another installed SID chip
     cannot be reused.
 
+    SID Volume Configuration:
+        0                                   Silent output
+        1-99                                Partial mixer volume
+        100                                 Full mixer volume
+
+    The mixer volume of any installed SID chip, including the
+    primary SID (ID 0), can be adjusted at runtime.
+
+    Volume is expressed as a percentage between 0 and 100,
+    with 100 being the default.
+
+    Setting the volume to 0 silences the SID's mixer output
+    without disabling the chip or modifying its registers.
+
+    Mixer volume is independent of the SID's internal volume
+    register and does not affect its emulated hardware state.
+
     SID inspection and audio diagnostic commands currently target
     the primary SID.
 
@@ -132,6 +150,10 @@ Examples:
         sid address 2 D460                  Relocate SID 2 to $D460
         sid address 2 DE00                  Relocate SID 2 to expansion I/O 1
         sid address 2 DF00                  Relocate SID 2 to expansion I/O 2
+        sid volume 0 100                    Set primary SID to full volume
+        sid volume 1 75                     Set SID 1 volume to 75%
+        sid volume 2 50                     Set SID 2 volume to 50%
+        sid volume 2 0                      Silence SID 2 mixer output
 
     SID Inspection:
         sid all                             Show all primary SID register values
@@ -391,6 +413,57 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
         {
             std::cout << "Error: Invalid SID arguments\n";
             std::cout << "Usage: sid address <id> <address>\n";
+        }
+
+        return;
+    }
+
+    else if (subcmd == "volume")
+    {
+        if (args.size() != 4)
+        {
+            std::cout << "Usage: sid volume <id> <0-100>\n";
+            return;
+        }
+
+        try
+        {
+            std::size_t pos = 0;
+            const int id = std::stoi(args[2], &pos, 10);
+
+            if (pos != args[2].size() || id < 0 || id > 7)
+            {
+                std::cout << "Error: ID must be between 0 and 7\n";
+                return;
+            }
+
+            if (!backend->isSIDInstalled(static_cast<uint8_t>(id)))
+            {
+                std::cout << "Error: SID " << id << " is not installed.\n";
+                return;
+            }
+
+            pos = 0;
+            const int volume = std::stoi(args[3], &pos, 10);
+
+            if (pos != args[3].size() || volume < 0 || volume > 100)
+            {
+                std::cerr << "Error: SID volume must be between 0 and 100\n";
+                return;
+            }
+
+            if (!backend->setSIDVolume(static_cast<uint8_t>(id), static_cast<uint8_t>(volume)))
+            {
+                std::cerr << "Error: Unable to set volume to " << volume << "% on SID " << id << ".\n";
+                return;
+            }
+
+            std::cout << "SID " << id << " volume successfully changed to " << volume << "%.\n";
+        }
+        catch (const std::exception&)
+        {
+            std::cout << "Error: Invalid SID arguments\n";
+            std::cout << "Usage: sid volume <id> <0-100>\n";
         }
 
         return;
