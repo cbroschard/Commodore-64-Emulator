@@ -294,7 +294,11 @@ class MLMonitorBackend
         // ML Monitor SID Management
         bool addSID(uint8_t id, uint16_t address, SIDModel model);
         bool removeSID(uint8_t id);
+        bool setSIDEnabled(uint8_t id, bool enabled);
         void resetSIDAudioStats();
+
+        // ML Monitor SID helpers
+        inline bool isSIDInstalled(uint8_t id) const { return sid && sid->getSID(id) != nullptr; }
 
         // ML Monitor SwiftLink
         inline std::string swiftLinkDebug(const std::string& subCommand) const
