@@ -263,6 +263,12 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
 
     if (subcmd == "list")
     {
+        if (args.size() != 2)
+        {
+            std::cout << "Usage: sid list\n";
+            return;
+        }
+
         std::cout << backend->dumpSIDList();
         return;
     }
@@ -277,10 +283,9 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
 
         try
         {
-            std::size_t pos = 0;
-            const int id = std::stoi(args[2], &pos, 10);
+            uint8_t id = 0;
 
-            if (pos != args[2].size() || id < 1 || id > 7)
+            if (!parseSIDID(args[2], id) || id == 0)
             {
                 std::cout << "Error: ID must be between 1 and 7\n";
                 return;
@@ -300,13 +305,13 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
                 return;
             }
 
-            if (!backend->addSID(static_cast<uint8_t>(id), address, model))
+            if (!backend->addSID(id, address, model))
             {
                 std::cout << "Error: Unable to add SID. Check ID, address, and installed SID count.\n";
                 return;
             }
 
-            std::cout << "SID " << id << " successfully added.\n";
+            std::cout << "SID " << static_cast<int>(id) << " successfully added.\n";
         }
         catch (const std::exception&)
         {
@@ -325,30 +330,27 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
             return;
         }
 
-        try
+        uint8_t id = 0;
+
+        if (!parseSIDID(args[2], id) || id == 0)
         {
-            std::size_t pos = 0;
-            const int id = std::stoi(args[2], &pos, 10);
-
-            if (pos != args[2].size() || id < 1 || id > 7)
-            {
-                std::cout << "Error: ID must be between 1 and 7\n";
-                return;
-            }
-
-            if (!backend->removeSID(static_cast<uint8_t>(id)))
-            {
-                std::cout << "Error: Unable to remove SID " << id << ".\n";
-                return;
-            }
-
-            std::cout << "SID " << id << " successfully removed.\n";
+            std::cout << "Error: ID must be between 1 and 7\n";
+            return;
         }
-        catch (const std::exception&)
+
+        if (!backend->isSIDInstalled(id))
         {
-            std::cout << "Error: Invalid SID arguments\n";
-            std::cout << "Usage: sid remove <id>\n";
+            std::cout << "Error: SID " << static_cast<int>(id) << " is not installed.\n";
+            return;
         }
+
+        if (!backend->removeSID(id))
+        {
+            std::cout << "Error: Unable to remove SID " << static_cast<int>(id) << ".\n";
+            return;
+        }
+
+        std::cout << "SID " << static_cast<int>(id) << " successfully removed.\n";
 
         return;
     }
@@ -360,38 +362,30 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
             std::cout << "Usage: sid " << subcmd << " <id>\n";
             return;
         }
-        try
+
+        uint8_t id = 0;
+
+        if (!parseSIDID(args[2], id) || id == 0)
         {
-            std::size_t pos = 0;
-            const int id = std::stoi(args[2], &pos, 10);
-
-            if (pos != args[2].size() || id < 1 || id > 7)
-            {
-                std::cout << "Error: ID must be between 1 and 7\n";
-                return;
-            }
-
-            if (!backend->isSIDInstalled(static_cast<uint8_t>(id)))
-            {
-                std::cout << "Error: SID " << id << " is not installed.\n";
-                return;
-            }
-
-            const bool enabled = (subcmd == "enable");
-
-            if (!backend->setSIDEnabled(static_cast<uint8_t>(id), enabled))
-            {
-                std::cerr << "Error: Unable to " << subcmd << " SID with id: " << id << "\n";
-                return;
-            }
-
-            std::cout << "SID " << id << (enabled ? " enabled" : " disabled") << " successfully.\n";
+            std::cout << "Error: ID must be between 1 and 7\n";
+            return;
         }
-        catch (const std::exception&)
+
+        if (!backend->isSIDInstalled(id))
         {
-            std::cout << "Error: Invalid SID arguments\n";
-            std::cout << "Usage: sid " << subcmd << " <id>\n";
+            std::cout << "Error: SID " << static_cast<int>(id) << " is not installed.\n";
+            return;
         }
+
+        const bool enabled = (subcmd == "enable");
+
+        if (!backend->setSIDEnabled(id, enabled))
+        {
+            std::cerr << "Error: Unable to " << subcmd << " SID " << static_cast<int>(id) << ".\n";
+            return;
+        }
+
+        std::cout << "SID " << static_cast<int>(id) << (enabled ? " enabled" : " disabled") << " successfully.\n";
 
         return;
     }
@@ -404,44 +398,35 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
             return;
         }
 
-        try
+        uint8_t id = 0;
+
+        if (!parseSIDID(args[2], id))
         {
-            std::size_t pos = 0;
-            const int id = std::stoi(args[2], &pos, 10);
-
-            if (pos != args[2].size() || id < 0 || id > 7)
-            {
-                std::cout << "Error: ID must be between 0 and 7\n";
-                return;
-            }
-
-            if (!backend->isSIDInstalled(static_cast<uint8_t>(id)))
-            {
-                std::cout << "Error: SID " << id << " is not installed.\n";
-                return;
-            }
-
-            if (args[3] != "6581" && args[3] != "8580")
-            {
-                std::cout << "Error: Model must be either 6581 or 8580\n";
-                return;
-            }
-
-            const SIDModel model = (args[3] == "6581") ? SIDModel::MOS6581 : SIDModel::MOS8580;
-
-            if (!backend->setSIDModel(static_cast<uint8_t>(id), model))
-            {
-                std::cerr << "Error: Unable to set model MOS" << args[3] << " on SID " << id << ".\n";
-                return;
-            }
-
-            std::cout << "SID " << id << " model successfully changed to MOS" << args[3] << ".\n";
+            std::cout << "Error: ID must be between 0 and 7\n";
+            return;
         }
-        catch (const std::exception&)
+
+        if (!backend->isSIDInstalled(id))
         {
-            std::cout << "Error: Invalid SID arguments\n";
-            std::cout << "Usage: sid model <id> <6581|8580>\n";
+            std::cout << "Error: SID " << static_cast<int>(id) << " is not installed.\n";
+            return;
         }
+
+        if (args[3] != "6581" && args[3] != "8580")
+        {
+            std::cout << "Error: Model must be either 6581 or 8580\n";
+            return;
+        }
+
+        const SIDModel model = (args[3] == "6581") ? SIDModel::MOS6581 : SIDModel::MOS8580;
+
+        if (!backend->setSIDModel(id, model))
+        {
+            std::cerr << "Error: Unable to set model MOS" << args[3] << " on SID " << static_cast<int>(id) << ".\n";
+            return;
+        }
+
+        std::cout << "SID " << static_cast<int>(id) << " model successfully changed to MOS" << args[3] << ".\n";
 
         return;
     }
@@ -454,36 +439,35 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
             return;
         }
 
+        uint8_t id = 0;
+
+        if (!parseSIDID(args[2], id) || id == 0)
+        {
+            std::cout << "Error: ID must be between 1 and 7\n";
+            return;
+        }
+
+        if (!backend->isSIDInstalled(id))
+        {
+            std::cout << "Error: SID " << static_cast<int>(id) << " is not installed.\n";
+            return;
+        }
+
         try
         {
-            std::size_t pos = 0;
-            const int id = std::stoi(args[2], &pos, 10);
-
-            if (pos != args[2].size() || id < 1 || id > 7)
-            {
-                std::cout << "Error: ID must be between 1 and 7\n";
-                return;
-            }
-
-            if (!backend->isSIDInstalled(static_cast<uint8_t>(id)))
-            {
-                std::cout << "Error: SID " << id << " is not installed.\n";
-                return;
-            }
-
             const uint16_t address = parseAddress(args[3]);
 
-            if (!backend->setSIDAddress(static_cast<uint8_t>(id), address))
+            if (!backend->setSIDAddress(id, address))
             {
-                std::cerr << "Error: Unable to set address $" << hex4(address) << " on SID " << id << ".\n";
+                std::cerr << "Error: Unable to set address $" << hex4(address) << " on SID " << static_cast<int>(id) << ".\n";
                 return;
             }
 
-            std::cout << "SID " << id << " address successfully changed to $" << hex4(address) << ".\n";
+            std::cout << "SID " << static_cast<int>(id) << " address successfully changed to $" << hex4(address) << ".\n";
         }
         catch (const std::exception&)
         {
-            std::cout << "Error: Invalid SID arguments\n";
+            std::cout << "Error: Invalid SID address\n";
             std::cout << "Usage: sid address <id> <address>\n";
         }
 
@@ -498,24 +482,23 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
             return;
         }
 
+        uint8_t id = 0;
+
+        if (!parseSIDID(args[2], id))
+        {
+            std::cout << "Error: ID must be between 0 and 7\n";
+            return;
+        }
+
+        if (!backend->isSIDInstalled(id))
+        {
+            std::cout << "Error: SID " << static_cast<int>(id) << " is not installed.\n";
+            return;
+        }
+
         try
         {
             std::size_t pos = 0;
-            const int id = std::stoi(args[2], &pos, 10);
-
-            if (pos != args[2].size() || id < 0 || id > 7)
-            {
-                std::cout << "Error: ID must be between 0 and 7\n";
-                return;
-            }
-
-            if (!backend->isSIDInstalled(static_cast<uint8_t>(id)))
-            {
-                std::cout << "Error: SID " << id << " is not installed.\n";
-                return;
-            }
-
-            pos = 0;
             const int volume = std::stoi(args[3], &pos, 10);
 
             if (pos != args[3].size() || volume < 0 || volume > 100)
@@ -524,17 +507,17 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
                 return;
             }
 
-            if (!backend->setSIDVolume(static_cast<uint8_t>(id), static_cast<uint8_t>(volume)))
+            if (!backend->setSIDVolume(id, static_cast<uint8_t>(volume)))
             {
-                std::cerr << "Error: Unable to set volume to " << volume << "% on SID " << id << ".\n";
+                std::cerr << "Error: Unable to set volume to " << volume << "% on SID " << static_cast<int>(id) << ".\n";
                 return;
             }
 
-            std::cout << "SID " << id << " volume successfully changed to " << volume << "%.\n";
+            std::cout << "SID " << static_cast<int>(id) << " volume successfully changed to " << volume << "%.\n";
         }
         catch (const std::exception&)
         {
-            std::cout << "Error: Invalid SID arguments\n";
+            std::cout << "Error: Invalid SID volume\n";
             std::cout << "Usage: sid volume <id> <0-100>\n";
         }
 
@@ -549,24 +532,23 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
             return;
         }
 
+        uint8_t id = 0;
+
+        if (!parseSIDID(args[2], id))
+        {
+            std::cout << "Error: ID must be between 0 and 7\n";
+            return;
+        }
+
+        if (!backend->isSIDInstalled(id))
+        {
+            std::cout << "Error: SID " << static_cast<int>(id) << " is not installed.\n";
+            return;
+        }
+
         try
         {
             std::size_t pos = 0;
-            const int id = std::stoi(args[2], &pos, 10);
-
-            if (pos != args[2].size() || id < 0 || id > 7)
-            {
-                std::cout << "Error: ID must be between 0 and 7\n";
-                return;
-            }
-
-            if (!backend->isSIDInstalled(static_cast<uint8_t>(id)))
-            {
-                std::cout << "Error: SID " << id << " is not installed.\n";
-                return;
-            }
-
-            pos = 0;
             const int panning = std::stoi(args[3], &pos, 10);
 
             if (pos != args[3].size() || panning < -100 || panning > 100)
@@ -575,17 +557,17 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
                 return;
             }
 
-            if (!backend->setSIDPanning(static_cast<uint8_t>(id), static_cast<int8_t>(panning)))
+            if (!backend->setSIDPanning(id, static_cast<int8_t>(panning)))
             {
-                std::cerr << "Error: Unable to set panning to " << panning << " on SID " << id << ".\n";
+                std::cerr << "Error: Unable to set panning to " << panning << " on SID " << static_cast<int>(id) << ".\n";
                 return;
             }
 
-            std::cout << "SID " << id << " panning successfully changed to " << panning << ".\n";
+            std::cout << "SID " << static_cast<int>(id) << " panning successfully changed to " << panning << ".\n";
         }
         catch (const std::exception&)
         {
-            std::cout << "Error: Invalid SID arguments\n";
+            std::cout << "Error: Invalid SID panning\n";
             std::cout << "Usage: sid pan <id> <-100 to 100>\n";
         }
 
@@ -600,38 +582,29 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
             return;
         }
 
-        try
+        uint8_t id = 0;
+
+        if (!parseSIDID(args[2], id))
         {
-            std::size_t pos = 0;
-            const int id = std::stoi(args[2], &pos, 10);
-
-            if (pos != args[2].size() || id < 0 || id > 7)
-            {
-                std::cout << "Error: ID must be between 0 and 7\n";
-                return;
-            }
-
-            if (!backend->isSIDInstalled(static_cast<uint8_t>(id)))
-            {
-                std::cout << "Error: SID " << id << " is not installed.\n";
-                return;
-            }
-
-            const bool muted = (subcmd == "mute");
-
-            if (!backend->setSIDMuted(static_cast<uint8_t>(id), muted))
-            {
-                std::cerr << "Error: Unable to " << subcmd << " SID " << id << ".\n";
-                return;
-            }
-
-            std::cout << "SID " << id << (muted ? " muted" : " unmuted") << " successfully.\n";
+            std::cout << "Error: ID must be between 0 and 7\n";
+            return;
         }
-        catch (const std::exception&)
+
+        if (!backend->isSIDInstalled(id))
         {
-            std::cout << "Error: Invalid SID arguments\n";
-            std::cout << "Usage: sid " << subcmd << " <id>\n";
+            std::cout << "Error: SID " << static_cast<int>(id) << " is not installed.\n";
+            return;
         }
+
+        const bool muted = (subcmd == "mute");
+
+        if (!backend->setSIDMuted(id, muted))
+        {
+            std::cerr << "Error: Unable to " << subcmd << " SID " << static_cast<int>(id) << ".\n";
+            return;
+        }
+
+        std::cout << "SID " << static_cast<int>(id) << (muted ? " muted" : " unmuted") << " successfully.\n";
 
         return;
     }
