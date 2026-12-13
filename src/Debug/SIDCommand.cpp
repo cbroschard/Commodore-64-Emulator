@@ -48,6 +48,7 @@ Usage:
         sid model <id> <6581|8580>          Change the model of an installed SID chip
         sid address <id> <address>          Change the base address of an installed SID chip
         sid volume <id> <0-100>             Set the mixer volume of an installed SID chip
+        sid pan <id> <-100 to 100>          Set the stereo panning of an installed SID
 
     SID Inspection:
         sid all                             Dump all SID registers and runtime state
@@ -132,6 +133,23 @@ Description:
     Mixer volume is independent of the SID's internal volume
     register and does not affect its emulated hardware state.
 
+    SID Stereo Panning Configuration:
+        -100                                Full left channel
+        -50                                 Partial left
+        0                                   Center (default)
+        50                                  Partial right
+        100                                 Full right channel
+
+    Stereo panning can be adjusted independently for any
+    installed SID chip, including the primary SID (ID 0).
+
+    Panning controls the position of the SID's audio output
+    within the stereo sound field without modifying its
+    emulated hardware state or internal registers.
+
+    Multiple SID chips can be assigned different panning
+    values to create a multi-SID stereo configuration.
+
     SID inspection and audio diagnostic commands currently target
     the primary SID.
 
@@ -154,6 +172,11 @@ Examples:
         sid volume 1 75                     Set SID 1 volume to 75%
         sid volume 2 50                     Set SID 2 volume to 50%
         sid volume 2 0                      Silence SID 2 mixer output
+        sid pan 0 -100                      Pan primary SID fully left
+        sid pan 1 100                       Pan SID 1 fully right
+        sid pan 2 0                         Center SID 2 audio output
+        sid pan 1 -50                       Pan SID 1 partially left
+        sid pan 2 50                        Pan SID 2 partially right
 
     SID Inspection:
         sid all                             Show all primary SID register values
@@ -464,6 +487,57 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
         {
             std::cout << "Error: Invalid SID arguments\n";
             std::cout << "Usage: sid volume <id> <0-100>\n";
+        }
+
+        return;
+    }
+
+    else if (subcmd == "pan")
+    {
+        if (args.size() != 4)
+        {
+            std::cout << "Usage: sid pan <id> <-100 to 100>\n";
+            return;
+        }
+
+        try
+        {
+            std::size_t pos = 0;
+            const int id = std::stoi(args[2], &pos, 10);
+
+            if (pos != args[2].size() || id < 0 || id > 7)
+            {
+                std::cout << "Error: ID must be between 0 and 7\n";
+                return;
+            }
+
+            if (!backend->isSIDInstalled(static_cast<uint8_t>(id)))
+            {
+                std::cout << "Error: SID " << id << " is not installed.\n";
+                return;
+            }
+
+            pos = 0;
+            const int panning = std::stoi(args[3], &pos, 10);
+
+            if (pos != args[3].size() || panning < -100 || panning > 100)
+            {
+                std::cerr << "Error: SID panning must be between -100 and 100\n";
+                return;
+            }
+
+            if (!backend->setSIDPanning(static_cast<uint8_t>(id), static_cast<int8_t>(panning)))
+            {
+                std::cerr << "Error: Unable to set panning to " << panning << " on SID " << id << ".\n";
+                return;
+            }
+
+            std::cout << "SID " << id << " panning successfully changed to " << panning << ".\n";
+        }
+        catch (const std::exception&)
+        {
+            std::cout << "Error: Invalid SID arguments\n";
+            std::cout << "Usage: sid pan <id> <-100 to 100>\n";
         }
 
         return;

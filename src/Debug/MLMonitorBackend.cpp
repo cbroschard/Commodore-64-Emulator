@@ -3377,6 +3377,14 @@ bool MLMonitorBackend::setSIDVolume(uint8_t id, uint8_t volume)
     return sidController->setSIDVolume(id, volume);
 }
 
+bool MLMonitorBackend::setSIDPanning(uint8_t id, int8_t panning)
+{
+    if (!sidController)
+        return false;
+
+    return sidController->setSIDPanning(id, panning);
+}
+
 void MLMonitorBackend::resetSIDAudioStats()
 {
     auto* chip = getPrimarySID();
