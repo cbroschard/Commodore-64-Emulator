@@ -9,6 +9,7 @@
 #define MACHINE_RUNTIME_STATE_H
 
 #include <atomic>
+#include "Common/PerformanceStats.h"
 #include "CPUTiming.h"
 
 struct MachineRuntimeState
@@ -22,6 +23,8 @@ struct MachineRuntimeState
 
     bool& pendingBusPrime;
     bool& busPrimedAfterBoot;
+
+    PerformanceStats performance{};
 };
 
 #endif // MACHINE_RUNTIME_STATE_H

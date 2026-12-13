@@ -5,6 +5,7 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <algorithm>
 #include <thread>
 #include "Computer.h"
 #include "CPUTiming.h"
@@ -51,7 +52,11 @@ EmulationSession::EmulationSession(Computer& host, MachineComponents& components
       lastCpuCfg_(runtime.cpuCfg),
       audioPausedForMonitor_(false),
       audioStarted_(false),
-      audioCatchupMode_(true)
+      audioCatchupMode_(true),
+      executedFrameCycles_(0),
+      executedVideoFrames_(0),
+      frameExecutionMs_(0.0),
+      frameMeasurementValid_(false)
 {
 
 }
@@ -63,8 +68,12 @@ bool EmulationSession::run()
     if (!initializeMachine())
         return false;
 
+    runtime_.performance.reset();
+
     while (runtime_.running)
     {
+        const auto frameStart = std::chrono::steady_clock::now();
+
         processEvents();
 
         // Quit events must stop execution immediately.
@@ -79,9 +88,28 @@ bool EmulationSession::run()
 
         if (!finalizeFrame())
             break;
+
+        const auto frameEnd = std::chrono::steady_clock::now();
+
+        if (frameMeasurementValid_ && !runtime_.uiPaused.load())
+        {
+            auto& stats = runtime_.performance;
+
+            const double activeMs = std::chrono::duration<double, std::milli>(frameEnd - frameStart).count();
+
+            stats.frames += executedVideoFrames_;
+            stats.cycles += executedFrameCycles_;
+
+            stats.totalExecutionMs += frameExecutionMs_;
+            stats.maxExecutionMs = std::max(stats.maxExecutionMs, frameExecutionMs_);
+
+            stats.totalActiveMs += activeMs;
+            stats.maxActiveFrameMs = std::max(stats.maxActiveFrameMs, activeMs);
+        }
     }
 
     shutdown();
+
     return true;
 }
 
@@ -228,6 +256,11 @@ void EmulationSession::processEvents()
 
 bool EmulationSession::runFrame()
 {
+    executedFrameCycles_ = 0;
+    executedVideoFrames_ = 0;
+    frameExecutionMs_ = 0.0;
+    frameMeasurementValid_ = false;
+
     syncTimingFromRuntimeMode();
 
     const bool monitorOpen = debug_.monitorController().isOpen();
@@ -236,6 +269,8 @@ bool EmulationSession::runFrame()
 
     if (paused)
         return true;
+
+    const auto executionStart = std::chrono::steady_clock::now();
 
     if (runtime_.pendingBusPrime)
     {
@@ -282,6 +317,8 @@ bool EmulationSession::runFrame()
         {
             vic_.clearFrameFlag();
             videoOutput_.finishFrameAndSignal();
+
+            ++executedVideoFrames_;
         }
 
         ++frameCycles;
@@ -292,6 +329,12 @@ bool EmulationSession::runFrame()
         if (frameCycles > targetCycles + 32)
             break;
     }
+
+    const auto executionEnd = std::chrono::steady_clock::now();
+
+    executedFrameCycles_ = frameCycles;
+    frameExecutionMs_ = std::chrono::duration<double, std::milli>(executionEnd - executionStart).count();
+    frameMeasurementValid_ = frameCycles >= targetCycles && !runtime_.uiPaused.load();
 
     return true;
 }
@@ -362,12 +405,24 @@ bool EmulationSession::finalizeFrame()
         }
     }
 
+    if (frameMeasurementValid_ && !runtime_.uiPaused.load())
+    {
+        auto& stats = runtime_.performance;
+
+        stats.minAudioBuffered = std::min(stats.minAudioBuffered, audioBuffered);
+        stats.maxAudioBuffered = std::max(stats.maxAudioBuffered, audioBuffered);
+        stats.audioBufferTotal += static_cast<uint64_t>(audioBuffered);
+
+        ++stats.audioBufferMeasurements;
+
+        if (audioCatchupMode_)
+            stats.catchupFrames += executedVideoFrames_;
+    }
+
     if (now < nextFrameTime_)
     {
         if (!audioCatchupMode_)
-        {
             std::this_thread::sleep_until(nextFrameTime_);
-        }
         else
         {
             // Do not sleep while building/rebuilding audio cushion.

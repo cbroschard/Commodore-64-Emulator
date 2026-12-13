@@ -92,6 +92,10 @@ class EmulationSession
         bool audioPausedForMonitor_;
         bool audioStarted_;
         bool audioCatchupMode_;
+        int executedFrameCycles_;
+        int executedVideoFrames_;
+        double frameExecutionMs_;
+        bool frameMeasurementValid_;
 
         void syncTimingFromRuntimeMode();
 };
