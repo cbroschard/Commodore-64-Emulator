@@ -51,7 +51,9 @@ EmulatorUI::EmulatorUI() :
     printerTextureHeight(0),
     printerTexturePage(0),
     printerFollowCurrentPage(true),
-    pendingPrinterPageIndex_(0)
+    pendingPrinterPageIndex_(0),
+    newSIDAddress_(0xD420),
+    newSIDModel_(1)
 {
     fileDlg.open = false;
     fileDlg.currentDir = std::filesystem::current_path();
@@ -1364,8 +1366,126 @@ void EmulatorUI::installMenu(const MediaViewState& v)
 
             if (ImGui::BeginMenu("Manage SID Chips"))
             {
-                ImGui::Text("Installed SIDs: %d / 8",
-                            static_cast<int>(v.sidConfigs.size()));
+                ImGui::Text("Installed SIDs: %d / 8", static_cast<int>(v.sidConfigs.size()));
+
+                ImGui::Separator();
+
+                if (ImGui::BeginMenu("Add SID Chip", v.sidConfigs.size() < 8))
+                {
+                    // Find the first available secondary SID ID.
+                    int availableId = -1;
+
+                    for (int id = 1; id < 8; ++id)
+                    {
+                        bool occupied = false;
+
+                        for (const auto& sid : v.sidConfigs)
+                        {
+                            if (sid.id == id)
+                            {
+                                occupied = true;
+                                break;
+                            }
+                        }
+
+                        if (!occupied)
+                        {
+                            availableId = id;
+                            break;
+                        }
+                    }
+
+                    // Check whether an address is already assigned.
+                    auto isAddressAvailable = [&](uint16_t address)
+                    {
+                        for (const auto& sid : v.sidConfigs)
+                        {
+                            if (sid.baseAddress == address)
+                                return false;
+                        }
+
+                        return true;
+                    };
+
+                    // Build the available address list.
+                    std::vector<uint16_t> availableAddresses;
+
+                    auto addAddressRange = [&](uint16_t start, uint16_t end)
+                    {
+                        for (uint16_t address = start; address <= end; address += 0x20)
+                        {
+                            if (isAddressAvailable(address))
+                                availableAddresses.push_back(address);
+                        }
+                    };
+
+                    addAddressRange(0xD420, 0xD7E0);
+                    addAddressRange(0xDE00, 0xDEE0);
+                    addAddressRange(0xDF00, 0xDFE0);
+
+                    // Select another address if the previous one is occupied.
+                    if (!availableAddresses.empty() && !isAddressAvailable(newSIDAddress_))
+                        newSIDAddress_ = availableAddresses.front();
+
+                    ImGui::Text("SID ID: %d", availableId);
+
+                    char currentAddress[8];
+
+                    std::snprintf(currentAddress, sizeof(currentAddress), "$%04X", static_cast<unsigned int>(newSIDAddress_));
+
+                    ImGui::SetNextItemWidth(150.0f);
+
+                    if (ImGui::BeginCombo("Address", currentAddress))
+                    {
+                        for (uint16_t address : availableAddresses)
+                        {
+                            char label[8];
+
+                            std::snprintf(label, sizeof(label), "$%04X", static_cast<unsigned int>(address));
+
+                            const bool selected = (newSIDAddress_ == address);
+
+                            if (ImGui::Selectable(label, selected))
+                                newSIDAddress_ = address;
+
+                            if (selected)
+                                ImGui::SetItemDefaultFocus();
+                        }
+
+                        ImGui::EndCombo();
+                    }
+
+                    const char* models[] =
+                    {
+                        "MOS6581",
+                        "MOS8580"
+                    };
+
+                    ImGui::SetNextItemWidth(150.0f);
+                    ImGui::Combo("Model", &newSIDModel_, models, 2);
+
+                    ImGui::Separator();
+
+                    ImGui::BeginDisabled(availableId < 0 || availableAddresses.empty());
+
+                    if (ImGui::Button("Add SID"))
+                    {
+                        std::lock_guard<std::mutex> lock(outMutex_);
+
+                        UiCommand c;
+
+                        c.type = UiCommand::Type::AddSID;
+                        c.sidId = static_cast<uint8_t>(availableId);
+                        c.sidBaseAddress = newSIDAddress_;
+                        c.sid8580 = (newSIDModel_ == 1);
+
+                        out_.push_back(std::move(c));
+                    }
+
+                    ImGui::EndDisabled();
+
+                    ImGui::EndMenu();
+                }
 
                 ImGui::Separator();
 
@@ -1539,6 +1659,25 @@ void EmulatorUI::installMenu(const MediaViewState& v)
 
                         out_.push_back(std::move(c));
                     }
+
+                    ImGui::BeginDisabled(sid.id == 0);
+
+                    if (ImGui::Button("Remove SID"))
+                    {
+                        std::lock_guard<std::mutex> lock(outMutex_);
+
+                        UiCommand c;
+
+                        c.type = UiCommand::Type::RemoveSID;
+                        c.sidId = sid.id;
+
+                        out_.push_back(std::move(c));
+                    }
+
+                    ImGui::EndDisabled();
+
+                    if (sid.id == 0 && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                        ImGui::SetTooltip("The primary SID cannot be removed.");
 
                     ImGui::Separator();
 

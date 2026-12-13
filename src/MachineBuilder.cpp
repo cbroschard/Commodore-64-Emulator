@@ -212,6 +212,24 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                           [host](uint8_t id, uint16_t address) -> bool
                                                           {
                                                               return host->setSIDAddress(id, address);
+                                                          },
+                                                          [host](uint8_t id, uint16_t address, bool sid8580) -> bool
+                                                          {
+                                                              SIDManager::SIDConfig config;
+
+                                                              config.id = id;
+                                                              config.baseAddress = address;
+                                                              config.model = sid8580 ? SIDModel::MOS8580 : SIDModel::MOS6581;
+                                                              config.enabled = true;
+                                                              config.volume = 100;
+                                                              config.panning = 0;
+                                                              config.muted = false;
+
+                                                              return host->addSID(config);
+                                                          },
+                                                          [host](uint8_t id) -> bool
+                                                          {
+                                                              return host->removeSID(id);
                                                           });
 
     components.stateMgr = std::make_unique<StateManager>(components, runtime);

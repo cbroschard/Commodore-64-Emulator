@@ -317,6 +317,10 @@ class EmulatorUI
 
         PrinterClearAction printerClearAction = PrinterClearAction::None;
 
+        // New SID configuration
+        uint16_t newSIDAddress_;
+        int newSIDModel_;
+
         void installMenu(const MediaViewState& v);
         void startFileDialog(const char* title, std::initializer_list<const char*> exts, UiCommand::Type type);
         void startSaveFileDialog(const char* title, std::initializer_list<const char*> exts, UiCommand::Type type, bool allowOverwrite = false);

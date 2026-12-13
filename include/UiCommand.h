@@ -117,6 +117,8 @@ struct UiCommand
         SetSIDEnabled,
         SetSIDModel,
         SetSIDAddress,
+        AddSID,
+        RemoveSID,
 
         SetREU,
 

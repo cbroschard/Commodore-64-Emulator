@@ -32,6 +32,8 @@ class UIBridge
         using SetSIDEnabledFn   = std::function<bool(uint8_t, bool)>;
         using SetSIDModelFn     = std::function<bool(uint8_t, bool)>;
         using SetSIDAddressFn   = std::function<bool(uint8_t, uint16_t)>;
+        using AddSIDFn          = std::function<bool(uint8_t, uint16_t, bool)>;
+        using RemoveSIDFn       = std::function<bool(uint8_t)>;
 
         UIBridge(EmulatorUI& ui,
          ExpansionManager& expansionManager,
@@ -55,7 +57,9 @@ class UIBridge
          SetSIDPanningFn setSIDPanning,
          SetSIDEnabledFn setSIDEnabled,
          SetSIDModelFn setSIDChipModel,
-         SetSIDAddressFn setSIDAddress);
+         SetSIDAddressFn setSIDAddress,
+         AddSIDFn addSID,
+         RemoveSIDFn removeSID);
 
         virtual ~UIBridge();
 
@@ -94,6 +98,8 @@ class UIBridge
         SetSIDEnabledFn setSIDEnabled_;
         SetSIDModelFn setSIDChipModel_;
         SetSIDAddressFn setSIDAddress_;
+        AddSIDFn addSID_;
+        RemoveSIDFn removeSID_;
 
         bool manualPaused_;
         bool dialogPaused_;
