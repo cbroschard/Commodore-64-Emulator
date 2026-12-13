@@ -1378,7 +1378,28 @@ void EmulatorUI::installMenu(const MediaViewState& v)
                                 static_cast<unsigned int>(sid.baseAddress));
 
                     ImGui::Text("Model: %s", sid.sid8580 ? "MOS8580" : "MOS6581");
-                    ImGui::Text("Enabled: %s", sid.enabled ? "Yes" : "No");
+
+                    bool enabled = sid.enabled;
+
+                    ImGui::BeginDisabled(sid.id == 0);
+
+                    if (ImGui::Checkbox("Enabled", &enabled))
+                    {
+                        std::lock_guard<std::mutex> lock(outMutex_);
+
+                        UiCommand c;
+
+                        c.type = UiCommand::Type::SetSIDEnabled;
+                        c.sidId = sid.id;
+                        c.sidEnabled = enabled;
+
+                        out_.push_back(std::move(c));
+                    }
+
+                    ImGui::EndDisabled();
+
+                    if (sid.id == 0 && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                        ImGui::SetTooltip("The primary SID cannot be disabled.");
 
                     int volume = static_cast<int>(sid.volume);
 

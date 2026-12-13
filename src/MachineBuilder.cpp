@@ -200,6 +200,10 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                           [host](uint8_t id, int8_t panning) -> bool
                                                           {
                                                               return host->setSIDPanning(id, panning);
+                                                          },
+                                                          [host](uint8_t id, bool enabled) -> bool
+                                                          {
+                                                              return host->setSIDEnabled(id, enabled);
                                                           });
 
     components.stateMgr = std::make_unique<StateManager>(components, runtime);
