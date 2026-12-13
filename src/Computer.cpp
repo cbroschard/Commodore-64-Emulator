@@ -833,6 +833,19 @@ bool Computer::loadSIDConfiguration(const std::string& filename)
     return true;
 }
 
+bool Computer::saveSIDConfiguration(const std::string& filename) const
+{
+    if (!components_.sid)
+        return false;
+
+    const auto configs = components_.sid->getSIDConfigs();
+
+    if (configs.empty())
+        return false;
+
+    return SIDConfiguration::save(filename, configs);
+}
+
 void Computer::setSIDModel(const std::string& model)
 {
     if (components_.resetCtl) components_.resetCtl->setSIDModel(model);

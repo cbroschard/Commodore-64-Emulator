@@ -54,6 +54,7 @@ class Computer : public ICartridgeHost
 
         // SID configuration persistence
         bool loadSIDConfiguration(const std::string& filename);
+        bool saveSIDConfiguration(const std::string& filename) const;
 
         // SID CHIP Management
         void setSIDModel(const std::string& model);

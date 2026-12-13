@@ -297,11 +297,18 @@ int main(int argc, char* argv[])
 
         // Startup the system
         const bool boot = c64.boot();
+
         if (!boot)
         {
             std::cerr << "Problem booting" << std::endl;
             return 1;
         }
+
+        // Save SID configuration following normal shutdown.
+        if (c64.saveSIDConfiguration("sid.cfg"))
+            std::cout << "[SID] Configuration saved successfully.\n";
+        else
+            std::cerr << "[SID] Failed to save configuration.\n";
 
         return 0;
     }
