@@ -43,6 +43,8 @@ Usage:
         sid list                            List all installed SID chips and configurations
         sid add <id> <address> <6581|8580>  Install an additional SID chip
         sid remove <id>                     Remove SID chip by ID
+        sid enable <id>                     Enable an installed SID chip
+        sid disable <id>                    Disable an installed SID chip
 
     SID Inspection:
         sid all                             Dump all SID registers and runtime state
@@ -68,8 +70,16 @@ Description:
     Up to eight SID chips may be installed simultaneously, including
     the primary SID located at $D400.
 
-    The primary SID uses ID 0 and cannot be added or removed.
-    Additional SID chips use IDs 1 through 7.
+    The primary SID uses ID 0 and cannot be added, removed,
+    or disabled. Additional SID chips use IDs 1 through 7.
+
+    Additional SID chips can be enabled or disabled without
+    removing their configurations. Disabling a SID temporarily
+    deactivates the chip while preserving its assigned address,
+    model, volume, panning, and mute settings.
+
+    SID chips must be installed before they can be enabled,
+    disabled, or removed.
 
     Supported SID Models:
         6581                                MOS6581
@@ -93,6 +103,8 @@ Examples:
         sid add 1 D420 8580                 Install a secondary MOS8580 SID
         sid add 2 D440 6581                 Install an additional MOS6581 SID
         sid remove 1                        Remove SID chip with id 1
+        sid enable 2                        Enable SID chip with ID 2
+        sid disable 2                       Disable SID chip with ID 2
 
     SID Inspection:
         sid all                             Show all primary SID register values
@@ -215,6 +227,49 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
         {
             std::cout << "Error: Invalid SID arguments\n";
             std::cout << "Usage: sid remove <id>\n";
+        }
+
+        return;
+    }
+
+    if (subcmd == "enable" || subcmd == "disable")
+    {
+        if (args.size() != 3)
+        {
+            std::cout << "Usage: sid " << subcmd << " <id>\n";
+            return;
+        }
+        try
+        {
+            std::size_t pos = 0;
+            const int id = std::stoi(args[2], &pos, 10);
+
+            if (pos != args[2].size() || id < 1 || id > 7)
+            {
+                std::cout << "Error: ID must be between 1 and 7\n";
+                return;
+            }
+
+            if (!backend->isSIDInstalled(static_cast<uint8_t>(id)))
+            {
+                std::cout << "Error: SID " << id << " is not installed.\n";
+                return;
+            }
+
+            const bool enabled = (subcmd == "enable");
+
+            if (!backend->setSIDEnabled(static_cast<uint8_t>(id), enabled))
+            {
+                std::cerr << "Error: Unable to " << subcmd << " SID with id: " << id << "\n";
+                return;
+            }
+
+            std::cout << "SID " << id << (enabled ? " enabled" : " disabled") << " successfully.\n";
+        }
+        catch (const std::exception&)
+        {
+            std::cout << "Error: Invalid SID arguments\n";
+            std::cout << "Usage: sid " << subcmd << " <id>\n";
         }
 
         return;
