@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <initializer_list>
 #include <memory>
@@ -138,6 +139,17 @@ class EmulatorUI
             std::shared_ptr<const std::vector<PrinterOutput::Page>> pages;
         };
 
+        struct SIDConfigView
+        {
+            uint8_t id = 0;
+            uint16_t baseAddress = 0xD400;
+            bool sid8580 = false;
+            bool enabled = true;
+            uint8_t volume = 100;
+            int8_t panning = 0;
+            bool muted = false;
+        };
+
         struct MediaViewState
         {
             bool diskAttached                   = false;       std::string diskPath;
@@ -205,6 +217,8 @@ class EmulatorUI
 
             std::vector<CartSwitchView> cartSwitches;
             std::vector<CartButtonView> cartButtons;
+
+            std::vector<SIDConfigView> sidConfigs;
 
             bool ide64Available                 = false;
             std::vector<IDE64DeviceView> ide64Devices;

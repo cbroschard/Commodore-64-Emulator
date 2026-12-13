@@ -31,7 +31,8 @@ UIBridge::UIBridge(EmulatorUI& ui,
                    UIBridge::VoidFn enterMonitor,
                    UIBridge::BoolFn isPal,
                    UIBridge::BoolFn is8580,
-                   UIBridge::BoolFn isMonitorOpen)
+                   UIBridge::BoolFn isMonitorOpen,
+                   UIBridge::SIDConfigsFn getSIDConfigs)
     : ui_(ui),
       expansionManager_(expansionManager),
       media_(media),
@@ -47,6 +48,7 @@ UIBridge::UIBridge(EmulatorUI& ui,
       enterMonitor_(std::move(enterMonitor)),
       isPal_(std::move(isPal)),
       is8580_(std::move(is8580)),
+      getSIDConfigs_(std::move(getSIDConfigs)),
       manualPaused_(false),
       dialogPaused_(false),
       isMonitorOpen_(std::move(isMonitorOpen))
@@ -140,6 +142,9 @@ EmulatorUI::MediaViewState UIBridge::buildMediaViewState() const
     s.paused = uiPaused_.load();
     s.pal    = isPal_ ? isPal_() : false;
     s.sid8580 = is8580_ ? is8580_() : false;
+
+    if (getSIDConfigs_)
+        s.sidConfigs = getSIDConfigs_();
 
     s.virtualModemAttached = expansionManager_.isVirtualModemAttached();
     s.virtualModemOnline = expansionManager_.isVirtualModemOnline();

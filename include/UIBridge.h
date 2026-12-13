@@ -25,6 +25,7 @@ class UIBridge
         using BoolFn            = std::function<bool()>;
         using UInt32Fn          = std::function<uint32_t()>;
         using SetUInt32Fn       = std::function<void(uint32_t)>;
+        using SIDConfigsFn      = std::function<std::vector<EmulatorUI::SIDConfigView>()>;
 
         UIBridge(EmulatorUI& ui,
          ExpansionManager& expansionManager,
@@ -41,7 +42,8 @@ class UIBridge
          VoidFn enterMonitor,
          BoolFn isPal,
          BoolFn is8580,
-         BoolFn isMonitorOpen);
+         BoolFn isMonitorOpen,
+         SIDConfigsFn getSIDConfigs);
 
         virtual ~UIBridge();
 
@@ -73,6 +75,7 @@ class UIBridge
         VoidFn enterMonitor_;
         BoolFn isPal_;
         BoolFn is8580_;
+        SIDConfigsFn getSIDConfigs_;
 
         bool manualPaused_;
         bool dialogPaused_;

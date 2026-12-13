@@ -13,6 +13,7 @@
 #include "MachineRunTimeState.h"
 #include "MonitorController.h"
 #include "ResetController.h"
+#include "SID/SIDManager.h"
 #include "StateManager.h"
 #include "UIBridge.h"
 
@@ -158,7 +159,36 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                       [host]() { host->enterMonitor(); },
                                                       [&videoMode = runtime.videoMode]() -> bool { return videoMode == VideoMode::PAL; },
                                                       [&sidModel = runtime.sidModel]() -> bool { return sidModel == SIDModel::MOS8580; },
-                                                      [&components]() -> bool {return components.debug && components.debug->monitorController().isOpen();});
+                                                      [&components]() -> bool
+                                                      {
+                                                          return components.debug && components.debug->monitorController().isOpen();
+                                                      },
+                                                      [&components]() -> std::vector<EmulatorUI::SIDConfigView>
+                                                      {
+                                                          std::vector<EmulatorUI::SIDConfigView> views;
+
+                                                          if (!components.sid)
+                                                              return views;
+
+                                                          const auto configs = components.sid->getSIDConfigs();
+                                                          views.reserve(configs.size());
+
+                                                          for (const auto& config : configs)
+                                                          {
+                                                              EmulatorUI::SIDConfigView view;
+
+                                                              view.id = config.id;
+                                                              view.baseAddress = config.baseAddress;
+                                                              view.sid8580 = (config.model == SIDModel::MOS8580);
+                                                              view.enabled = config.enabled;
+                                                              view.volume = config.volume;
+                                                              view.panning = config.panning;
+                                                              view.muted = config.muted;
+                                                              views.push_back(view);
+                                                          }
+
+                                                          return views;
+                                                      });
 
     components.stateMgr = std::make_unique<StateManager>(components, runtime);
 }
