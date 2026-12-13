@@ -46,6 +46,7 @@ Usage:
         sid enable <id>                     Enable an installed SID chip
         sid disable <id>                    Disable an installed SID chip
         sid model <id> <6581|8580>          Change the model of an installed SID chip
+        sid address <id> <address>          Change the base address of an installed SID chip
 
     SID Inspection:
         sid all                             Dump all SID registers and runtime state
@@ -101,6 +102,18 @@ Description:
     Additional SID addresses must be available and aligned to a
     32-byte register boundary.
 
+    The base address of any installed secondary SID (IDs 1 through 7)
+    can be changed at runtime without removing or reinstalling the chip.
+
+    The primary SID (ID 0) is permanently mapped to $D400 and
+    cannot be relocated.
+
+    Address changes preserve the SID's model, enabled state,
+    volume, panning, and mute configuration.
+
+    Addresses already assigned to another installed SID chip
+    cannot be reused.
+
     SID inspection and audio diagnostic commands currently target
     the primary SID.
 
@@ -116,6 +129,9 @@ Examples:
         sid model 0 8580                    Change primary SID to MOS8580
         sid model 0 6581                    Change primary SID to MOS6581
         sid model 2 8580                    Change SID 2 to MOS8580
+        sid address 2 D460                  Relocate SID 2 to $D460
+        sid address 2 DE00                  Relocate SID 2 to expansion I/O 1
+        sid address 2 DF00                  Relocate SID 2 to expansion I/O 2
 
     SID Inspection:
         sid all                             Show all primary SID register values
@@ -293,6 +309,7 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
             std::cout << "Usage: sid model <id> <6581|8580>\n";
             return;
         }
+
         try
         {
             std::size_t pos = 0;
@@ -330,6 +347,50 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
         {
             std::cout << "Error: Invalid SID arguments\n";
             std::cout << "Usage: sid model <id> <6581|8580>\n";
+        }
+
+        return;
+    }
+
+    else if (subcmd == "address")
+    {
+        if (args.size() != 4)
+        {
+            std::cout << "Usage: sid address <id> <address>\n";
+            return;
+        }
+
+        try
+        {
+            std::size_t pos = 0;
+            const int id = std::stoi(args[2], &pos, 10);
+
+            if (pos != args[2].size() || id < 1 || id > 7)
+            {
+                std::cout << "Error: ID must be between 1 and 7\n";
+                return;
+            }
+
+            if (!backend->isSIDInstalled(static_cast<uint8_t>(id)))
+            {
+                std::cout << "Error: SID " << id << " is not installed.\n";
+                return;
+            }
+
+            const uint16_t address = parseAddress(args[3]);
+
+            if (!backend->setSIDAddress(static_cast<uint8_t>(id), address))
+            {
+                std::cerr << "Error: Unable to set address $" << hex4(address) << " on SID " << id << ".\n";
+                return;
+            }
+
+            std::cout << "SID " << id << " address successfully changed to $" << hex4(address) << ".\n";
+        }
+        catch (const std::exception&)
+        {
+            std::cout << "Error: Invalid SID arguments\n";
+            std::cout << "Usage: sid address <id> <address>\n";
         }
 
         return;
