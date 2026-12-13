@@ -7,6 +7,7 @@
 // strictly prohibited without the prior written consent of the author.
 #include <boost/version.hpp>
 #include <boost/program_options.hpp>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <SDL3/SDL.h>
@@ -277,6 +278,21 @@ int main(int argc, char* argv[])
         {
             c64.setPrgAttached(true);
             c64.setPrgPath(vmCmdLine["program"].as<std::string>());
+        }
+
+        // Restore saved SID configuration if available.
+        std::error_code sidConfigError;
+
+        const bool sidConfigExists = std::filesystem::exists("sid.cfg", sidConfigError);
+
+        if (sidConfigError)
+            std::cerr << "[SID] Unable to check configuration file: " << sidConfigError.message() << '\n';
+        else if (sidConfigExists)
+        {
+            if (c64.loadSIDConfiguration("sid.cfg"))
+                std::cout << "[SID] Configuration loaded successfully.\n";
+            else
+                std::cerr << "[SID] Failed to load configuration. " << "Using default SID configuration.\n";
         }
 
         // Startup the system

@@ -24,6 +24,7 @@
 #include "Debug/MLMonitor.h"
 #include "Debug/MLMonitorBackend.h"
 #include "ResetController.h"
+#include "SID/SIDConfiguration.h"
 #include "StateManager.h"
 #include "Tape/TapeImageFactory.h"
 #include "UIBridge.h"
@@ -763,6 +764,73 @@ void Computer::coldReset()
 void Computer::setVideoMode(const std::string& mode)
 {
     if (components_.resetCtl) components_.resetCtl->setVideoMode(mode);
+}
+
+bool Computer::loadSIDConfiguration(const std::string& filename)
+{
+    if (!components_.sid || !components_.sidController)
+        return false;
+
+    // This function is intended for startup only.
+    if (components_.sid->getSIDCount() != 1)
+        return false;
+
+    std::vector<SIDManager::SIDConfig> configs;
+
+    if (!SIDConfiguration::load(filename, configs))
+        return false;
+
+    const auto* currentPrimary = components_.sid->getSIDConfig(0);
+
+    if (!currentPrimary)
+        return false;
+
+    // Preserve the original configuration for rollback.
+    const auto originalPrimary = *currentPrimary;
+
+    std::vector<uint8_t> addedIDs;
+
+    addedIDs.reserve(configs.size());
+
+    auto rollback = [&]()
+    {
+        for (uint8_t id : addedIDs)
+            removeSID(id);
+
+        setSIDModel(0, originalPrimary.model);
+        setSIDVolume(0, originalPrimary.volume);
+        setSIDPanning(0, originalPrimary.panning);
+        setSIDMuted(0, originalPrimary.muted);
+    };
+
+    // Restore primary SID configuration.
+    const auto& primary = configs.front();
+
+    if (!setSIDModel(0, primary.model) ||
+        !setSIDVolume(0, primary.volume) ||
+        !setSIDPanning(0, primary.panning) ||
+        !setSIDMuted(0, primary.muted))
+    {
+        rollback();
+        return false;
+    }
+
+    // Install additional SID chips.
+    for (const auto& config : configs)
+    {
+        if (config.id == 0)
+            continue;
+
+        if (!addSID(config))
+        {
+            rollback();
+            return false;
+        }
+
+        addedIDs.push_back(config.id);
+    }
+
+    return true;
 }
 
 void Computer::setSIDModel(const std::string& model)

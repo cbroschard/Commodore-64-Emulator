@@ -52,6 +52,9 @@ class Computer : public ICartridgeHost
 
         void setVideoMode(const std::string& mode);
 
+        // SID configuration persistence
+        bool loadSIDConfiguration(const std::string& filename);
+
         // SID CHIP Management
         void setSIDModel(const std::string& model);
 
