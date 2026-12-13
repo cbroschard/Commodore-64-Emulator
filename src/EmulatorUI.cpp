@@ -1362,6 +1362,35 @@ void EmulatorUI::installMenu(const MediaViewState& v)
                 ImGui::EndMenu();
             }
 
+            if (ImGui::BeginMenu("Manage SID Chips"))
+            {
+                ImGui::Text("Installed SIDs: %d / 8",
+                            static_cast<int>(v.sidConfigs.size()));
+
+                ImGui::Separator();
+
+                for (const auto& sid : v.sidConfigs)
+                {
+                    ImGui::PushID(static_cast<int>(sid.id));
+
+                    ImGui::Text("SID %d - $%04X",
+                                static_cast<int>(sid.id),
+                                static_cast<unsigned int>(sid.baseAddress));
+
+                    ImGui::Text("Model: %s", sid.sid8580 ? "MOS8580" : "MOS6581");
+                    ImGui::Text("Enabled: %s", sid.enabled ? "Yes" : "No");
+                    ImGui::Text("Volume: %d%%", static_cast<int>(sid.volume));
+                    ImGui::Text("Panning: %d", static_cast<int>(sid.panning));
+                    ImGui::Text("Muted: %s", sid.muted ? "Yes" : "No");
+
+                    ImGui::Separator();
+
+                    ImGui::PopID();
+                }
+
+                ImGui::EndMenu();
+            }
+
             ImGui::EndMenu();
         }
 
