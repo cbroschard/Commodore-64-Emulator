@@ -204,6 +204,10 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                           [host](uint8_t id, bool enabled) -> bool
                                                           {
                                                               return host->setSIDEnabled(id, enabled);
+                                                          },
+                                                          [host](uint8_t id, bool sid8580) -> bool
+                                                          {
+                                                              return host->setSIDModel(id, sid8580 ? SIDModel::MOS8580 : SIDModel::MOS6581);
                                                           });
 
     components.stateMgr = std::make_unique<StateManager>(components, runtime);

@@ -115,6 +115,7 @@ struct UiCommand
         SetSIDVolume,
         SetSIDPanning,
         SetSIDEnabled,
+        SetSIDModel,
 
         SetREU,
 
@@ -166,6 +167,7 @@ struct UiCommand
     uint8_t sidVolume               = 100;
     int8_t sidPanning               = 0;
     bool sidEnabled                 = true;
+    bool sid8580                    = false;
 
     // Mouse configuration
     int mousePort                   = 0;

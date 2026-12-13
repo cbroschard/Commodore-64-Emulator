@@ -1377,7 +1377,28 @@ void EmulatorUI::installMenu(const MediaViewState& v)
                                 static_cast<int>(sid.id),
                                 static_cast<unsigned int>(sid.baseAddress));
 
-                    ImGui::Text("Model: %s", sid.sid8580 ? "MOS8580" : "MOS6581");
+                    int model = sid.sid8580 ? 1 : 0;
+
+                    const char* models[] =
+                    {
+                        "MOS6581",
+                        "MOS8580"
+                    };
+
+                    ImGui::SetNextItemWidth(150.0f);
+
+                    if (ImGui::Combo("Model", &model, models, 2))
+                    {
+                        std::lock_guard<std::mutex> lock(outMutex_);
+
+                        UiCommand c;
+
+                        c.type = UiCommand::Type::SetSIDModel;
+                        c.sidId = sid.id;
+                        c.sid8580 = (model == 1);
+
+                        out_.push_back(std::move(c));
+                    }
 
                     bool enabled = sid.enabled;
 
