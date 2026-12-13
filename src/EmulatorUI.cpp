@@ -1383,6 +1383,21 @@ void EmulatorUI::installMenu(const MediaViewState& v)
                     ImGui::Text("Panning: %d", static_cast<int>(sid.panning));
                     ImGui::Text("Muted: %s", sid.muted ? "Yes" : "No");
 
+                    bool muted = sid.muted;
+
+                    if (ImGui::Checkbox("Muted", &muted))
+                    {
+                        std::lock_guard<std::mutex> lock(outMutex_);
+
+                        UiCommand c;
+
+                        c.type = UiCommand::Type::SetSIDMuted;
+                        c.sidId = sid.id;
+                        c.sidMuted = muted;
+
+                        out_.push_back(std::move(c));
+                    }
+
                     ImGui::Separator();
 
                     ImGui::PopID();

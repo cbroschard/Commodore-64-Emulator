@@ -111,6 +111,7 @@ struct UiCommand
 
         SetMOS6581,
         SetMOS8580,
+        SetSIDMuted,
 
         SetREU,
 
@@ -155,6 +156,10 @@ struct UiCommand
     REUModel reuModel               = REUModel::None;
 
     size_t t64EntryIndex            = 0;
+
+    // SID configuration
+    uint8_t sidId                   = 0;
+    bool sidMuted                   = false;
 
     // Mouse configuration
     int mousePort                   = 0;
