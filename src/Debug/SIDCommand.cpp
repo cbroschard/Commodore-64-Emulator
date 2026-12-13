@@ -49,6 +49,8 @@ Usage:
         sid address <id> <address>          Change the base address of an installed SID chip
         sid volume <id> <0-100>             Set the mixer volume of an installed SID chip
         sid pan <id> <-100 to 100>          Set the stereo panning of an installed SID
+        sid mute <id>                       Mute an installed SID chip
+        sid unmute <id>                     Unmute an installed SID chip
 
     SID Inspection:
         sid all                             Dump all SID registers and runtime state
@@ -150,6 +152,25 @@ Description:
     Multiple SID chips can be assigned different panning
     values to create a multi-SID stereo configuration.
 
+        SID Mute Configuration:
+        Muted                               Audio output silenced
+        Unmuted                             Normal audio output (default)
+
+    Any installed SID chip, including the primary SID (ID 0),
+    can be muted or unmuted at runtime.
+
+    Muting a SID silences its mixer output without disabling
+    the chip or interrupting its internal emulation.
+
+    Muting preserves the SID's configured volume, panning,
+    model, base address, and enabled state.
+
+    Unmuting restores audio output according to the SID's
+    existing mixer volume, panning, and enabled configuration.
+
+    Unlike disabling a SID, muting an enabled SID allows it
+    to continue processing clock cycles and register accesses.
+
     SID inspection and audio diagnostic commands currently target
     the primary SID.
 
@@ -177,6 +198,10 @@ Examples:
         sid pan 2 0                         Center SID 2 audio output
         sid pan 1 -50                       Pan SID 1 partially left
         sid pan 2 50                        Pan SID 2 partially right
+        sid mute 0                          Mute the primary SID
+        sid unmute 0                        Unmute the primary SID
+        sid mute 1                          Mute SID 1 audio output
+        sid unmute 1                        Restore SID 1 audio output
 
     SID Inspection:
         sid all                             Show all primary SID register values
@@ -538,6 +563,50 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
         {
             std::cout << "Error: Invalid SID arguments\n";
             std::cout << "Usage: sid pan <id> <-100 to 100>\n";
+        }
+
+        return;
+    }
+
+    else if (subcmd == "mute" || subcmd == "unmute")
+    {
+        if (args.size() != 3)
+        {
+            std::cout << "Usage: sid " << subcmd << " <id>\n";
+            return;
+        }
+
+        try
+        {
+            std::size_t pos = 0;
+            const int id = std::stoi(args[2], &pos, 10);
+
+            if (pos != args[2].size() || id < 0 || id > 7)
+            {
+                std::cout << "Error: ID must be between 0 and 7\n";
+                return;
+            }
+
+            if (!backend->isSIDInstalled(static_cast<uint8_t>(id)))
+            {
+                std::cout << "Error: SID " << id << " is not installed.\n";
+                return;
+            }
+
+            const bool muted = (subcmd == "mute");
+
+            if (!backend->setSIDMuted(static_cast<uint8_t>(id), muted))
+            {
+                std::cerr << "Error: Unable to " << subcmd << " SID " << id << ".\n";
+                return;
+            }
+
+            std::cout << "SID " << id << (muted ? " muted" : " unmuted") << " successfully.\n";
+        }
+        catch (const std::exception&)
+        {
+            std::cout << "Error: Invalid SID arguments\n";
+            std::cout << "Usage: sid " << subcmd << " <id>\n";
         }
 
         return;
