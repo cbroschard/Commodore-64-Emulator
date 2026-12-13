@@ -24,6 +24,9 @@ class SIDCommand : public MonitorCommand
         std::string help() const override;
 
         void execute(MLMonitor& mon, const std::vector<std::string>& args) override;
+
+    private:
+        bool parseSIDID(const std::string& arg, uint8_t& id) const;
 };
 
 #endif // SIDCOMMAND_H

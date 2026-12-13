@@ -21,7 +21,7 @@
 #include "Printer/Printer.h"
 #include "Printer/MPS803.h"
 #include "SID/SID.h"
-#include "SID/SIDcontroller.h"
+#include "SID/SIDController.h"
 
 static const char* cpuBusCycleTypeName(CPU::CpuBusCycleType type)
 {
@@ -3212,57 +3212,57 @@ void MLMonitorBackend::dumpPrinterBuffer(std::size_t count) const
     std::cout << out.str();
 }
 
-std::string MLMonitorBackend::dumpSIDRegs() const
+std::string MLMonitorBackend::dumpSIDRegs(uint8_t id) const
 {
-    auto* chip = getPrimarySID();
+    auto* chip = getSID(id);
     return chip ? chip->dumpRegisters("all") : "SID not attached\n";
 }
 
-std::string MLMonitorBackend::dumpSIDVoice1() const
+std::string MLMonitorBackend::dumpSIDVoice1(uint8_t id) const
 {
-    auto* chip = getPrimarySID();
+    auto* chip = getSID(id);
     return chip ? chip->dumpRegisters("voice1") : "SID not attached\n";
 }
 
-std::string MLMonitorBackend::dumpSIDVoice2() const
+std::string MLMonitorBackend::dumpSIDVoice2(uint8_t id) const
 {
-    auto* chip = getPrimarySID();
+    auto* chip = getSID(id);
     return chip ? chip->dumpRegisters("voice2") : "SID not attached\n";
 }
 
-std::string MLMonitorBackend::dumpSIDVoice3() const
+std::string MLMonitorBackend::dumpSIDVoice3(uint8_t id) const
 {
-    auto* chip = getPrimarySID();
+    auto* chip = getSID(id);
     return chip ? chip->dumpRegisters("voice3") : "SID not attached\n";
 }
 
-std::string MLMonitorBackend::dumpSIDVoices() const
+std::string MLMonitorBackend::dumpSIDVoices(uint8_t id) const
 {
-    auto* chip = getPrimarySID();
+    auto* chip = getSID(id);
     return chip ? chip->dumpRegisters("voices") : "SID not attached\n";
 }
 
-std::string MLMonitorBackend::dumpSIDFilter() const
+std::string MLMonitorBackend::dumpSIDFilter(uint8_t id) const
 {
-    auto* chip = getPrimarySID();
+    auto* chip = getSID(id);
     return chip ? chip->dumpRegisters("filter") : "SID not attached\n";
 }
 
-std::string MLMonitorBackend::dumpSIDPot() const
+std::string MLMonitorBackend::dumpSIDPot(uint8_t id) const
 {
-    auto* chip = getPrimarySID();
+    auto* chip = getSID(id);
     return chip ? chip->dumpRegisters("pot") : "SID not attached\n";
 }
 
-std::string MLMonitorBackend::dumpSIDAudio() const
+std::string MLMonitorBackend::dumpSIDAudio(uint8_t id) const
 {
-    auto* chip = getPrimarySID();
+    auto* chip = getSID(id);
     return chip ? chip->dumpAudioStats() : "SID not attached\n";
 }
 
-std::string MLMonitorBackend::dumpSIDCutoffTable() const
+std::string MLMonitorBackend::dumpSIDCutoffTable(uint8_t id) const
 {
-    auto* chip = getPrimarySID();
+    auto* chip = getSID(id);
     return chip ? chip->dumpCutoffTable() : "SID not attached\n";
 }
 
@@ -3393,9 +3393,9 @@ bool MLMonitorBackend::setSIDMuted(uint8_t id, bool muted)
     return sidController->setSIDMuted(id, muted);
 }
 
-void MLMonitorBackend::resetSIDAudioStats()
+void MLMonitorBackend::resetSIDAudioStats(uint8_t id)
 {
-    auto* chip = getPrimarySID();
+    auto* chip = getSID(id);
 
     if (chip)
         chip->resetAudioStats();

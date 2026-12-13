@@ -280,15 +280,15 @@ class MLMonitorBackend
         inline std::string reuSelfTest() { return reu ? reu->selfTest() : "REU not attached\n"; }
 
         // ML Monitor SID Register Dumps
-        std::string dumpSIDRegs() const;
-        std::string dumpSIDVoice1() const;
-        std::string dumpSIDVoice2() const;
-        std::string dumpSIDVoice3() const;
-        std::string dumpSIDVoices() const;
-        std::string dumpSIDFilter() const;
-        std::string dumpSIDPot() const;
-        std::string dumpSIDAudio() const;
-        std::string dumpSIDCutoffTable() const;
+        std::string dumpSIDRegs(uint8_t id = 0) const;
+        std::string dumpSIDVoice1(uint8_t id = 0) const;
+        std::string dumpSIDVoice2(uint8_t id = 0) const;
+        std::string dumpSIDVoice3(uint8_t id = 0) const;
+        std::string dumpSIDVoices(uint8_t id = 0) const;
+        std::string dumpSIDFilter(uint8_t id = 0) const;
+        std::string dumpSIDPot(uint8_t id = 0) const;
+        std::string dumpSIDAudio(uint8_t id = 0) const;
+        std::string dumpSIDCutoffTable(uint8_t id = 0) const;
         std::string dumpSIDList() const;
 
         // ML Monitor SID Management
@@ -301,7 +301,7 @@ class MLMonitorBackend
         bool setSIDPanning(uint8_t id, int8_t panning);
         bool setSIDMuted(uint8_t id, bool muted);
 
-        void resetSIDAudioStats();
+        void resetSIDAudioStats(uint8_t id = 0);
 
         // ML Monitor SID helpers
         inline bool isSIDInstalled(uint8_t id) const { return sid && sid->getSID(id) != nullptr; }
@@ -388,7 +388,8 @@ class MLMonitorBackend
         std::string decodeDriveStatus(Drive::DriveStatus status);
         const Printer* resolvePrinter() const;
 
-        inline SID* getPrimarySID() const { return sid ? sid->getPrimarySID() : nullptr; }
+        inline SID* getSID(uint8_t id = 0) const { return sid ? sid->getSID(id) : nullptr; }
+
 };
 
 #endif // MLMONITORBACKEND_H

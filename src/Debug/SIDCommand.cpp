@@ -612,80 +612,134 @@ void SIDCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
         return;
     }
 
-    else if (subcmd == "all")
+    else if (subcmd == "all" ||
+         subcmd == "voice1" ||
+         subcmd == "voice2" ||
+         subcmd == "voice3" ||
+         subcmd == "voices" ||
+         subcmd == "filter" ||
+         subcmd == "pot" ||
+         subcmd == "cutoff")
     {
-        std::cout << backend->dumpSIDRegs();
-        return;
-    }
+        if (args.size() > 3)
+        {
+            std::cout << "Usage: sid " << subcmd << " [id]\n";
+            return;
+        }
 
-    else if (subcmd == "voice1")
-    {
-        std::cout << backend->dumpSIDVoice1();
-        return;
-    }
+        // Default to the primary SID.
+        uint8_t id = 0;
 
-    else if (subcmd == "voice2")
-    {
-        std::cout << backend->dumpSIDVoice2();
-        return;
-    }
+        if (args.size() == 3 && !parseSIDID(args[2], id))
+        {
+            std::cout << "Error: ID must be between 0 and 7\n";
+            return;
+        }
 
-    else if (subcmd == "voice3")
-    {
-        std::cout << backend->dumpSIDVoice3();
-        return;
-    }
+        if (!backend->isSIDInstalled(id))
+        {
+            std::cout << "Error: SID " << static_cast<int>(id)
+                      << " is not installed.\n";
+            return;
+        }
 
-    else if (subcmd == "voices")
-    {
-        std::cout << backend->dumpSIDVoices();
-        return;
-    }
+        std::cout << "SID " << static_cast<int>(id) << " Inspection\n";
+        std::cout << "----------------------------------------\n";
 
-    else if (subcmd == "filter")
-    {
-        std::cout << backend->dumpSIDFilter();
-        return;
-    }
+        if (subcmd == "all")
+            std::cout << backend->dumpSIDRegs(id);
+        else if (subcmd == "voice1")
+            std::cout << backend->dumpSIDVoice1(id);
+        else if (subcmd == "voice2")
+            std::cout << backend->dumpSIDVoice2(id);
+        else if (subcmd == "voice3")
+            std::cout << backend->dumpSIDVoice3(id);
+        else if (subcmd == "voices")
+            std::cout << backend->dumpSIDVoices(id);
+        else if (subcmd == "filter")
+            std::cout << backend->dumpSIDFilter(id);
+        else if (subcmd == "pot")
+            std::cout << backend->dumpSIDPot(id);
+        else if (subcmd == "cutoff")
+            std::cout << backend->dumpSIDCutoffTable(id);
 
-    else if (subcmd == "pot")
-    {
-        std::cout << backend->dumpSIDPot();
-        return;
-    }
-
-    else if (subcmd == "cutoff")
-    {
-        std::cout << backend->dumpSIDCutoffTable();
         return;
     }
 
     else if (subcmd == "audio")
     {
-        if (args.size() >= 3)
+        uint8_t id = 0;
+        bool reset = false;
+
+        if (args.size() >= 3 && isHelp(args[2]))
         {
-            if (args[2] == "reset")
-            {
-                backend->resetSIDAudioStats();
-                std::cout << "SID audio stats reset.\n";
-                return;
-            }
-
-            if (isHelp(args[2]))
-            {
-                std::cout << "Usage: sid audio [reset]\n";
-                return;
-            }
-
-            std::cout << "Unknown SID audio subcommand: " << args[2] << "\n";
-            std::cout << "Usage: sid audio [reset]\n";
+            std::cout << "Usage: sid audio [id]\n";
+            std::cout << "       sid audio reset [id]\n";
             return;
         }
 
-        std::cout << backend->dumpSIDAudio();
+        if (args.size() >= 3 && args[2] == "reset")
+            reset = true;
+
+        const std::size_t idIndex = reset ? 3 : 2;
+
+        if (args.size() > idIndex + 1)
+        {
+            std::cout << "Usage: sid audio [id]\n";
+            std::cout << "       sid audio reset [id]\n";
+            return;
+        }
+
+        if (args.size() > idIndex && !parseSIDID(args[idIndex], id))
+        {
+            std::cout << "Error: ID must be between 0 and 7\n";
+            return;
+        }
+
+        if (!backend->isSIDInstalled(id))
+        {
+            std::cout << "Error: SID " << static_cast<int>(id)
+                      << " is not installed.\n";
+            return;
+        }
+
+        if (reset)
+        {
+            backend->resetSIDAudioStats(id);
+
+            std::cout << "SID " << static_cast<int>(id)
+                      << " audio stats reset.\n";
+            return;
+        }
+
+        std::cout << "SID " << static_cast<int>(id)
+                  << " Audio Diagnostics\n";
+        std::cout << "----------------------------------------\n";
+        std::cout << backend->dumpSIDAudio(id);
+
         return;
     }
 
     std::cout << "Unknown SID subcommand: " << subcmd << "\n";
     std::cout << "Try: sid help\n";
+}
+
+bool SIDCommand::parseSIDID(const std::string& arg, uint8_t& id) const
+{
+    try
+    {
+        std::size_t pos = 0;
+        const int value = std::stoi(arg, &pos, 10);
+
+        if (pos != arg.size() || value < 0 || value > 7)
+            return false;
+
+        id = static_cast<uint8_t>(value);
+
+        return true;
+    }
+    catch (const std::exception&)
+    {
+        return false;
+    }
 }
