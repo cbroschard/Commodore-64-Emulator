@@ -1351,19 +1351,6 @@ void EmulatorUI::installMenu(const MediaViewState& v)
 
         if (ImGui::BeginMenu("Audio"))
         {
-            if (ImGui::BeginMenu("SID Model"))
-            {
-                const bool is8580 = v.sid8580;
-
-                if (ImGui::MenuItem("MOS 6581 - classic C64", nullptr, !is8580))
-                    push(UiCommand::Type::SetMOS6581);
-
-                if (ImGui::MenuItem("MOS 8580 - C64C / cleaner SID", nullptr, is8580))
-                    push(UiCommand::Type::SetMOS8580);
-
-                ImGui::EndMenu();
-            }
-
             if (ImGui::BeginMenu("Manage SID Chips"))
             {
                 ImGui::Text("Installed SIDs: %d / 8", static_cast<int>(v.sidConfigs.size()));
