@@ -12,7 +12,6 @@ RossMapper::RossMapper() :
     selectedBank(0),
     disabled(false)
 {
-
 }
 
 RossMapper::~RossMapper() = default;
@@ -21,8 +20,10 @@ void RossMapper::saveState(StateWriter& wrtr) const
 {
     wrtr.beginChunk("ROS0");
     wrtr.writeU32(1); // version
+
     wrtr.writeBool(disabled);
     wrtr.writeU8(selectedBank);
+
     wrtr.endChunk();
 }
 
@@ -34,11 +35,36 @@ bool RossMapper::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     rdr.enterChunkPayload(chunk);
 
     uint32_t ver = 0;
-    if (!rdr.readU32(ver))          { rdr.exitChunkPayload(chunk); return false; }
-    if (ver != 1)                   { rdr.exitChunkPayload(chunk); return false; }
 
-    if (!rdr.readBool(disabled))    { rdr.exitChunkPayload(chunk); return false; }
-    if (!rdr.readU8(selectedBank))  { rdr.exitChunkPayload(chunk); return false; }
+    if (!rdr.readU32(ver))
+    {
+        rdr.exitChunkPayload(chunk);
+        return false;
+    }
+
+    if (ver != 1)
+    {
+        rdr.exitChunkPayload(chunk);
+        return false;
+    }
+
+    if (!rdr.readBool(disabled))
+    {
+        rdr.exitChunkPayload(chunk);
+        return false;
+    }
+
+    if (!rdr.readU8(selectedBank))
+    {
+        rdr.exitChunkPayload(chunk);
+        return false;
+    }
+
+    if (selectedBank > 1)
+    {
+        rdr.exitChunkPayload(chunk);
+        return false;
+    }
 
     rdr.exitChunkPayload(chunk);
     return true;
@@ -49,87 +75,124 @@ bool RossMapper::applyMappingAfterLoad()
     if (!cart)
         return false;
 
-    if (disabled)
-    {
-        cart->setExROMLine(true);
-        cart->setGameLine(true);
-        cart->clearCartridge(cartLocation::LO);
-        cart->clearCartridge(cartLocation::HI);
-        return true;
-    }
+    // Restore the selected ROM bank without
+    // changing the cartridge's enabled state.
+    if (!loadIntoMemory(selectedBank))
+        return false;
 
-    // If not disabled, restore mapped state.
-    return loadIntoMemory(selectedBank);
+    cart->setGameLine(disabled);
+    cart->setExROMLine(disabled);
+
+    return true;
+}
+
+void RossMapper::reset()
+{
+    if (!cart)
+        return;
+
+    selectedBank = 0;
+    disabled = false;
+
+    if (!loadIntoMemory(selectedBank))
+        return;
+
+    // Restore standard 16K cartridge mapping.
+    cart->setGameLine(false);
+    cart->setExROMLine(false);
 }
 
 uint8_t RossMapper::read(uint16_t address)
 {
-    (void)address;
-    return cart ? cart->sampleDataBus() : 0xFF;
+    if (!cart)
+        return 0xFF;
+
+    // Reading IO1 selects bank 1 on a 32K cartridge.
+    // The address is mirrored across the entire IO1 range.
+    if (address >= 0xDE00 && address <= 0xDEFF)
+    {
+        if (cart->getCartridgeSize() == 32)
+            (void)loadIntoMemory(1);
+    }
+
+    // Reading IO2 disables the cartridge.
+    else if (address >= 0xDF00 && address <= 0xDFFF)
+    {
+        disabled = true;
+
+        cart->setGameLine(true);
+        cart->setExROMLine(true);
+    }
+
+    // Ross does not drive the data bus during IO reads.
+    return cart->sampleDataBus();
 }
 
 void RossMapper::write(uint16_t address, uint8_t value)
 {
+    // Ross banking and disabling are read-triggered.
+    // Writes have no effect.
+    (void)address;
     (void)value;
-
-    if (!cart)
-        return;
-
-    if (cart->getCartridgeSize() == 32768 && address == 0xDE00)
-    {
-        disabled = false;
-        selectedBank = 1;
-        loadIntoMemory(selectedBank);
-    }
-    else if (address == 0xDF00)
-    {
-        disabled = true;
-
-        cart->setExROMLine(true);
-        cart->setGameLine(true);
-        cart->clearCartridge(cartLocation::LO);
-        cart->clearCartridge(cartLocation::HI);
-    }
 }
 
 bool RossMapper::loadIntoMemory(uint8_t bank)
 {
-    if (!cart)
+    if (!cart || bank > 1)
         return false;
 
-    disabled = false;
-    selectedBank = bank;
+    const Cartridge::chipSection* combined = nullptr;
+    const Cartridge::chipSection* low = nullptr;
+    const Cartridge::chipSection* high = nullptr;
 
-    // Clear LO + HI banks first (fill with 0xFF)
+    // Locate the requested bank before modifying
+    // the currently mapped ROM.
+    for (const auto& section : cart->getChipSections())
+    {
+        if (section.bankNumber != bank)
+            continue;
+
+        if (section.loadAddress == CART_LO_START && section.data.size() == 0x4000)
+            combined = &section;
+        else if (section.loadAddress == CART_LO_START && section.data.size() == 0x2000)
+            low = &section;
+        else if (section.loadAddress == CART_HI_START && section.data.size() == 0x2000)
+            high = &section;
+    }
+
+    // A complete Ross bank requires both ROM windows.
+    if (!combined && (!low || !high))
+        return false;
+
     cart->clearCartridge(cartLocation::LO);
     cart->clearCartridge(cartLocation::HI);
 
-    bool mapped = false;
-
-    // Load the fixed 4KB block at $8000 (mirrored at $9000)
-    for (const auto& section : cart->getChipSections())
+    if (combined)
     {
-        if (section.loadAddress == CART_LO_START)
+        // Standard Ross CRT layout:
+        // one 16K CHIP section per bank.
+        for (size_t i = 0; i < 0x2000; ++i)
         {
-            for (size_t i = 0; i < section.data.size(); ++i)
-            {
-                // Load to $8000 (cartLocation::LO)
-                cart->writeCartridge(i, section.data[i], cartLocation::LO);
-                cart->writeCartridge(i + 0x1000, section.data[i], cartLocation::LO);
-            }
-            mapped = true;
+            cart->writeCartridge(static_cast<uint16_t>(i), combined->data[i], cartLocation::LO);
+            cart->writeCartridge(static_cast<uint16_t>(i), combined->data[i + 0x2000], cartLocation::HI);
         }
-        else if (section.loadAddress == CART_HI_START && section.bankNumber == 0)
+    }
+    else
+    {
+        // Also support separate 8K ROML and ROMH
+        // sections belonging to the same bank.
+        for (size_t i = 0; i < 0x2000; ++i)
         {
-            for (size_t i = 0; i < section.data.size(); ++i)
-            {
-                cart->writeCartridge(i, section.data[i], cartLocation::HI);
-            }
-            mapped = true;
+            cart->writeCartridge(static_cast<uint16_t>(i), low->data[i], cartLocation::LO);
+            cart->writeCartridge(static_cast<uint16_t>(i), high->data[i], cartLocation::HI);
         }
     }
 
-    return mapped;
+    selectedBank = bank;
+
+    // Bank selection must not re-enable a disabled
+    // cartridge or modify GAME/EXROM.
+    return true;
 }
 
 bool RossMapper::readDrivesBus(uint16_t address) const
