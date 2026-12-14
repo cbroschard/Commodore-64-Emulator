@@ -336,7 +336,68 @@ void Vic::rebuildStaticCycleTiming()
         timing.transferDisplayState = cycle == 58;
 
         timing.startBadlineFetch = cycle == cfg_->DMAStartCycle;
+
+        // Precompute sprite fetch schedules for this cycle.
+        for (int sprite = 0; sprite < 8; ++sprite)
+        {
+            const auto& spriteTiming = cfg_->spriteFetchTiming[sprite];
+
+            const uint8_t spriteBit = static_cast<uint8_t>(1u << sprite);
+
+            // Sprite pointer fetch.
+            if (cycle == spriteTiming.pointerCycle)
+            {
+                timing.spritePointerMask |= spriteBit;
+
+                if (spriteTiming.pointerPhase == VicBusPhase::Phi1)
+                    timing.spritePhi1PointerMask |= spriteBit;
+
+                if (spriteTiming.pointerPhase == VicBusPhase::Phi2)
+                    timing.spritePhi2PointerMask |= spriteBit;
+            }
+
+            // Sprite data fetch eligibility.
+            if (isSpriteDMAFetchCycle(sprite, cycle))
+                timing.spriteDataMask |= spriteBit;
+
+            if (spriteDataByteForCyclePhase(sprite, cycle, VicBusPhase::Phi1) >= 0)
+                timing.spritePhi1DataMask |= spriteBit;
+
+            if (spriteDataByteForCyclePhase(sprite, cycle, VicBusPhase::Phi2) >= 0)
+                timing.spritePhi2DataMask |= spriteBit;
+        }
     }
+}
+
+uint8_t Vic::getActiveSpriteDmaMask() const
+{
+    uint8_t mask = 0;
+
+    for (int sprite = 0; sprite < 8; ++sprite)
+    {
+        if (spriteUnits[sprite].dmaActive)
+            mask |= static_cast<uint8_t>(1u << sprite);
+    }
+
+    return mask;
+}
+
+Vic::BusOwner Vic::resolveSpriteBusOwner(uint8_t pointerMask, uint8_t dataMask, uint8_t activeDmaMask, BusOwner defaultOwner) const
+{
+    const uint8_t activeDataMask = dataMask & activeDmaMask;
+    const uint8_t candidates = pointerMask | activeDataMask;
+
+    if (candidates == 0)
+        return defaultOwner;
+
+    // Isolate the lowest set bit to preserve sprite priority.
+    const uint8_t firstSpriteBit = static_cast<uint8_t>(candidates & (0u - candidates));
+
+    // Pointer fetch takes precedence for the same sprite.
+    if (pointerMask & firstSpriteBit)
+        return BusOwner::SpritePointer;
+
+    return BusOwner::SpriteData;
 }
 
 Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
@@ -350,6 +411,8 @@ Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
     return slot;
 
     const auto& timing = staticCycleTiming_[cycle];
+
+    const uint8_t activeDmaMask = getActiveSpriteDmaMask();
 
     slot.fetchKind = getFetchKindForCycle(raster, cycle);
 
@@ -485,27 +548,7 @@ Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
     if (slot.refresh)
         slot.phi1BusOwner = BusOwner::Refresh;
 
-    for (int sprite = 0; sprite < 8; ++sprite)
-    {
-        const auto& timing = cfg_->spriteFetchTiming[sprite];
-
-        if (cycle == timing.pointerCycle && timing.pointerPhase == VicBusPhase::Phi1)
-        {
-            slot.phi1BusOwner = BusOwner::SpritePointer;
-            break;
-        }
-
-        if (spriteUnits[sprite].dmaActive)
-        {
-            const int byteIndex = spriteDataByteForCyclePhase(sprite, cycle, VicBusPhase::Phi1);
-
-            if (byteIndex >= 0)
-            {
-                slot.phi1BusOwner = BusOwner::SpriteData;
-                break;
-            }
-        }
-    }
+    slot.phi1BusOwner = resolveSpriteBusOwner(timing.spritePhi1PointerMask, timing.spritePhi1DataMask, activeDmaMask, slot.phi1BusOwner);
 
     //
     // BA / AEC state
@@ -537,27 +580,7 @@ Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
     if (cAccessForThisRaster && slot.matrixFetchIndex >= 0)
         slot.phi2BusOwner = BusOwner::BadLine;
 
-    for (int sprite = 0; sprite < 8; ++sprite)
-    {
-        const auto& timing = cfg_->spriteFetchTiming[sprite];
-
-        if (cycle == timing.pointerCycle && timing.pointerPhase == VicBusPhase::Phi2)
-        {
-            slot.phi2BusOwner = BusOwner::SpritePointer;
-            break;
-        }
-
-        if (spriteUnits[sprite].dmaActive)
-        {
-            const int byteIndex = spriteDataByteForCyclePhase(sprite, cycle, VicBusPhase::Phi2);
-
-            if (byteIndex >= 0)
-            {
-                slot.phi2BusOwner = BusOwner::SpriteData;
-                break;
-            }
-        }
-    }
+    slot.phi2BusOwner = resolveSpriteBusOwner(timing.spritePhi2PointerMask, timing.spritePhi2DataMask, activeDmaMask, slot.phi2BusOwner);
 
     return slot;
 }

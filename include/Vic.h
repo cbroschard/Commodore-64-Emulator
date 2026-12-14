@@ -617,6 +617,16 @@ class Vic
             bool startBadlineFetch = false;
 
             int matrixFetchIndex = -1;
+
+            // Precomputed sprite fetch candidates.
+            uint8_t spritePointerMask = 0;
+            uint8_t spriteDataMask = 0;
+
+            uint8_t spritePhi1PointerMask = 0;
+            uint8_t spritePhi2PointerMask = 0;
+
+            uint8_t spritePhi1DataMask = 0;
+            uint8_t spritePhi2DataMask = 0;
         };
 
         static constexpr int MAX_RASTER_CYCLES = 65;
@@ -1297,6 +1307,9 @@ class Vic
         uint16_t idleFetchAddressForCurrentCycle() const;
 
         void rebuildStaticCycleTiming();
+        uint8_t getActiveSpriteDmaMask() const;
+
+        BusOwner resolveSpriteBusOwner(uint8_t pointerMask, uint8_t dataMask, uint8_t activeDmaMask, BusOwner defaultOwner) const;
 };
 
 #endif // VIC_H
