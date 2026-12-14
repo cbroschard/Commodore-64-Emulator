@@ -601,6 +601,29 @@ class Vic
         VideoMode mode_;
         const ModeConfig* cfg_;
 
+        // Precomputed static timing information for each raster cycle.
+        struct StaticCycleTiming
+        {
+            bool graphicsFetch = false;
+            int graphicsFetchIndex = -1;
+
+            bool refresh = false;
+
+            bool rasterIrqSample = false;
+            bool latchRasterState = false;
+            bool sampleBadline = false;
+            bool startSpriteDmaCheck = false;
+            bool transferDisplayState = false;
+            bool startBadlineFetch = false;
+
+            int matrixFetchIndex = -1;
+        };
+
+        static constexpr int MAX_RASTER_CYCLES = 65;
+
+        std::array<StaticCycleTiming, MAX_RASTER_CYCLES>
+            staticCycleTiming_{};
+
         // tick 40-byte character/color fetch during badline
         uint8_t charPtrFIFO[40];
         uint8_t colorPtrFIFO[40];
@@ -1272,6 +1295,8 @@ class Vic
 
         // IDLE fetch helper
         uint16_t idleFetchAddressForCurrentCycle() const;
+
+        void rebuildStaticCycleTiming();
 };
 
 #endif // VIC_H

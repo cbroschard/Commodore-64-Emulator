@@ -20,6 +20,8 @@ Vic::Vic(VideoMode mode) :
     mode_(mode),
     cfg_(mode == VideoMode::NTSC ? &NTSC_CONFIG : &PAL_CONFIG)
 {
+    rebuildStaticCycleTiming();
+
     d011_per_raster.resize(cfg_->maxRasterLines);
     d016_per_raster.resize(cfg_->maxRasterLines);
     d018_per_raster.resize(cfg_->maxRasterLines);
@@ -235,6 +237,8 @@ void Vic::setMode(VideoMode mode)
 {
     mode_ = mode;
     cfg_  = (mode == VideoMode::NTSC ? &NTSC_CONFIG : &PAL_CONFIG);
+
+    rebuildStaticCycleTiming();
 
     // Update based on mode to the right size
     d011_per_raster.resize(cfg_->maxRasterLines);

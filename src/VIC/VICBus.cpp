@@ -288,6 +288,57 @@ uint16_t Vic::idleFetchAddressForCurrentCycle() const
     return (d011 & 0x40) ? 0x39FF : 0x3FFF;
 }
 
+void Vic::rebuildStaticCycleTiming()
+{
+    staticCycleTiming_.fill(StaticCycleTiming{});
+
+    const int graphicsFetchStartCycle = cfg_->bgFetchStartCycle + 1;
+
+    const int graphicsFetchEndCycle = graphicsFetchStartCycle + BACKGROUND_MATRIX_COLUMNS - 1;
+
+    for (int cycle = 0; cycle < cfg_->cyclesPerLine; ++cycle)
+    {
+        auto& timing = staticCycleTiming_[cycle];
+
+        // Background graphics fetch timing.
+        if (cycle >= graphicsFetchStartCycle && cycle <= graphicsFetchEndCycle)
+        {
+            const int index = cycle - graphicsFetchStartCycle;
+
+            if (index >= 0 && index < BACKGROUND_MATRIX_COLUMNS)
+            {
+                timing.graphicsFetch = true;
+                timing.graphicsFetchIndex = index;
+            }
+        }
+
+        // Potential matrix fetch index.
+        // Actual c-access eligibility remains dynamic.
+        if (cycle >= cfg_->bgFetchStartCycle && cycle <= cfg_->bgFetchEndCycle)
+        {
+            const int index = cycle - cfg_->bgFetchStartCycle;
+
+            if (index >= 0 && index < BACKGROUND_MATRIX_COLUMNS)
+                timing.matrixFetchIndex = index;
+        }
+
+        // Static raster cycle decisions.
+        timing.refresh = isRefreshCycle(cycle);
+
+        timing.rasterIrqSample = isRasterIRQCompareCycle(cycle);
+
+        timing.latchRasterState = cycle == 0;
+
+        timing.sampleBadline = cycle == (cfg_->DMAStartCycle - 1);
+
+        timing.startSpriteDmaCheck = cycle == cfg_->spriteDmaCheckCycle1 || cycle == cfg_->spriteDmaCheckCycle2;
+
+        timing.transferDisplayState = cycle == 58;
+
+        timing.startBadlineFetch = cycle == cfg_->DMAStartCycle;
+    }
+}
+
 Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
 {
     VicCycleSlot slot {};
@@ -296,23 +347,14 @@ Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
         return slot;
 
     if (cycle < 0 || cycle >= cfg_->cyclesPerLine)
-        return slot;
+    return slot;
+
+    const auto& timing = staticCycleTiming_[cycle];
 
     slot.fetchKind = getFetchKindForCycle(raster, cycle);
 
-    const int graphicsFetchStartCycle = cfg_->bgFetchStartCycle + 1;
-    const int graphicsFetchEndCycle = graphicsFetchStartCycle + BACKGROUND_MATRIX_COLUMNS - 1;
-
-    if (cycle >= graphicsFetchStartCycle && cycle <= graphicsFetchEndCycle)
-    {
-        const int index = cycle - graphicsFetchStartCycle;
-
-        if (index >= 0 && index < BACKGROUND_MATRIX_COLUMNS)
-        {
-            slot.graphicsFetch = true;
-            slot.graphicsFetchIndex = index;
-        }
-    }
+    slot.graphicsFetch = timing.graphicsFetch;
+    slot.graphicsFetchIndex = timing.graphicsFetchIndex;
 
     switch (slot.fetchKind)
     {
@@ -429,7 +471,7 @@ Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
     slot.spriteWarning = isSpriteBusWarningCycle(raster, cycle);
     slot.spriteBAHold = isSpriteBusBAHoldCycle(raster, cycle);
     slot.spriteAECSteal = isSpriteBusAECStealCycle(raster, cycle);
-    slot.refresh = isRefreshCycle(cycle);
+    slot.refresh = timing.refresh;
 
     //
     // Phi1 bus ownership
@@ -472,12 +514,12 @@ Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
     slot.baLow = slot.badlineBAHold || slot.spriteWarning || slot.spriteBAHold;
     slot.cpuBusStolen = slot.badlineSteal || slot.spriteAECSteal;
     slot.aecLow = slot.cpuBusStolen;
-    slot.rasterIrqSample = isRasterIRQCompareCycle(cycle);
-    slot.latchRasterState = cycle == 0;
-    slot.sampleBadline = cycle == (cfg_->DMAStartCycle - 1);
-    slot.startSpriteDmaCheck = cycle == cfg_->spriteDmaCheckCycle1 || cycle == cfg_->spriteDmaCheckCycle2;
-    slot.transferDisplayState = cycle == 58;
-    slot.startBadlineFetch = cycle == cfg_->DMAStartCycle;
+    slot.rasterIrqSample = timing.rasterIrqSample;
+    slot.latchRasterState = timing.latchRasterState;
+    slot.sampleBadline = timing.sampleBadline;
+    slot.startSpriteDmaCheck = timing.startSpriteDmaCheck;
+    slot.transferDisplayState = timing.transferDisplayState;
+    slot.startBadlineFetch = timing.startBadlineFetch;
 
     //
     // Bad-line c-access state
@@ -485,12 +527,8 @@ Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
 
     const bool cAccessForThisRaster = (raster == registers.raster) ? vicState.cAccessActive : isBadLine(raster);
 
-    if (cAccessForThisRaster && cycle >= cfg_->bgFetchStartCycle && cycle <= cfg_->bgFetchEndCycle)
-    {
-        const int index = cycle - cfg_->bgFetchStartCycle;
-
-        slot.matrixFetchIndex = index >= 0 && index < BACKGROUND_MATRIX_COLUMNS ? index : -1;
-    }
+    if (cAccessForThisRaster)
+        slot.matrixFetchIndex = timing.matrixFetchIndex;
 
     //
     // Phi2 bus ownership
