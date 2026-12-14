@@ -627,6 +627,10 @@ class Vic
 
             uint8_t spritePhi1DataMask = 0;
             uint8_t spritePhi2DataMask = 0;
+
+            // Precomputed sprite bus arbitration schedules.
+            uint8_t spriteWarningMask = 0;
+            uint8_t spriteCpuStealMask = 0;
         };
 
         static constexpr int MAX_RASTER_CYCLES = 65;

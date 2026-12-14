@@ -131,27 +131,12 @@ bool Vic::isSpriteBusWarningCycle(int raster, int cycle) const
     if (cycle < 0 || cycle >= cfg_->cyclesPerLine)
         return false;
 
-    const int lineCycles = cfg_->cyclesPerLine;
+    const uint8_t warningMask = staticCycleTiming_[cycle].spriteWarningMask;
 
-    for (int s = 0; s < 8; ++s)
-    {
-        if (!spriteUnits[s].dmaActive)
-            continue;
+    if (warningMask == 0)
+        return false;
 
-        const int firstCpuStealCycle = firstSpriteCpuStealCycle(s);
-
-        if (firstCpuStealCycle < 0)
-            continue;
-
-        const int warn0 = (firstCpuStealCycle - 3 + lineCycles) % lineCycles;
-        const int warn1 = (firstCpuStealCycle - 2 + lineCycles) % lineCycles;
-        const int warn2 = (firstCpuStealCycle - 1 + lineCycles) % lineCycles;
-
-        if (cycle == warn0 || cycle == warn1 || cycle == warn2)
-            return true;
-    }
-
-    return false;
+    return (warningMask & getActiveSpriteDmaMask()) != 0;
 }
 
 bool Vic::isSpriteBusStealCycle(int raster, int cycle) const
@@ -182,16 +167,12 @@ bool Vic::isSpriteBusAECStealCycle(int raster, int cycle) const
     if (cycle < 0 || cycle >= cfg_->cyclesPerLine)
         return false;
 
-    for (int sprite = 0; sprite < 8; ++sprite)
-    {
-        if (!spriteUnits[sprite].dmaActive)
-            continue;
+    const uint8_t stealMask = staticCycleTiming_[cycle].spriteCpuStealMask;
 
-        if (isSpriteDataCpuStealCycle(sprite, cycle))
-            return true;
-    }
+    if (stealMask == 0)
+        return false;
 
-    return false;
+    return (stealMask & getActiveSpriteDmaMask()) != 0;
 }
 
 bool Vic::isSpriteDataCpuStealCycle(int sprite, int cycle) const
@@ -212,21 +193,7 @@ bool Vic::isSpriteDataCpuStealCycle(int sprite, int cycle) const
 
 bool Vic::isSpriteBusBAHoldCycle(int raster, int cycle) const
 {
-    (void)raster;
-
-    if (cycle < 0 || cycle >= cfg_->cyclesPerLine)
-        return false;
-
-    for (int sprite = 0; sprite < 8; ++sprite)
-    {
-        if (!spriteUnits[sprite].dmaActive)
-            continue;
-
-        if (isSpriteDataCpuStealCycle(sprite, cycle))
-            return true;
-    }
-
-    return false;
+    return isSpriteBusAECStealCycle(raster, cycle);
 }
 
 uint8_t Vic::latchOpenBus(uint8_t value)
@@ -343,6 +310,26 @@ void Vic::rebuildStaticCycleTiming()
             const auto& spriteTiming = cfg_->spriteFetchTiming[sprite];
 
             const uint8_t spriteBit = static_cast<uint8_t>(1u << sprite);
+
+            // Precompute sprite bus warning cycles.
+            const int firstCpuStealCycle = firstSpriteCpuStealCycle(sprite);
+
+            if (firstCpuStealCycle >= 0)
+            {
+                const int lineCycles = cfg_->cyclesPerLine;
+                const int warn0 = (firstCpuStealCycle - 3 + lineCycles) % lineCycles;
+                const int warn1 = (firstCpuStealCycle - 2 + lineCycles) % lineCycles;
+                const int warn2 = (firstCpuStealCycle - 1 + lineCycles) % lineCycles;
+
+                if (cycle == warn0 || cycle == warn1 || cycle == warn2)
+                    timing.spriteWarningMask |= spriteBit;
+            }
+
+            // Precompute sprite CPU-steal eligibility.
+            const SpriteFetchPhase phi2Phase = spriteFetchPhaseForCycle(sprite, cycle, VicBusPhase::Phi2);
+
+            if (spriteFetchPhaseStealsCpu(phi2Phase))
+                timing.spriteCpuStealMask |= spriteBit;
 
             // Sprite pointer fetch.
             if (cycle == spriteTiming.pointerCycle)
@@ -530,10 +517,15 @@ Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
 
     slot.badlineWarning = isBadLineBusWarningCycle(raster, cycle);
     slot.badlineSteal = isBadLineBusStealCycle(raster, cycle);
-    slot.badlineBAHold = isBadLineBAHoldCycle(raster, cycle);
-    slot.spriteWarning = isSpriteBusWarningCycle(raster, cycle);
-    slot.spriteBAHold = isSpriteBusBAHoldCycle(raster, cycle);
-    slot.spriteAECSteal = isSpriteBusAECStealCycle(raster, cycle);
+
+    // Reuse previously calculated badline arbitration state.
+    slot.badlineBAHold = slot.badlineWarning || slot.badlineSteal;
+
+    // Resolve sprite bus arbitration using precomputed masks.
+    slot.spriteWarning = (timing.spriteWarningMask & activeDmaMask) != 0;
+    const bool spriteCpuSteal = (timing.spriteCpuStealMask & activeDmaMask) != 0;
+    slot.spriteBAHold = spriteCpuSteal;
+    slot.spriteAECSteal = spriteCpuSteal;
     slot.refresh = timing.refresh;
 
     //
@@ -587,6 +579,12 @@ Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
 
 Vic::FetchKind Vic::getFetchKindForCycle(int raster, int cycle) const
 {
+    static_assert(static_cast<int>(FetchKind::SpritePtr7) - static_cast<int>(FetchKind::SpritePtr0) == 7,
+                  "Sprite pointer fetch kinds must be consecutive");
+
+    static_assert(static_cast<int>(FetchKind::SpriteData7) - static_cast<int>(FetchKind::SpriteData0) == 7,
+                  "Sprite data fetch kinds must be consecutive");
+
     return getFetchKindForCycle(raster, cycle, getActiveSpriteDmaMask());
 }
 
