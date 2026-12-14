@@ -577,12 +577,35 @@ bool Computer::boot()
 
 void Computer::tickCycle()
 {
+    auto& profiler = runtime_.profiler;
+
+    const bool profileCycle = profiler.shouldSample();
+
+    auto profile = [&](ProfileComponent component, auto&& operation)
+    {
+        if (!profileCycle)
+        {
+            operation();
+            return;
+        }
+
+        const auto start = PerformanceProfiler::Clock::now();
+
+        operation();
+
+        const auto end = PerformanceProfiler::Clock::now();
+
+        profiler.record(component, end - start);
+    };
+
     if (!resumeAfterVicCycleBreakpoint)
     {
-        components_.vic->beginCycle();
+        profile(ProfileComponent::VICBegin, [&]()
+        {
+            components_.vic->beginCycle();
+        });
 
-        if (components_.debug &&
-            components_.debug->monitor().checkVicCycleBreakpoint())
+        if (components_.debug && components_.debug->monitor().checkVicCycleBreakpoint())
         {
             resumeAfterVicCycleBreakpoint = true;
 
@@ -624,26 +647,41 @@ void Computer::tickCycle()
     };
 
     // Execute the first VIC-II half-cycle.
-    components_.vic->runPhi1Phase();
+    profile(ProfileComponent::VICPhi1, [&]()
+    {
+        components_.vic->runPhi1Phase();
+    });
 
     // Sample the first four raster dots.
-    sampleLightPen(0);
-    sampleLightPen(2);
+    profile(ProfileComponent::LightPen, [&]()
+    {
+        sampleLightPen(0);
+        sampleLightPen(2);
+    });
 
     // Update phase for tracing.
     components_.vic->setBusPhase(VicBusPhase::Phi2);
 
     // Execute the CPU cycle.
-    components_.cpu->setRDY(components_.vic->getBA());
-    components_.cpu->setAEC(components_.vic->getAEC());
-    components_.cpu->tick();
+    profile(ProfileComponent::CPU, [&]()
+    {
+        components_.cpu->setRDY(components_.vic->getBA());
+        components_.cpu->setAEC(components_.vic->getAEC());
+        components_.cpu->tick();
+    });
 
     // Execute the second VIC-II half-cycle.
-    components_.vic->runPhi2Phase();
+    profile(ProfileComponent::VICPhi2, [&]()
+    {
+        components_.vic->runPhi2Phase();
+    });
 
     // Sample the final four raster dots.
-    sampleLightPen(4);
-    sampleLightPen(6);
+    profile(ProfileComponent::LightPen, [&]()
+    {
+        sampleLightPen(4);
+        sampleLightPen(6);
+    });
 
     if (cartridgeNMIPending)
     {
@@ -651,19 +689,39 @@ void Computer::tickCycle()
         cartridgeNMIPending = false;
     }
 
-    components_.sid->tick(1);
+    profile(ProfileComponent::SID, [&]()
+    {
+        components_.sid->tick(1);
+    });
 
-    components_.cia1->updateTimers(1);
-    components_.cia2->updateTimers(1);
+    profile(ProfileComponent::CIA1, [&]()
+    {
+        components_.cia1->updateTimers(1);
+    });
 
-    if (components_.swiftLink)
-        components_.swiftLink->tick(1);
+    profile(ProfileComponent::CIA2, [&]()
+    {
+        components_.cia2->updateTimers(1);
+    });
 
-    if (components_.turbo232)
-        components_.turbo232->tick(1);
+    profile(ProfileComponent::SerialDevices, [&]()
+    {
+        if (components_.swiftLink)
+            components_.swiftLink->tick(1);
 
-    components_.iecBus->tick(1);
-    components_.ieee488Bus->tick(1);
+        if (components_.turbo232)
+            components_.turbo232->tick(1);
+    });
+
+    profile(ProfileComponent::IECBus, [&]()
+    {
+        components_.iecBus->tick(1);
+    });
+
+    profile(ProfileComponent::IEEE488Bus, [&]()
+    {
+        components_.ieee488Bus->tick(1);
+    });
 
     // ============================================================
     // Check drive breakpoints (IEC and IEEE-488)
@@ -744,11 +802,17 @@ void Computer::tickCycle()
         return;
     }
 
-    if (auto* mapper = components_.cart->getMapper())
-        mapper->tick(1);
+    profile(ProfileComponent::Cartridge, [&]()
+    {
+        if (auto* mapper = components_.cart->getMapper())
+            mapper->tick(1);
+    });
 
     // Pixel composition and raster advancement happen after Phi2.
-    components_.vic->endCycle();
+    profile(ProfileComponent::VICEnd, [&]()
+    {
+        components_.vic->endCycle();
+    });
 }
 
 const PerformanceStats& Computer::getPerformanceStats() const
