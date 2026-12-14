@@ -318,7 +318,25 @@ When [reporting an issue](https://github.com/cbroschard/Commodore-64-Emulator/is
 - SID and input-device configuration where relevant
 - Expected versus actual behavior, monitor output, screenshots or performance/audio statistics where useful
 
-Use [GitHub Discussions](https://github.com/cbroschard/Commodore-64-Emulator/discussions) for general questions and hardware research if Discussions is enabled. Contact the copyright holder before submitting or distributing code modifications outside the permissions of the license below.
+## 💬 Community and Discussions
+
+Community participation is welcome! Whether you are a Commodore enthusiast, emulator developer, hardware researcher, or retrocomputing hobbyist, there are many ways to help move this project forward.
+
+Visit [GitHub Discussions](https://github.com/cbroschard/Commodore-64-Emulator/discussions) to:
+
+- Discuss emulation accuracy and hardware behavior.
+- Share software compatibility and testing results.
+- Suggest new features and hardware peripherals.
+- Discuss performance improvements and optimization opportunities.
+- Share Commodore 64 hardware documentation and technical research.
+- Ask questions about the emulator and its development.
+- Discuss potential contributions.
+
+For reproducible bugs and specific technical issues, please use [GitHub Issues](https://github.com/cbroschard/Commodore-64-Emulator/issues).
+
+Community feedback, hardware research, and compatibility testing are valuable to the continued development of this emulator.
+
+Contact the copyright holder before submitting or distributing code modifications outside the permissions of the license below.
 
 ## License
 
