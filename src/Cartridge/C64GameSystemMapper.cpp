@@ -39,15 +39,18 @@ bool C64GameSystemMapper::loadState(const StateReader::Chunk& chunk, StateReader
 
     if (!rdr.readU8(selectedBank))  { rdr.exitChunkPayload(chunk); return false; }
 
+    selectedBank &= 0x3F;
+
     rdr.exitChunkPayload(chunk);
     return true;
 }
 
-bool C64GameSystemMapper::applyMappingAfterLoad()
+void C64GameSystemMapper::reset()
 {
-    if (!cart) return false;
+    if (!cart)
+        return;
 
-    return loadIntoMemory(selectedBank);
+    loadIntoMemory(0);
 }
 
 uint8_t C64GameSystemMapper::read(uint16_t address)
@@ -57,13 +60,12 @@ uint8_t C64GameSystemMapper::read(uint16_t address)
 
     if (address >= 0xDE00 && address <= 0xDEFF)
     {
-        selectedBank = static_cast<uint8_t>(address & 0x3F);
+        const uint8_t bank = static_cast<uint8_t>(address & 0x3F);
 
-        cart->setExROMLine(true);
-        cart->setGameLine(true);
+        if (bank != selectedBank)
+            loadIntoMemory(bank);
     }
 
-    // Open bus.
     return cart->sampleDataBus();
 }
 
@@ -76,46 +78,60 @@ void C64GameSystemMapper::write(uint16_t address, uint8_t value)
 
     if (address >= 0xDE00 && address <= 0xDEFF)
     {
-        selectedBank = static_cast<uint8_t>(address & 0x3F);
+        const uint8_t bank = static_cast<uint8_t>(address & 0x3F);
 
-        loadIntoMemory(selectedBank);
-
-        cart->setExROMLine(false);
-        cart->setGameLine(true);
+        if (bank != selectedBank)
+            loadIntoMemory(bank);
     }
 }
 
 bool C64GameSystemMapper::loadIntoMemory(uint8_t bank)
 {
-    if (!cart) return false;
+    if (!cart || bank > 0x3F)
+        return false;
 
-    selectedBank = bank;
+    const Cartridge::chipSection* selectedSection = nullptr;
+
+    for (const auto& section : cart->getChipSections())
+    {
+        if (section.bankNumber != bank)
+            continue;
+
+        if (section.loadAddress != CART_LO_START)
+            continue;
+
+        if (section.data.size() != 0x2000)
+            continue;
+
+        selectedSection = &section;
+        break;
+    }
 
     cart->clearCartridge(cartLocation::LO);
     cart->clearCartridge(cartLocation::HI);
 
-    const auto& sections = cart->getChipSections();
-
-    // Find chip section whose bankNumber == bank
-    const Cartridge::chipSection* sec = nullptr;
-    for (const auto& s : sections)
+    // Unpopulated banks remain filled with $FF.
+    if (selectedSection)
     {
-        if (s.bankNumber == bank)
-        {
-            sec = &s;
-            break;
-        }
+        for (size_t i = 0; i < 0x2000; ++i)
+            cart->writeCartridge(static_cast<uint16_t>(i), selectedSection->data[i], cartLocation::LO);
     }
-    if (!sec) return false;
 
-    size_t size = std::min(sec->data.size(), static_cast<size_t>(0x4000)); // 16K
-    for (size_t i = 0; i < size; ++i)
-    {
-        if (i < 0x2000) cart->writeCartridge(i, sec->data[i], cartLocation::LO);
-        else           cart->writeCartridge(i - 0x2000, sec->data[i], cartLocation::HI);
-    }
+    selectedBank = bank;
+
+    // Permanent 8K cartridge configuration.
+    cart->setGameLine(true);
+    cart->setExROMLine(false);
 
     return true;
+}
+
+bool C64GameSystemMapper::applyMappingAfterLoad()
+{
+    if (!cart)
+        return false;
+
+    return loadIntoMemory(selectedBank);
 }
 
 bool C64GameSystemMapper::readDrivesBus(uint16_t address) const
