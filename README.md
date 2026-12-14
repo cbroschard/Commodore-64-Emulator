@@ -1,377 +1,326 @@
-﻿# 🎮 Commodore 64 Emulator
+# 🎮 Commodore 64 Emulator
 
-A Commodore 64 emulator written in modern C++ using **SDL3**, **SDL3_net**, and the **Dear ImGui docking branch**.
+A hardware-focused Commodore 64 emulator written in modern C++ using **SDL3**, **SDL3_net**, and the **Dear ImGui docking branch**.
 
-The project is built around two primary goals:
+The project combines Commodore 64 emulation with an integrated machine-language monitor, detailed hardware diagnostics, and runtime performance profiling. It is designed for enthusiasts, software developers, and anyone interested in understanding how the C64 works at the hardware level.
 
-- **Hardware-focused accuracy** — model real Commodore 64 behavior, timing, bus activity, and device interactions rather than relying on compatibility hacks.
-- **Debuggability** — provide an integrated machine-language monitor with detailed visibility into the CPU, VIC-II, SID, CIAs, memory, cartridges, drives, and system bus.
+**Development status:** Active alpha development · **Version:** `v0.8.9.6-alpha` (with subsequent development commits) · **Status updated:** December 13, 2026
 
-This emulator is under active development. Many programs and games are playable, but timing-sensitive software, uncommon hardware configurations, and newly implemented features may still expose bugs.
+[Commit history](https://github.com/cbroschard/Commodore-64-Emulator/commits/main/) | [Issues](https://github.com/cbroschard/Commodore-64-Emulator/issues) | [Discussions](https://github.com/cbroschard/Commodore-64-Emulator/discussions)
 
----
+## Project goals
 
-## ✨ Highlights
+- **Hardware accuracy:** Model chip timing, memory decoding, bus activity, interrupts, and peripheral interactions rather than relying on software-specific workarounds.
+- **Debuggability:** Expose internal machine state through an integrated ML Monitor, including CPU, VIC-II, SID, CIA, memory, cartridges, drives, and bus activity.
+- **Measurable performance:** Provide instrumentation to identify emulation bottlenecks and audio timing problems without sacrificing hardware behavior.
+- **Learning and preservation:** Explore and document the architecture of the Commodore 64 through an independent implementation.
 
-### 🧠 Emulation core
+This project is not intended to replace VICE. It offers a separate approach to emulator development with a particular emphasis on hardware visibility, diagnostics, and experimentation. Many programs and games are playable, but full hardware accuracy and compatibility have not yet been established.
 
-- MOS 6510 CPU emulation
-- Instruction-level and micro-operation execution support
-- IRQ, NMI, RDY, AEC, and bus-arbitration handling
-- PLA-based memory decoding
-- Open-bus and data-bus-latch behavior
+## Recent development highlights
+
+| Area | Recent advancements |
+| --- | --- |
+| Multi-SID | Multiple SID instances, configurable address mapping, stereo mixing, independent chip controls |
+| Audio | Synchronized sample consumption, coordinated underrun and overflow handling, timing recovery |
+| Configuration | Automatic multi-SID configuration loading at startup and saving at shutdown |
+| Peripheral buses | IEEE-488 bus signals, parallel data, devices and pending transitions |
+| Printer | Status, ROM, printhead, IEC state, virtual paper and received data |
+| User port | Device state, signal lines, RS-232 diagnostics and loopback self-tests |
+| Performance | Runtime statistics, sampled component profiling, detailed VIC-II begin-cycle profiling |
+| ML Monitor | Performance statistics and reset controls, per-SID management, audio diagnostics, improved command validation |
+| Light pen | Control Port 1 attachment, hardware raster coordinates, subcycle sampling and scheduled trigger latency |
+| Disk drives | 1581 IEC clock-release synchronization improvements for PAL fastloaders; improved IEC tracing |
+| Save states | Multi-SID integration, light-pen state persistence, audio locking during load and rollback |
+
+See the [commit history](https://github.com/cbroschard/Commodore-64-Emulator/commits/main/) for ongoing changes.
+
+## Emulation features
+
+### CPU and system bus
+
+- MOS 6510 CPU emulation with instruction-level and micro-operation execution support
+- IRQ, NMI, RDY, AEC, and CPU/VIC-II bus arbitration
+- PLA-based memory decoding, open-bus behavior, and data-bus latching
 - PAL and NTSC machine modes
-- Warm and cold reset support
-- Save-state and load-state support
+- Warm and cold resets; save-state and load-state support
 
-### 🖥️ VIC-II graphics
+### VIC-II graphics
 
-- Character and bitmap display modes
-- Standard and multicolor graphics
-- Extended color mode
-- Hardware sprites
-- Sprite expansion and multicolor support
-- Sprite/background and sprite/sprite collision handling
-- Raster interrupts
-- Badline processing
-- Border and display-window behavior
-- VIC-II and CPU bus arbitration
-- Ongoing work toward tighter cycle and pixel accuracy
+- Character and bitmap modes, standard and multicolor graphics, extended color mode
+- Hardware sprites, expansion, multicolor sprites, and sprite collision handling
+- Raster interrupts, badlines, border and display-window behavior
+- CPU/VIC-II bus arbitration and ongoing cycle/pixel timing refinement
+- Light-pen raster coordinate latching, Phi1/Phi2 subcycle sampling, frame rearming, and scheduled trigger latency
+- Detailed begin-cycle performance profiling
 
-### 🔊 SID audio
+### SID audio and multi-SID support
 
-- MOS 6581 and MOS 8580 model selection
-- Three SID voices
-- Triangle, sawtooth, pulse, and noise waveforms
-- ADSR envelopes
-- Pulse-width control
-- Oscillator synchronization
-- Ring modulation
-- Filter routing
-- Volume and DAC-based sample playback
-- PAL and NTSC timing support
+- MOS 6581 and MOS 8580 models, three voices per SID
+- Triangle, sawtooth, pulse and noise waveforms; ADSR envelopes
+- Pulse-width control, oscillator synchronization, ring modulation, filter routing and DAC-based sample playback
+- PAL and NTSC audio timing
+- Multiple SID chips with configurable base addresses and independent model selection
+- Per-chip enable/disable, mute, volume and stereo panning
+- Stereo mixing with gain normalization and synchronized multi-SID sample consumption
+- Coordinated buffering, underrun/overflow handling and automatic audio timing recovery
+- Synchronized audio operations during reset, configuration changes and save-state loading
+- Automatic SID configuration persistence with temporary-file replacement when saving
 
-SID behavior is still being refined, particularly filters, waveform interactions, envelope edge cases, and sample playback.
+SID analog filters, waveform interactions, envelope edge cases and sample playback remain areas of ongoing refinement.
 
-### ⏱️ CIA and peripheral timing
+### CIA and peripheral timing
 
-- CIA 1 and CIA 2 register emulation
-- Timers A and B
-- Time-of-day clocks
-- Interrupt control
-- Keyboard matrix and joystick ports
-- VIC-II bank selection
-- IEC-related CIA behavior
-- Serial-port state inspection through the monitor
+- CIA 1 and CIA 2 register emulation, timers A/B, time-of-day clocks and interrupts
+- Keyboard matrix, joystick ports and VIC-II bank selection
+- IEC-related CIA behavior and serial-port inspection
+- CIA1 PB4 light-pen input integration and subcycle falling-edge sampling
 
----
-
-## 💾 Media and peripherals
+## Media and peripherals
 
 ### Cartridges
 
-Supports `.CRT` cartridge images with automatic mapper selection.
+Supports `.CRT` images with automatic mapper selection. Implemented families include:
 
-Implemented cartridge families include:
+- Generic 8K, 16K and Ultimax
+- Action Replay and Final Cartridge variants
+- KCS Power Cartridge, Ocean, Magic Desk, EasyFlash, Retro Replay and Super Snapshot
+- Epyx FastLoad, Super Zaxxon, IDE64, GMOD2 and C64 Game System
+- Simons' BASIC, Expert Cartridge, COMAL 80, Structured BASIC and Warp Speed
+- Dinamic, REX Utility, Ross, Westermann, Mikro Assembler, Freeze Frame variants, IEEE-488 interface and additional mapper types
 
-- Generic 8K, 16K, and Ultimax cartridges
-- Action Replay variants
-- Final Cartridge variants
-- KCS Power Cartridge
-- Ocean
-- Magic Desk
-- EasyFlash
-- Retro Replay
-- Super Snapshot
-- Epyx FastLoad
-- Super Zaxxon
-- IDE64
-- GMOD2
-- C64 Game System
-- Simons' BASIC
-- Expert Cartridge
-- COMAL 80
-- Structured BASIC
-- Warp Speed
-- Dinamic
-- REX Utility
-- Ross
-- Westermann
-- Mikro Assembler
-- Freeze Frame variants
-- Additional mapper types
+Supported cartridge hardware may expose configurable switches, buttons, freezer functions, storage devices and bank-selection behavior through the UI or monitor. Mapper coverage does not imply every cartridge title or hardware revision is fully validated.
 
-Some cartridge hardware provides configurable switches, buttons, freezer functions, storage devices, or bank-selection behavior through the emulator UI and monitor.
+### Disk drives and storage buses
 
-### Disk drives
+The emulator implements both Commodore IEC serial and IEEE-488 parallel peripheral buses.
 
-Supported drive models:
+| Bus | Drive model | Description |
+| --- | --- | --- |
+| IEC serial | Commodore 1541 | 5.25-inch single drive |
+| IEC serial | Commodore 1571 | 5.25-inch double-sided drive |
+| IEC serial | Commodore 1581 | 3.5-inch drive |
+| IEEE-488 parallel | Commodore 2031 | 5.25-inch single drive |
+| IEEE-488 parallel | Commodore 4040 | Dual 5.25-inch drive with separate mechanisms |
 
-- Commodore 1541
-- Commodore 1571
-- Commodore 1581
+- IEEE-488 expansion cartridge mapper and parallel bus device integration
+- Parallel data and handshake signal inspection, connected-device enumeration and pending bus transitions
+- IEC drive diagnostics and timing investigation, including recent 1581 PAL fastloader clock-release synchronization and timestamped CIA port tracing
+- Disk image format detection for `.D64`, `.D71`, `.D81`, `.G64` and `.NIB`; blank image creation for D64, D71 and D81
 
-Supported disk-image formats include:
+Format detection does not guarantee full read/write support or compatibility with every drive. IEEE-488 drive behavior and timing remain under development; use the appropriate interface and drive ROMs.
 
-- `.D64`
-- `.G64`
-- `.D71`
-- `.D81`
+### Printers
 
-The emulator includes IEC bus communication and drive-device integration. Drive timing and compatibility continue to be refined.
+- Commodore MPS-803 dot-matrix printer implementation
+- IEC printer devices 4 and 5
+- Character ROM, printhead, printing modes and virtual paper diagnostics
+- Received-byte buffer inspection and IEC receiver diagnostics
+- PNG and PDF virtual paper export implementations
 
 ### Tape and program images
 
-Supported media includes:
+- Tape: `.TAP`, `.T64`, `.DMP`
+- Programs: `.PRG`, `.P00`
+- Cassette play, stop, rewind and eject controls
+- Program loading independently or while retaining an attached cartridge
 
-- `.TAP`
-- `.T64`
-- `.PRG`
-- `.P00`
+### Control-port peripherals
 
-Cassette controls include:
+- Digital joysticks and SDL3 gamepads
+- Keyboard-configurable joystick mappings
+- Analog paddles
+- Commodore 1351 mouse
+- Light pen on Control Port 1, including absolute host input, VIC-II latching, subcycle sampling, scheduled trigger latency and ML Monitor diagnostics
 
-- Play
-- Stop
-- Rewind
-- Eject
+### User port and serial communications
 
-Programs may be loaded independently or while retaining an attached cartridge.
+- User-port device and signal-line emulation
+- RS-232 adapter and serial device implementation
+- TCP serial endpoint and virtual modem implementation
+- Monitor-based loopback tests covering byte transfers, parity, serial formats, RTS/CTS flow control and error handling
 
-### Additional hardware
+### Memory, storage and sound expansion
 
-- REU memory expansion support
+- Commodore 1700 (128 KB), 1764 (256 KB) and 1750 (512 KB) REU models
+- Custom REU configurations of 1, 2, 4, 8 and 16 MB
 - IDE64 storage-image support
-- Multiple joystick ports
-- SDL3 gamepad support
-- Keyboard-configurable joystick mappings via the configuration file
+- IEEE-488 interface cartridge
+- Multi-SID sound expansion with independent chip configuration
 
----
+Peripheral implementations are at varying stages of validation; their presence does not imply complete hardware or software compatibility.
 
-## 🛠️ Integrated monitor and debugger
+## Integrated ML Monitor and debugger
 
-The built-in machine-language monitor is intended for emulator development, software debugging, and direct inspection of the emulated machine.
+The built-in machine-language monitor is a central part of the project. It provides direct access to emulated hardware and supports software debugging, timing investigations, compatibility testing and emulator development.
 
-Features include:
-
-- CPU register inspection
-- Memory viewing and editing
-- Disassembly
-- Assembly support
-- Breakpoints
-- Read, write, and read/write watchpoints
-- Execution stepping
-- Step-over support
-- CPU execution and micro-operation state
-- Bus-arbitration inspection
-- Cartridge mapping and bank inspection
-- PLA decoding
-- VIC-II state inspection
-- SID state inspection
-- CIA register, timer, port, TOD, interrupt, and serial inspection
-- Stack inspection
-- Trace controls
-- Asynchronous break notifications
+| Area | Capabilities |
+| --- | --- |
+| CPU | Registers, execution state, micro-operations, stack and bus arbitration |
+| Memory | Inspection, editing, disassembly, assembly and PLA decoding |
+| Execution | Breakpoints, read/write watchpoints, stepping, step-over, tracing and asynchronous break notifications |
+| VIC-II | Hardware state, raster timing and light-pen diagnostics |
+| SID | Chip enumeration, installation/removal, configuration, register inspection and audio diagnostics |
+| CIA | Registers, timers, ports, TOD, interrupts and serial state |
+| Cartridges | Mapping and bank inspection |
+| Peripheral buses | IEEE-488 bus signals, parallel data, devices and pending transitions |
+| Printer | Status, ROM, printhead, IEC state, virtual paper and received data |
+| User port | Device state, signal lines, RS-232 diagnostics and loopback self-tests |
+| Performance | Runtime statistics, reset controls and component-level profiling |
 
 Example commands:
 
 ```text
-> d $C000 20
-> bp $E000
-> watch $D020
-> cpu regs
-> cpu busarb
-> vic all
-> cia 1 all
-> cia 2 timers
-> sid
-> cart info
-> pla
-> g
+help
+d $C000 20
+bp $E000
+watch $D020
+cpu regs
+cpu busarb
+vic all
+cia 1 all
+cia 2 timers
+sid
+sid audio
+ieee488bus status
+printer list
+printer paper
+userport rs232
+userport rs232 test
+cart info
+pla
+perf
+g
 ```
 
-Commands and syntax may change as the monitor continues to evolve.
+Press **F12** to toggle the monitor. Use `help` for the current command syntax and available subcommands; interfaces continue to evolve during alpha development.
 
----
+## Performance instrumentation
 
-## 🖼️ User interface
+Recent development introduces a dedicated runtime statistics and sampled profiling subsystem to make performance problems observable rather than relying solely on perceived speed or frame rate.
 
-The graphical interface uses:
+Instrumentation includes:
 
-- SDL3
-- SDL3 Renderer
-- Dear ImGui docking branch
-- SDL3 gamepad APIs
+- Active emulation time, completed frames and executed cycles
+- Audio samples generated and consumed, buffer occupancy and underruns
+- Audio buffer time and estimated timing deficit or surplus
+- Sampled component-level emulation performance profiling
+- Detailed profiling of VIC-II begin-cycle work
+- ML Monitor access to performance statistics and reset controls
 
-The UI provides access to:
+This supports comparing different workloads, identifying expensive code paths, and diagnosing audio starvation. Profiling is a development tool, not a claim of benchmark superiority or guaranteed real-time performance on every host.
 
-- Cartridge, disk, tape, and program loading
-- Drive model and device selection
-- Cartridge switches and buttons
-- IDE64 storage devices
-- REU configuration
-- PAL and NTSC selection
-- SID model selection
-- Joystick and gamepad assignment
-- Save states
-- Load states
-- Warm and cold resets
-- Emulator pause
-- Integrated monitor access
-- Future development continues to allow for configuration of Joystick keys and ROM locations
+## User interface
 
----
+The graphical interface is built using SDL3, SDL3 Renderer, Dear ImGui docking and SDL3 gamepad APIs. It provides:
 
-## ✅ Current development focus
+- Cartridge, disk, tape and program loading
+- Drive model/device selection, cartridge controls, IDE64 storage and REU configuration
+- PAL/NTSC selection and multi-SID management (model, base address, enablement, volume, mute, panning, installation/removal)
+- Control-port device configuration, including joystick/gamepad assignment and light-pen attachment
+- Save/load states, warm/cold resets and pause/resume
+- Integrated ML Monitor access
 
-Current work is primarily focused on:
+## Current development focus
 
-- VIC-II cycle and pixel accuracy
-- CPU and VIC-II bus arbitration
-- Badline and raster timing
-- Sprite fetch and display timing
-- Open-bus behavior
-- Interrupt-edge timing
-- SID accuracy
-- CIA edge cases
-- Drive and IEC timing
-- Save-state compatibility and versioning
-- Cartridge mapper coverage
-- Debugger and monitor improvements
-- SDL3 integration and UI cleanup
+| Workstream | Focus |
+| --- | --- |
+| Performance | Profile hot paths and reduce overhead while preserving timing behavior |
+| VIC-II | Cycle and pixel accuracy, badlines, sprite fetch/display timing and raster edge cases |
+| CPU and bus | Arbitration, open-bus behavior and interrupt-edge timing |
+| SID | Multi-SID validation, audio timing, analog behavior and waveform/envelope accuracy |
+| CIA and peripherals | Timing edge cases, light-pen behavior, IEC and disk-drive compatibility |
+| Media | Cartridge mapper coverage, fastloaders and timing-sensitive software |
+| Reliability | Save-state compatibility, configuration persistence and regression testing |
+| Tooling | ML Monitor diagnostics, profiling, UI usability and build documentation |
 
----
+These are ongoing development priorities, not promised release dates or guarantees of complete implementation.
 
-## 🔧 Requirements
+## Requirements
 
-- A C++17-compatible compiler
+- C++17-compatible compiler
 - SDL3
 - SDL3_net
 - Boost.Program_options
-- Dear ImGui docking branch with the SDL3 and SDLRenderer3 backends
+- Dear ImGui docking branch with SDL3 and SDLRenderer3 backends
 
-The current Windows development environment uses:
+The current Windows development environment uses Code::Blocks and MinGW-w64/GCC. Third-party license texts are in the [`licenses/`](licenses/) directory.
 
-- Code::Blocks
-- MinGW-w64 / GCC
-- SDL3
-- SDL3_net
-- Boost.Program_options
-- Dear ImGui docking branch
+## Building
 
-Third-party license files are provided in the `licenses/` directory.
-
----
-
-## 🧱 Building
-
-Build configuration currently depends on the development environment and project files included with the repository.
+Build configuration depends on the project files and development environment.
 
 ### Windows
 
-Typical requirements:
+1. Install SDL3 and SDL3_net development libraries and Boost with Program_options.
+2. Include Dear ImGui core source files and matching SDL3/SDLRenderer3 backends.
+3. Configure compiler include directories and library search paths.
+4. Link SDL3, SDL3_net and Boost.Program_options as required by the project.
+5. Build using the repository project configuration and a compatible toolchain.
 
-- Install SDL3 development libraries
-- Install SDL3_net development libraries
-- Install Boost with the Program_options library
-- Add the Dear ImGui core source files
-- Add the SDL3 Dear ImGui platform backend
-- Add the SDLRenderer3 Dear ImGui renderer backend
-- Configure compiler include directories
-- Configure SDL3, SDL3_net, and Boost.Program_options library directories
-- Link against SDL3 and SDL3_net
-- Build using Code::Blocks, MinGW, MSVC, or another compatible toolchain
-
-The following Dear ImGui backend source files should be compiled:
+Required Dear ImGui backend source files:
 
 ```text
 imgui_impl_sdl3.cpp
 imgui_impl_sdlrenderer3.cpp
 ```
 
-The Dear ImGui core and backend files should all come from the same release and branch.
+Use core and backend files from the same Dear ImGui release and branch.
 
 ### Linux and macOS
 
-Install SDL3, SDL3_net, Boost.Program_options, the Dear ImGui docking branch, and a C++17-compatible compiler using the appropriate package manager or development environment.
+The project uses portable libraries, but platform-specific builds and instructions are not fully validated here. Install the corresponding dependencies and adapt the project configuration for the target toolchain. Windows is the documented development environment.
 
-Project-specific build instructions may be expanded as additional build systems are added.
+## Running
 
----
-
-## 🚀 Running
-
-Start the emulator and use the menu bar to load media or configure the machine.
-
-Typical workflow:
-
-1. Launch the emulator.
-2. Select a PAL or NTSC machine mode.
-3. Attach a cartridge, disk, tape, or program image.
-4. Select the appropriate drive or peripheral configuration.
-5. Use the integrated monitor when debugging or inspecting execution.
+Launch the emulator, select PAL or NTSC mode, and attach the desired cartridge, disk, tape or program image through the menu bar. Configure the relevant drives and input devices, and use the ML Monitor when inspecting execution. Use legally obtained ROM and media images where required.
 
 ### Global shortcuts
 
-Current shortcuts include:
+| Shortcut | Action |
+| --- | --- |
+| F12 | Toggle ML Monitor |
+| Ctrl+Space | Pause/resume |
+| Ctrl+W | Warm reset |
+| Ctrl+Shift+R | Cold reset |
+| Alt+P | Cassette play |
+| Alt+S | Cassette stop |
+| Alt+R | Cassette rewind |
+| Alt+E | Cassette eject |
+
+### Command-line options
+
+Graphical media selection is preferred. Legacy command-line options documented by the project include:
 
 ```text
-F12             Toggle the machine-language monitor
-Ctrl+Space      Pause or resume emulation
-Ctrl+W          Warm reset
-Ctrl+Shift+R    Cold reset
-Alt+P           Cassette play
-Alt+S           Cassette stop
-Alt+R           Cassette rewind
-Alt+E           Cassette eject
-```
-
-Shortcut mappings may change during development.
-
----
-
-## Command-line options
-
-Command-line media selection is deprecated in favor of the graphical interface, but some options may remain available:
-
-```text
---help                Display the help message
---cartridge <path>    Load a cartridge image at startup
---tape <path>         Load a TAP or T64 image at startup
---program <path>      Load a PRG or P00 image at startup
+--help                Display help
+--cartridge <path>    Load a cartridge image
+--tape <path>         Load a TAP or T64 image
+--program <path>      Load a PRG or P00 image
 --version             Display version information
 ```
 
----
+Run `--help` to confirm options in your build. Shortcut mappings and command-line interfaces may change.
 
-## ⚠️ Project status
+## Project status and compatibility
 
-This project is not yet a finished or fully validated Commodore 64 implementation.
+This is an actively developed alpha emulator, not a fully validated Commodore 64 implementation. Implemented features can still contain timing or compatibility defects. Areas requiring further testing include cycle-exact VIC-II behavior, pixel-level edge cases, SID analog filters, CIA timing, IEC and drive timing, uncommon cartridge hardware, save-state compatibility across versions, copy protection and timing-sensitive demos.
 
-Known areas that may still require work include:
+## Feedback, testing and community
 
-- Cycle-exact VIC-II behavior
-- Pixel-level rendering edge cases
-- SID analog-filter accuracy
-- CIA timing edge cases
-- IEC and disk-drive timing
-- Less-common cartridge hardware
-- Save-state compatibility across development versions
-- Compatibility with timing-sensitive demos and copy protection
+Feedback from Commodore enthusiasts, emulator developers and software authors is welcome. Useful areas for community involvement include reproducing compatibility problems, hardware behavior research, comparing results with real machines, reporting monitor diagnostics, and testing games, demos and utilities.
 
-Bug reports should include:
+When [reporting an issue](https://github.com/cbroschard/Commodore-64-Emulator/issues), include:
 
-- Software title
-- Media format
-- PAL or NTSC mode
-- Cartridge configuration
-- Drive model and device number
-- Relevant monitor output
-- Steps needed to reproduce the issue
+- Emulator version or commit, host OS and build configuration
+- Software title, media format and steps to reproduce
+- PAL/NTSC mode, cartridge configuration, drive model and device number
+- SID and input-device configuration where relevant
+- Expected versus actual behavior, monitor output, screenshots or performance/audio statistics where useful
 
----
+Use [GitHub Discussions](https://github.com/cbroschard/Commodore-64-Emulator/discussions) for general questions and hardware research if Discussions is enabled. Contact the copyright holder before submitting or distributing code modifications outside the permissions of the license below.
 
-## 📖 License
+## License
 
 Copyright © 2025–2026 Christopher Broschard.  
 All rights reserved.
@@ -389,19 +338,8 @@ Third-party dependencies are licensed separately:
 
 See the `licenses/` directory for the complete third-party license texts.
 
----
+## Acknowledgements
 
-## 🙏 Acknowledgements
+This project benefits from documentation, testing material and research produced by the Commodore community, including the Commodore 64 Programmer's Reference Guide, MOS Technology hardware documentation, VIC-II and SID research, VICE emulator behavior and documentation, C64-Wiki, Codebase64, Lemon64, and the broader Commodore preservation and reverse-engineering community.
 
-This project benefits from documentation, testing material, and research produced by the Commodore community, including:
-
-- Commodore 64 Programmer's Reference Guide
-- MOS Technology hardware documentation
-- VIC-II and SID research by the Commodore community
-- VICE emulator behavior and documentation
-- C64-Wiki
-- Codebase64
-- Lemon64
-- The developers and contributors behind SDL3, SDL3_net, Boost.Program_options, and the Dear ImGui docking branch
-
-- The broader Commodore preservation and reverse-engineering community
+Thanks also to the developers and contributors behind SDL3, SDL3_net, Boost.Program_options and Dear ImGui.
