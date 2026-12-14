@@ -46,6 +46,12 @@ class Computer : public ICartridgeHost
 
         void tickCycle();
 
+        // Performance diagnostics
+        const PerformanceStats& getPerformanceStats() const;
+        void resetPerformanceStats();
+
+        double getTargetFPS() const;
+
         // Reset methods
         void warmReset();
         void coldReset();

@@ -254,6 +254,10 @@ class MLMonitorBackend
         // ML Monitor Mouse Methods
         std::string dumpMouseState(int port = 0) const;
 
+        // Performance diagnostics
+        std::string dumpPerformanceStats() const;
+        bool resetPerformanceStats();
+
         // ML Monitor PLA
         inline std::string plaGetState() { return pla ? pla->describeMode() : "PLA not attached\n"; }
         inline std::string plaGetAddressInfo(uint16_t address) { return pla ? pla->describeAddress(address) : "PLA not attached\n"; }

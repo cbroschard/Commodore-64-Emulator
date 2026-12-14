@@ -751,6 +751,21 @@ void Computer::tickCycle()
     components_.vic->endCycle();
 }
 
+const PerformanceStats& Computer::getPerformanceStats() const
+{
+    return runtime_.performance;
+}
+
+void Computer::resetPerformanceStats()
+{
+    runtime_.performance.reset();
+}
+
+double Computer::getTargetFPS() const
+{
+    return runtime_.cpuCfg->frameRate;
+}
+
 void Computer::warmReset()
 {
      if (components_.resetCtl) components_.resetCtl->warmReset();

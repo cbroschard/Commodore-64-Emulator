@@ -30,6 +30,7 @@
 #include "Debug/MouseCommand.h"
 #include "Debug/NextCommand.h"
 #include "Debug/OpenBusCommand.h"
+#include "Debug/PerformanceCommand.h"
 #include "Debug/PLACommand.h"
 #include "Debug/PrinterCommand.h"
 #include "Debug/ResetCommand.h"
@@ -74,6 +75,7 @@ MLMonitor::MLMonitor() :
     registerCommand(std::make_unique<MouseCommand>());
     registerCommand(std::make_unique<NextCommand>());
     registerCommand(std::make_unique<OpenBusCommand>());
+    registerCommand(std::make_unique<PerformanceCommand>());
     registerCommand(std::make_unique<PLACommand>());
     registerCommand(std::make_unique<PrinterCommand>());
     registerCommand(std::make_unique<ResetCommand>());

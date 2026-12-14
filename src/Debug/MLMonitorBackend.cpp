@@ -2866,6 +2866,103 @@ std::string MLMonitorBackend::dumpMouseState(int port) const
     return inputMgr->dumpMouseState(port);
 }
 
+std::string MLMonitorBackend::dumpPerformanceStats() const
+{
+    if (!host)
+        return "Computer instance not attached.\n";
+
+    const auto& stats = host->getPerformanceStats();
+
+    const double targetFPS = host->getTargetFPS();
+    const double targetClock = host->getCPUClockHz();
+
+    const double actualFPS = stats.getFPS();
+    const double actualClock = stats.getCyclesPerSecond();
+
+    const double emulationSpeed = targetClock > 0.0 ? actualClock / targetClock * 100.0 : 0.0;
+
+    std::ostringstream out;
+
+    out << std::fixed << std::setprecision(3);
+
+    out << "EMULATION PERFORMANCE\n";
+    out << "----------------------------------------\n";
+
+    out << "Timing:\n";
+
+    out << "  Active time:          "
+        << stats.totalActiveMs / 1000.0 << " s\n";
+
+    out << "  Completed frames:     "
+        << stats.frames << '\n';
+
+    out << "  Executed cycles:      "
+        << stats.cycles << '\n';
+
+    out << "  Actual FPS:           "
+        << actualFPS << '\n';
+
+    out << "  Target FPS:           "
+        << targetFPS << '\n';
+
+    out << "  Actual cycles/sec:    "
+        << actualClock << '\n';
+
+    out << "  Target cycles/sec:    "
+        << targetClock << '\n';
+
+    out << "  Emulation speed:      "
+        << emulationSpeed << "%\n";
+
+    out << "\nFrame Processing:\n";
+
+    out << "  Average execution:    "
+        << stats.getAverageExecutionMs() << " ms\n";
+
+    out << "  Maximum execution:    "
+        << stats.maxExecutionMs << " ms\n";
+
+    out << "  Maximum active frame: "
+        << stats.maxActiveFrameMs << " ms\n";
+
+    out << "  Target frame time:    "
+        << (targetFPS > 0.0
+            ? 1000.0 / targetFPS : 0.0)
+        << " ms\n";
+
+    out << "\nAudio Buffer:\n";
+
+    out << "  Catch-up frames:      "
+        << stats.catchupFrames << '\n';
+
+    out << "  Catch-up percentage:  "
+        << stats.getCatchupPercentage() << "%\n";
+
+    out << "  Minimum buffered:     "
+        << stats.getMinAudioBuffered() << '\n';
+
+    out << "  Maximum buffered:     "
+        << stats.maxAudioBuffered << '\n';
+
+    out << "  Average buffered:     "
+        << stats.getAverageAudioBuffered() << '\n';
+
+    out << "  Buffer measurements:  "
+        << stats.audioBufferMeasurements << '\n';
+
+    return out.str();
+}
+
+bool MLMonitorBackend::resetPerformanceStats()
+{
+    if (!host)
+        return false;
+
+    host->resetPerformanceStats();
+
+    return true;
+}
+
 void MLMonitorBackend::dumpPrinterList() const
 {
     std::cout << "Attached Printers\n";
