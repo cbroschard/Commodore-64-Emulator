@@ -47,9 +47,6 @@ bool C64GameSystemMapper::applyMappingAfterLoad()
 {
     if (!cart) return false;
 
-    cart->setExROMLine(true);
-    cart->setGameLine(true);
-
     return loadIntoMemory(selectedBank);
 }
 
@@ -60,22 +57,31 @@ uint8_t C64GameSystemMapper::read(uint16_t address)
 
     if (address >= 0xDE00 && address <= 0xDEFF)
     {
+        selectedBank = static_cast<uint8_t>(address & 0x3F);
+
         cart->setExROMLine(true);
         cart->setGameLine(true);
-        cart->clearCartridge(cartLocation::LO);
-        cart->clearCartridge(cartLocation::HI);
     }
 
-    // Open Bus
-    return cart ? cart->sampleDataBus() : 0xFF;
+    // Open bus.
+    return cart->sampleDataBus();
 }
 
 void C64GameSystemMapper::write(uint16_t address, uint8_t value)
 {
+    (void)value;
+
+    if (!cart)
+        return;
+
     if (address >= 0xDE00 && address <= 0xDEFF)
     {
-        selectedBank = static_cast<uint8_t>(address - 0xDE00);
+        selectedBank = static_cast<uint8_t>(address & 0x3F);
+
         loadIntoMemory(selectedBank);
+
+        cart->setExROMLine(false);
+        cart->setGameLine(true);
     }
 }
 
