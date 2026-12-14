@@ -40,6 +40,106 @@ bool FunPlayMapper::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     return true;
 }
 
+void FunPlayMapper::reset()
+{
+    selectedBank = 0;
+
+    if (!cart)
+        return;
+
+    cart->setGameLine(true);
+    cart->setExROMLine(false);
+}
+
+uint8_t FunPlayMapper::read(uint16_t address)
+{
+    if (!cart)
+        return 0xFF;
+
+    if (address >= 0x8000 && address <= 0x9FFF)
+    {
+        const uint16_t encodedBank = ((selectedBank & 0x07) << 3) | ((selectedBank & 0x08) >> 3);
+        const uint16_t offset = address - 0x8000;
+
+        for (const auto& section : cart->getChipSections())
+        {
+            if (section.bankNumber == encodedBank && section.loadAddress == 0x8000 && offset < section.data.size())
+                return section.data[offset];
+        }
+    }
+
+    return cart->sampleDataBus();
+}
+
+void FunPlayMapper::write(uint16_t address, uint8_t value)
+{
+    if (!cart)
+        return;
+
+    // Entire IO1 range is decoded.
+    if ((address & 0xFF00) != 0xDE00)
+        return;
+
+    // Decode logical bank.
+    const uint8_t bank = static_cast<uint8_t>(
+        ((value >> 3) & 0x07) |
+        ((value & 0x01) << 3)
+    );
+
+    // Bank selection occurs regardless of ROM enable state.
+    if (!loadIntoMemory(bank))
+        return;
+
+    const uint8_t control = value & 0xC6;
+
+    switch (control)
+    {
+        case 0x00:
+        {
+            // Enable standard 8K cartridge mapping.
+            cart->setGameLine(true);
+            cart->setExROMLine(false);
+            break;
+        }
+
+        case 0x86:
+        {
+            // Disable cartridge ROM.
+            cart->setGameLine(true);
+            cart->setExROMLine(true);
+            break;
+        }
+
+        default:
+        {
+            // Unknown control combination.
+            // Preserve existing GAME and EXROM levels.
+            break;
+        }
+    }
+}
+
+bool FunPlayMapper::loadIntoMemory(uint8_t bank)
+{
+    if (!cart)
+        return false;
+
+    bank &= 0x0F;
+
+    const uint16_t encodedBank = ((bank & 0x07) << 3) |((bank & 0x08) >> 3);
+
+    for (const auto& section : cart->getChipSections())
+    {
+        if (section.bankNumber == encodedBank && section.loadAddress == 0x8000 && section.data.size() == 0x2000)
+        {
+            selectedBank = bank;
+            return true;
+        }
+    }
+
+    return false;
+}
+
 bool FunPlayMapper::applyMappingAfterLoad()
 {
     // clamp for safety
@@ -47,47 +147,12 @@ bool FunPlayMapper::applyMappingAfterLoad()
     return loadIntoMemory(selectedBank);
 }
 
-uint8_t FunPlayMapper::read(uint16_t address)
-{
-    (void)address;
-    return cart ? cart->sampleDataBus() : 0xFF;
-}
-
-void FunPlayMapper::write(uint16_t address, uint8_t value)
-{
-    if (address != 0xDE00)
-        return;
-
-    // decode the bank
-    selectedBank = static_cast<uint8_t>(((value & 0x38) >> 3) | ((value & 0x01) << 3));
-
-    loadIntoMemory(selectedBank);
-}
-
-bool FunPlayMapper::loadIntoMemory(uint8_t bank)
-{
-    if (!cart) return false;
-
-    selectedBank = (bank & 0x0F);
-    bank = selectedBank;
-
-    cart->clearCartridge(cartLocation::LO);
-
-    for (const auto& section : cart->getChipSections())
-    {
-        if (section.bankNumber == bank)
-        {
-            size_t size = std::min(section.data.size(), static_cast<size_t>(0x2000));
-            for (size_t i = 0; i < size; ++i)
-                cart->writeCartridge(static_cast<uint16_t>(i), section.data[i], cartLocation::LO);
-            return true;
-        }
-    }
-    return false;
-}
-
 bool FunPlayMapper::readDrivesBus(uint16_t address) const
 {
-    (void)address;
-    return false;
+    return cart && !cart->getExROMLine() && cart->getGameLine() && address >= 0x8000 && address <= 0x9FFF;
+}
+
+bool FunPlayMapper::romReadHandledByMapper(uint16_t address) const
+{
+    return cart && cart->getGameLine() && !cart->getExROMLine() && address >= 0x8000 && address <= 0x9FFF;
 }
