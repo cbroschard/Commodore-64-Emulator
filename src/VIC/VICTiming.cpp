@@ -37,9 +37,18 @@ void Vic::beginCycle(PerformanceProfiler* profiler)
 
     profile(ProfileComponent::VICSlotInitial, [&]()
     {
-        currentCycleSlot =
-            cycleSlotFor(registers.raster, currentCycle);
+        currentCycleSlot = cycleSlotFor(registers.raster, currentCycle);
     });
+
+    // Capture state that influences cycle slot resolution.
+    const int previousRaster = registers.raster;
+    const int previousCycle = currentCycle;
+
+    const uint8_t previousDmaMask = getActiveSpriteDmaMask();
+    const bool previousCAccessActive = vicState.cAccessActive;
+    const int previousBadLineDmaStartCycle = vicState.badLineDmaStartCycle;
+    const bool previousDenSeenOn30 = denSeenOn30;
+    const uint8_t previousD011 = registers.control;
 
     profile(ProfileComponent::VICDecisionPhase, [&]()
     {
@@ -50,8 +59,15 @@ void Vic::beginCycle(PerformanceProfiler* profiler)
 
     profile(ProfileComponent::VICSlotRefresh, [&]()
     {
-        currentCycleSlot =
-            cycleSlotFor(registers.raster, currentCycle);
+        // Rebuild the cycle slot only when a relevant input
+        // has changed during the decision phase.
+        const bool slotChanged = registers.raster != previousRaster || currentCycle != previousCycle ||
+            vicState.cAccessActive != previousCAccessActive || vicState.badLineDmaStartCycle !=
+            previousBadLineDmaStartCycle || denSeenOn30 != previousDenSeenOn30 ||
+            registers.control != previousD011 || getActiveSpriteDmaMask() != previousDmaMask;
+
+        if (slotChanged)
+            currentCycleSlot = cycleSlotFor(registers.raster, currentCycle);
     });
 
     currentCycleSlot.spriteDmaStartMask = startedMask;
