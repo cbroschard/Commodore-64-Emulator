@@ -1253,6 +1253,7 @@ class Vic
         void updateMonitorCaches(int raster);
 
         FetchKind getFetchKindForCycle(int raster, int cycle) const;
+        FetchKind getFetchKindForCycle(int raster, int cycle, uint8_t activeDmaMask) const;
 
         // Trace helpers
         bool vicTraceOn(TraceManager::TraceDetail d) const;

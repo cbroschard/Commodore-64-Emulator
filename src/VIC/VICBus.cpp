@@ -414,7 +414,7 @@ Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
 
     const uint8_t activeDmaMask = getActiveSpriteDmaMask();
 
-    slot.fetchKind = getFetchKindForCycle(raster, cycle);
+    slot.fetchKind = getFetchKindForCycle(raster, cycle, activeDmaMask);
 
     slot.graphicsFetch = timing.graphicsFetch;
     slot.graphicsFetchIndex = timing.graphicsFetchIndex;
@@ -587,48 +587,47 @@ Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
 
 Vic::FetchKind Vic::getFetchKindForCycle(int raster, int cycle) const
 {
+    return getFetchKindForCycle(raster, cycle, getActiveSpriteDmaMask());
+}
+
+Vic::FetchKind Vic::getFetchKindForCycle(int raster, int cycle, uint8_t activeDmaMask) const
+{
     if (raster < 0 || raster >= cfg_->maxRasterLines)
         return FetchKind::None;
 
     if (cycle < 0 || cycle >= cfg_->cyclesPerLine)
         return FetchKind::None;
 
-    for (int s = 0; s < 8; ++s)
+    const auto& timing = staticCycleTiming_[cycle];
+
+    // Pointer fetches do not require active DMA.
+    const uint8_t pointerMask = timing.spritePointerMask;
+
+    // Data fetches require active DMA.
+    const uint8_t dataMask = timing.spriteDataMask & activeDmaMask;
+
+    const uint8_t candidates = pointerMask | dataMask;
+
+    if (candidates == 0)
+        return FetchKind::None;
+
+    // Isolate the lowest-numbered eligible sprite.
+    const uint8_t firstSpriteBit = static_cast<uint8_t>(candidates & (0u - candidates));
+
+    int sprite = 0;
+    uint8_t bit = firstSpriteBit;
+
+    while ((bit & 1u) == 0)
     {
-        const auto& timing = cfg_->spriteFetchTiming[s];
-
-        if (cycle == timing.pointerCycle)
-        {
-            switch (s)
-            {
-                case 0: return FetchKind::SpritePtr0;
-                case 1: return FetchKind::SpritePtr1;
-                case 2: return FetchKind::SpritePtr2;
-                case 3: return FetchKind::SpritePtr3;
-                case 4: return FetchKind::SpritePtr4;
-                case 5: return FetchKind::SpritePtr5;
-                case 6: return FetchKind::SpritePtr6;
-                case 7: return FetchKind::SpritePtr7;
-            }
-        }
-
-        if (spriteUnits[s].dmaActive && isSpriteDMAFetchCycle(s, cycle))
-        {
-            switch (s)
-            {
-                case 0: return FetchKind::SpriteData0;
-                case 1: return FetchKind::SpriteData1;
-                case 2: return FetchKind::SpriteData2;
-                case 3: return FetchKind::SpriteData3;
-                case 4: return FetchKind::SpriteData4;
-                case 5: return FetchKind::SpriteData5;
-                case 6: return FetchKind::SpriteData6;
-                case 7: return FetchKind::SpriteData7;
-            }
-        }
+        bit >>= 1;
+        ++sprite;
     }
 
-    return FetchKind::None;
+    // Pointer fetch takes precedence for the same sprite.
+    if (pointerMask & firstSpriteBit)
+        return static_cast<FetchKind>(static_cast<int>(FetchKind::SpritePtr0) + sprite);
+
+    return static_cast<FetchKind>(static_cast<int>(FetchKind::SpriteData0) + sprite);
 }
 
 const char* Vic::busArbReason(int raster, int cycle) const
