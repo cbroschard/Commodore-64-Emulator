@@ -258,6 +258,13 @@ class MLMonitorBackend
         std::string dumpPerformanceStats() const;
         bool resetPerformanceStats();
 
+        // Component performance profiling
+        bool startPerformanceProfiler();
+        bool stopPerformanceProfiler();
+        bool resetPerformanceProfiler();
+
+        std::string dumpPerformanceProfiler() const;
+
         // ML Monitor PLA
         inline std::string plaGetState() { return pla ? pla->describeMode() : "PLA not attached\n"; }
         inline std::string plaGetAddressInfo(uint16_t address) { return pla ? pla->describeAddress(address) : "PLA not attached\n"; }

@@ -6,8 +6,10 @@
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
 #include <algorithm>
+#include <array>
 #include <iomanip>
 #include <sstream>
+#include <vector>
 #include "6502/Disassembler.h"
 #include "Chip/MOS6530.h"
 #include "Chip/MOS6532.h"
@@ -2961,6 +2963,171 @@ bool MLMonitorBackend::resetPerformanceStats()
     host->resetPerformanceStats();
 
     return true;
+}
+
+bool MLMonitorBackend::startPerformanceProfiler()
+{
+    if (!host)
+        return false;
+
+    host->startPerformanceProfiler();
+
+    return true;
+}
+
+bool MLMonitorBackend::stopPerformanceProfiler()
+{
+    if (!host)
+        return false;
+
+    host->stopPerformanceProfiler();
+
+    return true;
+}
+
+bool MLMonitorBackend::resetPerformanceProfiler()
+{
+    if (!host)
+        return false;
+
+    host->resetPerformanceProfiler();
+
+    return true;
+}
+
+std::string MLMonitorBackend::dumpPerformanceProfiler() const
+{
+    if (!host)
+        return "Computer instance not attached.\n";
+
+    const auto& profiler = host->getPerformanceProfiler();
+
+    struct ProfileEntry
+    {
+        ProfileComponent component;
+        const char* name;
+    };
+
+    const std::array<ProfileEntry, 13> components =
+    {{
+        { ProfileComponent::VICBegin,       "VIC-II Begin" },
+        { ProfileComponent::VICPhi1,        "VIC-II Phi1" },
+        { ProfileComponent::VICPhi2,        "VIC-II Phi2" },
+        { ProfileComponent::VICEnd,         "VIC-II End" },
+        { ProfileComponent::CPU,            "CPU / Bus" },
+        { ProfileComponent::SID,            "SID" },
+        { ProfileComponent::CIA1,           "CIA1" },
+        { ProfileComponent::CIA2,           "CIA2" },
+        { ProfileComponent::IECBus,         "IEC Bus" },
+        { ProfileComponent::IEEE488Bus,     "IEEE-488 Bus" },
+        { ProfileComponent::Cartridge,      "Cartridge Tick" },
+        { ProfileComponent::LightPen,       "Light Pen" },
+        { ProfileComponent::SerialDevices,  "Serial Devices" }
+    }};
+
+    std::vector<ProfileEntry> ranked(
+        components.begin(),
+        components.end());
+
+    double totalNanoseconds = 0.0;
+
+    for (const auto& entry : ranked)
+    {
+        totalNanoseconds += profiler
+            .getStats(entry.component)
+            .totalNanoseconds;
+    }
+
+    std::sort(
+        ranked.begin(),
+        ranked.end(),
+        [&](const ProfileEntry& a, const ProfileEntry& b)
+        {
+            return profiler.getStats(a.component).totalNanoseconds >
+                   profiler.getStats(b.component).totalNanoseconds;
+        });
+
+    std::ostringstream out;
+
+    out << "COMPONENT PERFORMANCE PROFILE\n";
+    out << "------------------------------------------------------------\n";
+
+    out << "Status:           "
+        << (profiler.isEnabled() ? "ACTIVE" : "STOPPED")
+        << '\n';
+
+    out << "Sampling interval: 1 in "
+        << PerformanceProfiler::SAMPLE_INTERVAL
+        << " cycles\n";
+
+    out << "Sampled cycles:    "
+        << profiler.getSampledCycles()
+        << '\n';
+
+    if (profiler.getSampledCycles() == 0)
+    {
+        out << "\nNo profiling samples collected.\n";
+        return out.str();
+    }
+
+    out << '\n';
+
+    out << std::left
+        << std::setw(19) << "Component"
+        << std::right
+        << std::setw(12) << "Samples"
+        << std::setw(12) << "Avg ns"
+        << std::setw(12) << "Max ns"
+        << std::setw(12) << "Share %"
+        << '\n';
+
+    out << std::string(67, '-') << '\n';
+
+    out << std::fixed << std::setprecision(2);
+
+    for (const auto& entry : ranked)
+    {
+        const auto& stats =
+            profiler.getStats(entry.component);
+
+        const double percentage =
+            totalNanoseconds > 0.0
+            ? stats.totalNanoseconds /
+                totalNanoseconds * 100.0
+            : 0.0;
+
+        out << std::left
+            << std::setw(19) << entry.name
+            << std::right
+            << std::setw(12) << stats.samples
+            << std::setw(12) << stats.getAverageNanoseconds()
+            << std::setw(12) << stats.maxNanoseconds
+            << std::setw(12) << percentage
+            << '\n';
+    }
+
+    // Combined VIC-II execution cost.
+    const double vicNanoseconds =
+        profiler.getStats(ProfileComponent::VICBegin).totalNanoseconds +
+        profiler.getStats(ProfileComponent::VICPhi1).totalNanoseconds +
+        profiler.getStats(ProfileComponent::VICPhi2).totalNanoseconds +
+        profiler.getStats(ProfileComponent::VICEnd).totalNanoseconds;
+
+    const double vicPercentage =
+        totalNanoseconds > 0.0
+        ? vicNanoseconds / totalNanoseconds * 100.0
+        : 0.0;
+
+    out << "\nSummary:\n";
+
+    out << "  Combined VIC-II share: "
+        << vicPercentage << "%\n";
+
+    out << "  Total measured time:   "
+        << totalNanoseconds / 1000000.0
+        << " ms\n";
+
+    return out.str();
 }
 
 void MLMonitorBackend::dumpPrinterList() const

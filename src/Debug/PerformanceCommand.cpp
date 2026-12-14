@@ -39,32 +39,44 @@ std::string PerformanceCommand::help() const
     return R"(perf - Emulation performance diagnostics
 
 Usage:
-    perf          Display performance statistics
-    perf reset    Reset performance statistics
-    perf help     Display this help page
+    perf                 Display performance statistics
+    perf reset           Reset performance statistics
+    perf profile         Display component profiling results
+    perf profile start   Enable component profiling
+    perf profile stop    Disable component profiling
+    perf profile reset   Clear component profiling statistics
+    perf help            Display this help page
 
 Description:
     Displays runtime emulation performance measurements,
     including frame rate, CPU cycle throughput, emulation
-    speed, frame processing time, audio buffer occupancy,
-    and audio catch-up activity.
+    speed, frame execution time and audio buffer health.
 
-    Performance statistics are collected during active
-    emulation and exclude paused monitor iterations.
+Component Profiling:
+    Measures sampled execution costs for individual
+    emulator components.
 
-    Use 'perf reset' before running a benchmark to isolate
-    measurements for a specific game or application.
+    Components are ranked by their measured execution cost.
+
+    Profiling is disabled by default.
+
+    Starting the profiler preserves existing measurements.
+    Use 'perf profile reset' to begin a new benchmark.
+
+    Stopping the profiler retains collected measurements.
 
 Examples:
     perf
     perf reset
+    perf profile reset
+    perf profile start
+    perf profile stop
+    perf profile
 
 )";
 }
 
-void PerformanceCommand::execute(
-    MLMonitor& mon,
-    const std::vector<std::string>& args)
+void PerformanceCommand::execute(MLMonitor& mon, const std::vector<std::string>& args)
 {
     if (args.size() == 2 && isHelp(args[1]))
     {
@@ -96,5 +108,54 @@ void PerformanceCommand::execute(
         return;
     }
 
-    std::cout << "Usage: perf [reset|help]\n";
+    if (args.size() >= 2 && args[1] == "profile")
+    {
+        if (args.size() == 2)
+        {
+            std::cout << backend->dumpPerformanceProfiler();
+            return;
+        }
+
+        if (args.size() == 3)
+        {
+            const std::string& action = args[2];
+
+            if (action == "start")
+            {
+                if (backend->startPerformanceProfiler())
+                    std::cout << "Performance profiler started.\n";
+                else
+                    std::cout << "Unable to start profiler.\n";
+
+                return;
+            }
+
+            if (action == "stop")
+            {
+                if (backend->stopPerformanceProfiler())
+                    std::cout << "Performance profiler stopped.\n";
+                else
+                    std::cout << "Unable to stop profiler.\n";
+
+                return;
+            }
+
+            if (action == "reset")
+            {
+                if (backend->resetPerformanceProfiler())
+                    std::cout << "Performance profiler reset.\n";
+                else
+                    std::cout << "Unable to reset profiler.\n";
+
+                return;
+            }
+        }
+
+        std::cout
+            << "Usage: perf profile [start|stop|reset]\n";
+
+        return;
+    }
+
+    std::cout << "Usage: perf [reset|profile|help]\n";
 }

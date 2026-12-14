@@ -825,6 +825,26 @@ void Computer::resetPerformanceStats()
     runtime_.performance.reset();
 }
 
+void Computer::startPerformanceProfiler()
+{
+    runtime_.profiler.start();
+}
+
+void Computer::stopPerformanceProfiler()
+{
+    runtime_.profiler.stop();
+}
+
+void Computer::resetPerformanceProfiler()
+{
+    runtime_.profiler.reset();
+}
+
+const PerformanceProfiler& Computer::getPerformanceProfiler() const
+{
+    return runtime_.profiler;
+}
+
 double Computer::getTargetFPS() const
 {
     return runtime_.cpuCfg->frameRate;

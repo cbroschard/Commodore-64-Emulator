@@ -50,6 +50,13 @@ class Computer : public ICartridgeHost
         const PerformanceStats& getPerformanceStats() const;
         void resetPerformanceStats();
 
+        // Component performance profiling
+        void startPerformanceProfiler();
+        void stopPerformanceProfiler();
+        void resetPerformanceProfiler();
+
+        const PerformanceProfiler& getPerformanceProfiler() const;
+
         double getTargetFPS() const;
 
         // Reset methods
