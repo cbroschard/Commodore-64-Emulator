@@ -5,6 +5,7 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+
 #include "Cartridge.h"
 #include "Cartridge/MagicDeskMapper.h"
 
@@ -42,93 +43,18 @@ bool MagicDeskMapper::loadState(const StateReader::Chunk& chunk, StateReader& rd
     rdr.enterChunkPayload(chunk);
 
     uint32_t ver = 0;
+
     if (!rdr.readU32(ver))          { rdr.exitChunkPayload(chunk); return false; }
     if (ver != 1)                   { rdr.exitChunkPayload(chunk); return false; }
 
     if (!rdr.readU8(magicDeskBank)) { rdr.exitChunkPayload(chunk); return false; }
+
     if (!rdr.readBool(disabled))    { rdr.exitChunkPayload(chunk); return false; }
 
-    magicDeskBank &= 0x7F; // safety
+    magicDeskBank &= getBankMask();
 
     rdr.exitChunkPayload(chunk);
     return true;
-}
-
-bool MagicDeskMapper::applyMappingAfterLoad()
-{
-    if (!cart)
-        return false;
-
-    // Cartridge already restored GAME/EXROM in its own CART chunk.
-    // But we’ll also enforce consistent behavior with 'disabled'.
-
-    if (disabled)
-    {
-        cart->setGameLine(true);
-        cart->setExROMLine(true);
-        return true;
-    }
-
-    cart->setGameLine(true);
-    cart->setExROMLine(false);
-
-    return loadIntoMemory(magicDeskBank);
-}
-
-uint8_t MagicDeskMapper::read(uint16_t address)
-{
-    if (address >= 0xDE00 && address <= 0xDEFF)
-        return static_cast<uint8_t>((magicDeskBank & 0x7F) | (disabled ? 0x80 : 0x00));
-
-    return cart ? cart->sampleDataBus() : 0xFF;
-}
-
-void MagicDeskMapper::write(uint16_t address, uint8_t value)
-{
-    if (!cart)
-        return;
-
-    if (!isIO1(address))
-        return;
-
-    const bool newDisabled = (value & 0x80) != 0;
-    const uint8_t newBank  = (value & 0x7F);
-
-    disabled = newDisabled;
-
-    if (disabled)
-    {
-        cart->setGameLine(true);
-        cart->setExROMLine(true);
-
-        return;
-    }
-
-    cart->setGameLine(true);
-    cart->setExROMLine(false);
-
-    magicDeskBank = newBank;
-    loadIntoMemory(magicDeskBank);
-}
-
-bool MagicDeskMapper::loadIntoMemory(uint8_t bank) {
-    if (!cart)
-        return false;
-
-    const auto& sections = cart->getChipSections();
-    for (const auto& sec : sections)
-    {
-        if (sec.bankNumber == bank && sec.loadAddress == 0x8000 && sec.data.size() == 0x2000)
-        {
-            size_t size = std::min(sec.data.size(), size_t(0x2000));
-            for (size_t i = 0; i < size; ++i)
-                cart->writeCartridge(i, sec.data[i], cartLocation::LO);
-            return true;
-        }
-    }
-
-    std::cerr << "MagicDesk: Bank " << unsigned(bank) << " not found.\n";
-    return false;
 }
 
 void MagicDeskMapper::reset()
@@ -139,8 +65,161 @@ void MagicDeskMapper::reset()
     magicDeskBank = 0;
     disabled = false;
 
+    if (!loadIntoMemory(0))
+        return;
+
+    // Restore standard 8K cartridge mapping.
     cart->setGameLine(true);
     cart->setExROMLine(false);
+}
 
-    loadIntoMemory(magicDeskBank);
+uint8_t MagicDeskMapper::getBankMask() const
+{
+    if (!cart)
+        return 0x7F;
+
+    uint16_t highestBank = 0;
+
+    // Determine the required physical address lines
+    // using the highest CHIP bank number.
+    for (const auto& section : cart->getChipSections())
+    {
+        if (section.loadAddress != 0x8000 &&
+            section.loadAddress != 0xA000)
+            continue;
+
+        if (section.data.size() != 0x2000)
+            continue;
+
+        if (section.bankNumber > highestBank)
+            highestBank = section.bankNumber;
+    }
+
+    if (highestBank >= 64)
+        return 0x7F;
+
+    if (highestBank >= 32)
+        return 0x3F;
+
+    if (highestBank >= 16)
+        return 0x1F;
+
+    if (highestBank >= 8)
+        return 0x0F;
+
+    if (highestBank >= 4)
+        return 0x07;
+
+    return 0x03;
+}
+
+uint8_t MagicDeskMapper::read(uint16_t address)
+{
+    // Magic Desk has a write-only banking register.
+    // CPU reads must return open-bus data.
+    (void)address;
+
+    return cart ? cart->sampleDataBus() : 0xFF;
+}
+
+uint8_t MagicDeskMapper::peek(uint16_t address) const
+{
+    // Allow the ML Monitor to inspect the register
+    // without exposing it to normal CPU reads.
+    if (isIO1(address))
+        return static_cast<uint8_t>((magicDeskBank & getBankMask()) | (disabled ? 0x80 : 0x00));
+
+    return cart ? cart->sampleDataBus() : 0xFF;
+}
+
+void MagicDeskMapper::write(uint16_t address, uint8_t value)
+{
+    if (!cart || !isIO1(address))
+        return;
+
+    const uint8_t newBank = static_cast<uint8_t>(value & getBankMask());
+
+    const bool newDisabled = (value & 0x80) != 0;
+
+    // The bank register is updated even when the
+    // same write disables cartridge ROM.
+    if (newBank != magicDeskBank)
+    {
+        if (!loadIntoMemory(newBank))
+            return;
+    }
+
+    disabled = newDisabled;
+
+    // GAME remains inactive in both operating modes.
+    cart->setGameLine(true);
+
+    // EXROM low = 8K cartridge mode.
+    // EXROM high = cartridge ROM disabled.
+    cart->setExROMLine(disabled);
+}
+
+bool MagicDeskMapper::loadIntoMemory(uint8_t bank)
+{
+    if (!cart)
+        return false;
+
+    bank &= getBankMask();
+
+    const Cartridge::chipSection* selectedSection = nullptr;
+
+    for (const auto& section : cart->getChipSections())
+    {
+        if (section.bankNumber != bank)
+            continue;
+
+        if (section.loadAddress != 0x8000 && section.loadAddress != 0xA000)
+            continue;
+
+        if (section.data.size() != 0x2000)
+            continue;
+
+        selectedSection = &section;
+        break;
+    }
+
+    cart->clearCartridge(cartLocation::LO);
+
+    // Map the selected CHIP into the ROML window.
+    // Unpopulated banks remain filled with $FF.
+    if (selectedSection)
+    {
+        for (size_t i = 0; i < 0x2000; ++i)
+            cart->writeCartridge(static_cast<uint16_t>(i), selectedSection->data[i], cartLocation::LO);
+    }
+
+    magicDeskBank = bank;
+
+    return true;
+}
+
+bool MagicDeskMapper::applyMappingAfterLoad()
+{
+    if (!cart)
+        return false;
+
+    magicDeskBank &= getBankMask();
+
+    // Restore the selected bank regardless of whether
+    // cartridge ROM is currently visible.
+    if (!loadIntoMemory(magicDeskBank))
+        return false;
+
+    cart->setGameLine(true);
+    cart->setExROMLine(disabled);
+
+    return true;
+}
+
+bool MagicDeskMapper::readDrivesBus(uint16_t address) const
+{
+    // The write-only banking register does not
+    // drive the data bus during CPU reads.
+    (void)address;
+    return false;
 }
