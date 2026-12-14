@@ -5,6 +5,7 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+
 #include "Cartridge.h"
 #include "Cartridge/SuperGamesMapper.h"
 
@@ -13,7 +14,6 @@ SuperGamesMapper::SuperGamesMapper() :
     disabled(false),
     writeProtected(false)
 {
-
 }
 
 SuperGamesMapper::~SuperGamesMapper() = default;
@@ -22,9 +22,11 @@ void SuperGamesMapper::saveState(StateWriter& wrtr) const
 {
     wrtr.beginChunk("SGM0");
     wrtr.writeU32(1); // version
+
     wrtr.writeU8(selectedBank);
     wrtr.writeBool(disabled);
     wrtr.writeBool(writeProtected);
+
     wrtr.endChunk();
 }
 
@@ -36,39 +38,37 @@ bool SuperGamesMapper::loadState(const StateReader::Chunk& chunk, StateReader& r
     rdr.enterChunkPayload(chunk);
 
     uint32_t ver = 0;
+
     if (!rdr.readU32(ver))              { rdr.exitChunkPayload(chunk); return false; }
     if (ver != 1)                       { rdr.exitChunkPayload(chunk); return false; }
+
     if (!rdr.readU8(selectedBank))      { rdr.exitChunkPayload(chunk); return false; }
     if (!rdr.readBool(disabled))        { rdr.exitChunkPayload(chunk); return false; }
     if (!rdr.readBool(writeProtected))  { rdr.exitChunkPayload(chunk); return false; }
 
-    selectedBank &= 0x03; // safety
+    selectedBank &= 0x03;
 
     rdr.exitChunkPayload(chunk);
     return true;
 }
 
-bool SuperGamesMapper::applyMappingAfterLoad()
+void SuperGamesMapper::reset()
 {
     if (!cart)
-        return false;
+        return;
 
-    cart->setExROMLine(disabled);
-    cart->setGameLine(disabled);
+    // Reset releases the register write lock.
+    writeProtected = false;
 
-    if (disabled)
-    {
-        cart->clearCartridge(cartLocation::LO);
-        cart->clearCartridge(cartLocation::HI);
-        return true;
-    }
-
-    return loadIntoMemory(selectedBank);
+    // Restore bank zero and enable cartridge ROM.
+    write(0xDF00, 0x00);
 }
 
 uint8_t SuperGamesMapper::read(uint16_t address)
 {
+    // The Super Games register is write-only.
     (void)address;
+
     return cart ? cart->sampleDataBus() : 0xFF;
 }
 
@@ -77,73 +77,104 @@ void SuperGamesMapper::write(uint16_t address, uint8_t value)
     if (!cart)
         return;
 
-    if (address != 0xDF00 || writeProtected)
+    // Register is mirrored across the entire IO2 page.
+    if (address < 0xDF00 || address > 0xDFFF)
         return;
 
-    selectedBank = static_cast<uint8_t>(value & 0x03);
-    disabled = (value & 0x04) != 0;
+    // Once locked, register writes are ignored until reset.
+    if (writeProtected)
+        return;
 
-    const bool lockWrites = (value & 0x08) != 0;
+    const uint8_t newBank = static_cast<uint8_t>(value & 0x03);
 
-    if (disabled)
-    {
-        cart->setExROMLine(true);
-        cart->setGameLine(true);
+    const bool newDisabled = (value & 0x04) != 0;
+    const bool newWriteProtected = (value & 0x08) != 0;
 
-        cart->clearCartridge(cartLocation::LO);
-        cart->clearCartridge(cartLocation::HI);
-    }
-    else
-    {
-        cart->setExROMLine(false);
-        cart->setGameLine(false);
+    // Validate and map the new bank before updating
+    // cartridge control state.
+    if (!loadIntoMemory(newBank))
+        return;
 
-        (void)loadIntoMemory(selectedBank);
-    }
+    disabled = newDisabled;
 
-    if (lockWrites)
-        writeProtected = true;
+    // GAME and EXROM are controlled together.
+    // Both low  = 16K cartridge mode.
+    // Both high = cartridge disabled.
+    cart->setGameLine(disabled);
+    cart->setExROMLine(disabled);
+
+    // Bit 3 permanently locks the register until reset.
+    writeProtected = newWriteProtected;
 }
 
 bool SuperGamesMapper::loadIntoMemory(uint8_t bank)
 {
-    if (!cart)
+    if (!cart || bank > 0x03)
         return false;
 
-    bank &= 0x03;
-    selectedBank = bank;
+    const Cartridge::chipSection* combined = nullptr;
+    const Cartridge::chipSection* low = nullptr;
+    const Cartridge::chipSection* high = nullptr;
+
+    // Locate and validate the requested ROM bank.
+    for (const auto& section : cart->getChipSections())
+    {
+        if (section.bankNumber != bank)
+            continue;
+
+        if (section.loadAddress == CART_LO_START && section.data.size() == 0x4000)
+            combined = &section;
+        else if (section.loadAddress == CART_LO_START && section.data.size() == 0x2000)
+            low = &section;
+        else if (section.loadAddress == CART_HI_START && section.data.size() == 0x2000)
+            high = &section;
+    }
+
+    // A complete bank must contain both 8K ROM windows.
+    if (!combined && (!low || !high))
+        return false;
 
     cart->clearCartridge(cartLocation::LO);
     cart->clearCartridge(cartLocation::HI);
 
-    const auto& sections = cart->getChipSections();
-    bool loaded = false;
-
-    for (const auto& sec : sections)
+    if (combined)
     {
-        if (sec.bankNumber != bank) continue;
-
-        if (sec.data.size() == 16384)
+        // Standard Super Games CRT layout:
+        // four 16K CHIP sections at $8000.
+        for (size_t i = 0; i < 0x2000; ++i)
         {
-            for (size_t i = 0; i < 8192; ++i)
-                cart->writeCartridge(i, sec.data[i], cartLocation::LO);
-            for (size_t i = 8192; i < 16384; ++i)
-                cart->writeCartridge(i - 8192, sec.data[i], cartLocation::HI);
-            loaded = true;
-        }
-        else if (sec.data.size() == 8192)
-        {
-            if (sec.loadAddress == 0x8000)
-                for (size_t i = 0; i < 8192; ++i)
-                    cart->writeCartridge(i, sec.data[i], cartLocation::LO);
-            else if (sec.loadAddress == 0xA000)
-                for (size_t i = 0; i < 8192; ++i)
-                    cart->writeCartridge(i, sec.data[i], cartLocation::HI);
-
-            loaded = true;
+            cart->writeCartridge(static_cast<uint16_t>(i), combined->data[i], cartLocation::LO);
+            cart->writeCartridge(static_cast<uint16_t>(i), combined->data[i + 0x2000], cartLocation::HI);
         }
     }
-    return loaded;
+    else
+    {
+        // Also support separate ROML and ROMH sections.
+        for (size_t i = 0; i < 0x2000; ++i)
+        {
+            cart->writeCartridge(static_cast<uint16_t>(i), low->data[i], cartLocation::LO);
+            cart->writeCartridge(static_cast<uint16_t>(i), high->data[i], cartLocation::HI);
+        }
+    }
+
+    selectedBank = bank;
+
+    return true;
+}
+
+bool SuperGamesMapper::applyMappingAfterLoad()
+{
+    if (!cart)
+        return false;
+
+    // Restore both ROM windows, even when disabled.
+    if (!loadIntoMemory(selectedBank))
+        return false;
+
+    cart->setGameLine(disabled);
+    cart->setExROMLine(disabled);
+
+    return true;
 }
 
 bool SuperGamesMapper::readDrivesBus(uint16_t address) const
