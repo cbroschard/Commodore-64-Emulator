@@ -1177,6 +1177,14 @@ void Cartridge::determineWiringMode()
     setExROMLine(true);
     setGameLine(true);
 
+    if (mapperType == CartridgeType::FUN_PLAY)
+    {
+        wiringMode = WiringMode::CART_8K;
+        setExROMLine(false);
+        setGameLine(true);
+        return;
+    }
+
     bool any8000 = false, anyA000 = false, any16K = false;
 
     for (const auto& s : chipSections)
