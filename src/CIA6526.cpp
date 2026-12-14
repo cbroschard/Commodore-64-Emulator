@@ -762,14 +762,17 @@ CIA6526::TimerBClockSource CIA6526::getTimerBClockSource() const
 
 void CIA6526::updateTimerA(uint32_t cyclesElapsed)
 {
-    if (!(timerAControl & 0x01) || cyclesElapsed == 0) return;
+    if (!(timerAControl & 0x01) || cyclesElapsed == 0)
+        return;
 
-    const bool taCntMode = (timerAControl & 0x20) != 0;  // bit5: 1=CNT, 0=PHI2
-    if (taCntMode) return;  // CNT-driven, handled elsewhere
+    const bool taCntMode = (timerAControl & 0x20) != 0;
+
+    if (taCntMode)
+        return;
 
     while (cyclesElapsed > 0)
     {
-        uint32_t cur = (timerA == 0) ? 0x10000u : timerA;  // promote to 32-bit
+        uint32_t cur = (timerA == 0) ? 0x10000u : timerA;
 
         if (cyclesElapsed < cur)
         {
@@ -777,64 +780,58 @@ void CIA6526::updateTimerA(uint32_t cyclesElapsed)
             break;
         }
 
-        // Consume until underflow
+        // Consume cycles until underflow.
         cyclesElapsed -= cur;
         timerA = 0;
 
-        // Underflow: latch IRQ
         triggerInterrupt(INTERRUPT_TIMER_A);
 
         if (traceMgr && traceMgr->isEnabled())
-        {
-            traceMgr->recordCiaTimer(
-                getCIANumber(),
-                'A',
-                timerA,
-                true,
-                makeCIAStamp()
-            );
-        }
+            traceMgr->recordCiaTimer(getCIANumber(), 'A', timerA, true, makeCIAStamp());
 
-        const bool continuous = !(timerAControl & 0x08); // RUNMODE=0 => continuous
-        if (continuous)
-        {
-            timerA = (timerAHighByte << 8) | timerALowByte;
-        }
-        else
-        {
-            timerA = 0;
-            timerAControl &= ~0x01; // stop in one-shot
-            break;
-        }
+        // Reload the counter in both operating modes.
+        timerA = static_cast<uint16_t>((static_cast<uint16_t>(timerAHighByte) << 8) | timerALowByte);
 
-        // Cascade TB if CRB bit6 set
+        const bool oneShot = (timerAControl & 0x08) != 0;
+
+        // Cascade Timer B on every Timer A underflow,
+        // including the final underflow in one-shot mode.
         if (timerBControl & 0x40)
-        {
             handleTimerBCascade();
-        }
 
-        // Serial shift register (CRA bit6)
+        // Preserve existing serial shift behavior.
         if (timerAControl & 0x40)
         {
             const uint8_t bit = cntLevel ? 1u : 0u;
+
             shiftReg = static_cast<uint8_t>((shiftReg << 1) | (bit & 1));
+
             if (++shiftCount == 8)
             {
                 serialDataRegister = shiftReg;
                 shiftCount = 0;
+
                 triggerInterrupt(INTERRUPT_SERIAL_SHIFT_REGISTER);
             }
+        }
+
+        // One-shot stops after reload and underflow processing.
+        if (oneShot)
+        {
+            timerAControl &= static_cast<uint8_t>(~0x01);
+            break;
         }
     }
 }
 
 void CIA6526::updateTimerB(uint32_t cyclesElapsed)
 {
-    const bool tbStarted = (timerBControl & 0x01);
-    const bool tbCNT     = (timerBControl & 0x20);
-    const bool tbCascade = (timerBControl & 0x40);
+    const bool tbStarted = (timerBControl & 0x01) != 0;
+    const bool tbCNT     = (timerBControl & 0x20) != 0;
+    const bool tbCascade = (timerBControl & 0x40) != 0;
 
-    if (!tbStarted || tbCNT || tbCascade || cyclesElapsed == 0) return;
+    if (!tbStarted || tbCNT || tbCascade || cyclesElapsed == 0)
+        return;
 
     while (cyclesElapsed > 0)
     {
@@ -846,33 +843,22 @@ void CIA6526::updateTimerB(uint32_t cyclesElapsed)
             break;
         }
 
-        // Consume until underflow
+        // Consume cycles until underflow.
         cyclesElapsed -= cur;
         timerB = 0;
 
-        // Underflow: latch IRQ
         triggerInterrupt(INTERRUPT_TIMER_B);
 
         if (traceMgr && traceMgr->isEnabled())
-        {
-            traceMgr->recordCiaTimer(
-                getCIANumber(),
-                'B',
-                timerB,
-                true,
-                makeCIAStamp()
-            );
-        }
+            traceMgr->recordCiaTimer(getCIANumber(), 'B', timerB, true, makeCIAStamp());
 
-        const bool continuous = !(timerBControl & 0x08);
-        if (continuous)
+        // Reload in both continuous and one-shot modes.
+        timerB = static_cast<uint16_t>((static_cast<uint16_t>(timerBHighByte) << 8) | timerBLowByte);
+
+        // One-shot mode stops after reloading.
+        if (timerBControl & 0x08)
         {
-            timerB = (timerBHighByte << 8) | timerBLowByte;
-        }
-        else
-        {
-            timerB = 0;
-            timerBControl &= ~0x01; // stop in one-shot
+            timerBControl &= static_cast<uint8_t>(~0x01);
             break;
         }
     }
@@ -910,7 +896,7 @@ void CIA6526::handleTimerBCascade()
             timerB = (timerBHighByte << 8) | timerBLowByte;
         else
         {
-            timerB = 0;
+            timerB = static_cast<uint16_t>((static_cast<uint16_t>(timerBHighByte) << 8) | timerBLowByte);
             timerBControl &= ~0x01;  // stop
         }
     }
@@ -981,15 +967,7 @@ void CIA6526::cntChangedA()
         triggerInterrupt(INTERRUPT_TIMER_A);
 
         if (traceMgr && traceMgr->isEnabled())
-        {
-            traceMgr->recordCiaTimer(
-                getCIANumber(),
-                'A',
-                timerA,
-                true,
-                makeCIAStamp()
-            );
-        }
+            traceMgr->recordCiaTimer(getCIANumber(), 'A', timerA, true, makeCIAStamp());
 
         // Serial shift on Timer A underflow if CRA bit6 is enabled.
         if (timerAControl & 0x40)
@@ -1008,26 +986,20 @@ void CIA6526::cntChangedA()
 
         // Cascade Timer B if CRB bit6 selects Timer A underflows.
         if (timerBControl & 0x40)
-        {
             handleTimerBCascade();
-        }
 
         const bool continuous = (timerAControl & 0x08) == 0;
 
         if (continuous)
-        {
             timerA = static_cast<uint16_t>((timerAHighByte << 8) | timerALowByte);
-        }
         else
         {
-            timerA = 0;
+            timerA = static_cast<uint16_t>((static_cast<uint16_t>(timerAHighByte) << 8) | timerALowByte);
             timerAControl &= static_cast<uint8_t>(~0x01);
         }
     }
     else
-    {
         timerA = static_cast<uint16_t>(current);
-    }
 }
 
 void CIA6526::cntChangedB()
@@ -1048,32 +1020,20 @@ void CIA6526::cntChangedB()
         triggerInterrupt(INTERRUPT_TIMER_B);
 
         if (traceMgr && traceMgr->isEnabled())
-        {
-            traceMgr->recordCiaTimer(
-                getCIANumber(),
-                'B',
-                timerB,
-                true,
-                makeCIAStamp()
-            );
-        }
+            traceMgr->recordCiaTimer(getCIANumber(), 'B', timerB, true, makeCIAStamp());
 
         const bool continuous = (timerBControl & 0x08) == 0;
 
         if (continuous)
-        {
             timerB = static_cast<uint16_t>((timerBHighByte << 8) | timerBLowByte);
-        }
         else
         {
-            timerB = 0;
+            timerB = static_cast<uint16_t>((static_cast<uint16_t>(timerBHighByte) << 8) | timerBLowByte);
             timerBControl &= static_cast<uint8_t>(~0x01);
         }
     }
     else
-    {
         timerB = static_cast<uint16_t>(current);
-    }
 }
 
 void CIA6526::updateIRQLine()
