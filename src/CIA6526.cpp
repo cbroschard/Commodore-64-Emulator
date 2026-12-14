@@ -427,15 +427,28 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
         {
             timerAHighByte = value;
 
+            // Writing the high byte while Timer A is stopped
+            // transfers the complete latch into the counter.
+            if ((timerAControl & 0x01) == 0)
+                timerA = static_cast<uint16_t>((static_cast<uint16_t>(timerAHighByte) << 8) | timerALowByte);
+
             if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_TIMER))
             {
                 std::ostringstream out;
-                out << "[" << getCIAName() << ":TIMER] TA latch high write=$"
-                    << std::hex << std::uppercase << std::setw(2) << std::setfill('0') << int(value)
+
+                out << "[" << getCIAName()
+                    << ":TIMER] TA latch high write=$"
+                    << std::hex << std::uppercase
+                    << std::setw(2) << std::setfill('0')
+                    << int(value)
                     << " latch=$"
-                    << std::setw(4) << int((uint16_t(timerAHighByte) << 8) | timerALowByte);
+                    << std::setw(4)
+                    << int((uint16_t(timerAHighByte) << 8) |
+                           timerALowByte);
+
                 traceMgr->recordCustomEvent(out.str(), makeCIAStamp());
             }
+
             break;
         }
         case 0x06:
@@ -457,15 +470,28 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
         {
             timerBHighByte = value;
 
+            // Writing the high byte while Timer B is stopped
+            // transfers the complete latch into the counter.
+            if ((timerBControl & 0x01) == 0)
+                timerB = static_cast<uint16_t>((static_cast<uint16_t>(timerBHighByte) << 8) | timerBLowByte);
+
             if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_TIMER))
             {
                 std::ostringstream out;
-                out << "[" << getCIAName() << ":TIMER] TB latch high write=$"
-                    << std::hex << std::uppercase << std::setw(2) << std::setfill('0') << int(value)
+
+                out << "[" << getCIAName()
+                    << ":TIMER] TB latch high write=$"
+                    << std::hex << std::uppercase
+                    << std::setw(2) << std::setfill('0')
+                    << int(value)
                     << " latch=$"
-                    << std::setw(4) << int((uint16_t(timerBHighByte) << 8) | timerBLowByte);
+                    << std::setw(4)
+                    << int((uint16_t(timerBHighByte) << 8) |
+                           timerBLowByte);
+
                 traceMgr->recordCustomEvent(out.str(), makeCIAStamp());
             }
+
             break;
         }
         case 0x08:
