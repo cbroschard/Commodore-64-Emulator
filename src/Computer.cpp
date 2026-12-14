@@ -602,7 +602,7 @@ void Computer::tickCycle()
     {
         profile(ProfileComponent::VICBegin, [&]()
         {
-            components_.vic->beginCycle();
+            components_.vic->beginCycle(profileCycle ? &profiler : nullptr);
         });
 
         if (components_.debug && components_.debug->monitor().checkVicCycleBreakpoint())

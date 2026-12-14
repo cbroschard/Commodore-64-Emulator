@@ -3127,6 +3127,64 @@ std::string MLMonitorBackend::dumpPerformanceProfiler() const
         << totalNanoseconds / 1000000.0
         << " ms\n";
 
+    const std::array<ProfileEntry, 5> vicComponents =
+    {{
+        { ProfileComponent::VICFrameInit,
+          "Frame Initialization" },
+
+        { ProfileComponent::VICSlotInitial,
+          "Initial Cycle Slot" },
+
+        { ProfileComponent::VICDecisionPhase,
+          "Cycle Decision Phase" },
+
+        { ProfileComponent::VICSlotRefresh,
+          "Refresh Cycle Slot" },
+
+        { ProfileComponent::VICBusArbitration,
+          "Bus Arbitration" }
+    }};
+
+    double vicBeginTotal = 0.0;
+
+    for (const auto& entry : vicComponents)
+        vicBeginTotal += profiler.getStats(entry.component).totalNanoseconds;
+
+    out << "\nVIC-II BEGIN CYCLE BREAKDOWN\n";
+    out << std::string(75, '-') << '\n';
+
+    out << std::left
+        << std::setw(27) << "Operation"
+        << std::right
+        << std::setw(12) << "Samples"
+        << std::setw(12) << "Avg ns"
+        << std::setw(12) << "Max ns"
+        << std::setw(12) << "Share %"
+        << '\n';
+
+    out << std::string(75, '-') << '\n';
+
+    for (const auto& entry : vicComponents)
+    {
+        const auto& stats =
+            profiler.getStats(entry.component);
+
+        const double percentage =
+            vicBeginTotal > 0.0
+            ? stats.totalNanoseconds /
+                vicBeginTotal * 100.0
+            : 0.0;
+
+        out << std::left
+            << std::setw(27) << entry.name
+            << std::right
+            << std::setw(12) << stats.samples
+            << std::setw(12) << stats.getAverageNanoseconds()
+            << std::setw(12) << stats.maxNanoseconds
+            << std::setw(12) << percentage
+            << '\n';
+    }
+
     return out.str();
 }
 

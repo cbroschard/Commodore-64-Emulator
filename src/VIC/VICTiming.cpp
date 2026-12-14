@@ -6,24 +6,60 @@
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
 #include "IVideoSink.h"
+#include "Common/PerformanceProfiler.h"
 #include "Vic.h"
 
-void Vic::beginCycle()
+void Vic::beginCycle(PerformanceProfiler* profiler)
 {
+    auto profile = [&](ProfileComponent component, auto&& operation)
+    {
+        if (!profiler)
+        {
+            operation();
+            return;
+        }
+
+        const auto start = PerformanceProfiler::Clock::now();
+
+        operation();
+
+        const auto end = PerformanceProfiler::Clock::now();
+
+        profiler->record(component, end - start);
+    };
+
     currentBusPhase = VicBusPhase::Phi1;
 
-    beginFrameIfNeeded();
+    profile(ProfileComponent::VICFrameInit, [&]()
+    {
+        beginFrameIfNeeded();
+    });
 
-    currentCycleSlot = cycleSlotFor(registers.raster, currentCycle);
+    profile(ProfileComponent::VICSlotInitial, [&]()
+    {
+        currentCycleSlot =
+            cycleSlotFor(registers.raster, currentCycle);
+    });
 
-    runCycleDecisionPhase();
+    profile(ProfileComponent::VICDecisionPhase, [&]()
+    {
+        runCycleDecisionPhase();
+    });
 
     const uint8_t startedMask = currentCycleSlot.spriteDmaStartMask;
 
-    currentCycleSlot = cycleSlotFor(registers.raster, currentCycle);
+    profile(ProfileComponent::VICSlotRefresh, [&]()
+    {
+        currentCycleSlot =
+            cycleSlotFor(registers.raster, currentCycle);
+    });
+
     currentCycleSlot.spriteDmaStartMask = startedMask;
 
-    updateBusArbitration();
+    profile(ProfileComponent::VICBusArbitration, [&]()
+    {
+        updateBusArbitration();
+    });
 }
 
 void Vic::endCycle()

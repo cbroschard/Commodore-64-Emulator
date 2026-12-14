@@ -8,13 +8,6 @@
 #ifndef VIC_H
 #define VIC_H
 
-class Bus;
-class CIA2;
-class CPU;
-class DataBusLatch;
-class IRQLine;
-class IVideoSink;
-
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -25,6 +18,14 @@ class IVideoSink;
 #include "Common/VideoMode.h"
 #include "StateReader.h"
 #include "StateWriter.h"
+
+class Bus;
+class CIA2;
+class CPU;
+class DataBusLatch;
+class IRQLine;
+class IVideoSink;
+class PerformanceProfiler;
 
 class Vic
 {
@@ -67,7 +68,7 @@ class Vic
         inline bool isLightPenInputHigh() const { return vicState.lightPenInputHigh; }
 
         // Cycle accurate updating of the raster, etc
-        void beginCycle();
+        void beginCycle(PerformanceProfiler* profiler = nullptr);
         void endCycle();
         void runPhi1Phase();
         void runPhi2Phase();

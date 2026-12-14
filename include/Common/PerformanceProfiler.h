@@ -28,6 +28,11 @@ enum class ProfileComponent
     Cartridge,
     LightPen,
     SerialDevices,
+    VICFrameInit,
+    VICSlotInitial,
+    VICDecisionPhase,
+    VICSlotRefresh,
+    VICBusArbitration,
     Count
 };
 
