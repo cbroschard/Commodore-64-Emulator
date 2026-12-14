@@ -688,63 +688,58 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
         }
         case 0x0E:
         {
-            const uint8_t old = timerAControl;
-            const uint8_t cra = value & 0x7F;       // ignore bit7
+            const uint8_t cra = value & 0x7F;
 
-            // Bit4 = LOAD strobe
+            // Bit 4 = FORCE LOAD strobe.
             if (cra & 0x10)
-                timerA = static_cast<uint16_t>((static_cast<uint16_t>(timerAHighByte) << 8) |timerALowByte);
+                timerA = static_cast<uint16_t>((static_cast<uint16_t>(timerAHighByte) << 8) | timerALowByte);
 
-            // Store with bit4 cleared (strobe does not latch high)
+            // Store control register with FORCE LOAD cleared.
+            // START resumes the existing counter without reloading.
             timerAControl = static_cast<uint8_t>(cra & ~0x10);
 
-            // Rising edge of START -> reload from latch (6526 behavior)
-            const bool wasStarted = (old & 0x01) != 0;
-            const bool nowStarted = (timerAControl & 0x01) != 0;
-            if (nowStarted && !wasStarted)
-            {
-                timerA = (timerAHighByte << 8) | timerALowByte;
-            }
             if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_TIMER))
             {
                 std::ostringstream out;
+
                 out << "[" << getCIAName() << ":TIMER] CRA write=$"
-                    << std::hex << std::uppercase << std::setw(2) << std::setfill('0') << int(value)
+                    << std::hex << std::uppercase
+                    << std::setw(2) << std::setfill('0') << int(value)
                     << " latched=$" << std::setw(2) << int(timerAControl)
                     << " timerA=$" << std::setw(4) << timerA;
+
                 traceMgr->recordCustomEvent(out.str(), makeCIAStamp());
             }
+
             break;
         }
         case 0x0F:
         {
-            const uint8_t old = timerBControl;
             todAlarmSetMode = (value & 0x80) != 0;
+
             const uint8_t crb = value & 0x7F;
 
-            // Bit4 = LOAD strobe
+            // Bit 4 = FORCE LOAD strobe.
             if (crb & 0x10)
                 timerB = static_cast<uint16_t>((static_cast<uint16_t>(timerBHighByte) << 8) | timerBLowByte);
 
-            // Store with bit4 cleared (strobe does not latch high)
+            // Store control register with FORCE LOAD cleared.
+            // START resumes the existing counter without reloading.
             timerBControl = static_cast<uint8_t>(crb & ~0x10);
 
-            // Rising edge of START -> reload from latch
-            const bool wasStarted = (old & 0x01) != 0;
-            const bool nowStarted = (timerBControl & 0x01) != 0;
-            if (nowStarted && !wasStarted)
-            {
-                timerB = (timerBHighByte << 8) | timerBLowByte;
-            }
             if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_TIMER))
             {
                 std::ostringstream out;
+
                 out << "[" << getCIAName() << ":TIMER] CRB write=$"
-                    << std::hex << std::uppercase << std::setw(2) << std::setfill('0') << int(value)
+                    << std::hex << std::uppercase
+                    << std::setw(2) << std::setfill('0') << int(value)
                     << " latched=$" << std::setw(2) << int(timerBControl)
                     << " timerB=$" << std::setw(4) << timerB;
+
                 traceMgr->recordCustomEvent(out.str(), makeCIAStamp());
             }
+
             break;
         }
         default:
