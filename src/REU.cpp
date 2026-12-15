@@ -152,12 +152,7 @@ uint8_t REU::readIO(uint16_t address)
         return value;
     };
 
-    auto sampleOpenBus = [&]() -> uint8_t
-    {
-        return dataBus ? dataBus->sample(cycle) : 0xFF;
-    };
-
-    const uint8_t reg = static_cast<uint8_t>(address & 0x0F);
+    const uint8_t reg = static_cast<uint8_t>(address & 0x1F);
 
     switch (reg)
     {
@@ -205,13 +200,13 @@ uint8_t REU::readIO(uint16_t address)
             return driveREU(regs.addressControl | ACR_UNUSED_MASK);
 
         default:
-            return sampleOpenBus();
+            return driveREU(0xFF);
     }
 }
 
 uint8_t REU::peekIO(uint16_t address) const
 {
-    const uint8_t reg = static_cast<uint8_t>(address & 0x0F);
+    const uint8_t reg = static_cast<uint8_t>(address & 0x1F);
 
     switch (reg)
     {
@@ -249,7 +244,7 @@ uint8_t REU::peekIO(uint16_t address) const
             return static_cast<uint8_t>(regs.addressControl | ACR_UNUSED_MASK);
 
         default:
-            return dataBus ? dataBus->sample() : 0xFF;
+            return 0xFF;
     }
 }
 
@@ -258,7 +253,7 @@ void REU::writeIO(uint16_t address, uint8_t value)
     if (dmaInProgress)
         return;
 
-    const uint8_t reg = static_cast<uint8_t>(address & 0x0F);
+    const uint8_t reg = static_cast<uint8_t>(address & 0x1F);
 
     switch (reg)
     {
