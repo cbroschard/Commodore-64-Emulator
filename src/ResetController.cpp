@@ -12,6 +12,7 @@
 #include "CIA1.h"
 #include "CIA2.h"
 #include "CPU.h"
+#include "Drive/Drive.h"
 #include "IEC/IECBus.h"
 #include "Input/InputManager.h"
 #include "MediaManager.h"
@@ -210,7 +211,21 @@ void ResetController::coldReset()
 
     pla_.updateMemoryControlRegister(0x37);
 
+    // Reset attached IEC disk drives during a cold reset.
+    // Prevent previously uploaded fastloader code from
+    // continuing to execute after the host has reset.
+    for (const auto& [deviceNumber, peripheral] :
+         iecBus_.getRegisteredPeripherals())
+    {
+        if (peripheral)
+        {
+            if (Drive* drive = peripheral->asDrive())
+                drive->reset();
+        }
+    }
+
     iecBus_.reset();
+
     vic_.reset();
     cia1_.reset();
     cia2_.reset();
