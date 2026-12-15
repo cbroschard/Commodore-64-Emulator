@@ -133,6 +133,7 @@ class REU
         REUModel model;
 
         bool dmaInProgress;
+        uint8_t floatingBusValue;
 
         // Helpers
         uint8_t baseStatusForModel() const;
@@ -149,8 +150,10 @@ class REU
         void updateIRQStatus();
 
         void startTransfer();
-
         static const char* transferTypeName(uint8_t command);
+
+        uint8_t readREUMemory(uint32_t address) const;
+        void writeREUMemory(uint32_t address, uint8_t value);
 
         void restoreAutoloadRegisters();
         uint8_t bankRegisterMask() const;

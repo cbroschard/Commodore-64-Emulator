@@ -17,7 +17,8 @@ REU::REU() :
     dataBus(nullptr),
     irq(nullptr),
     model(REUModel::None),
-    dmaInProgress(false)
+    dmaInProgress(false),
+    floatingBusValue(0xFF)
 {
 
 }
@@ -50,6 +51,8 @@ void REU::saveState(StateWriter& wrtr) const
     wrtr.writeU16(shadowRegs.reuAddressLo);
     wrtr.writeU8(shadowRegs.reuBank);
     wrtr.writeU16(shadowRegs.transferLen);
+
+    wrtr.writeU8(floatingBusValue);
 
     wrtr.endChunk();
 }
@@ -87,6 +90,8 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
             if (!rdr.readU16(shadowRegs.reuAddressLo))  { rdr.exitChunkPayload(chunk); return false; }
             if (!rdr.readU8(shadowRegs.reuBank))        { rdr.exitChunkPayload(chunk); return false; }
             if (!rdr.readU16(shadowRegs.transferLen))   { rdr.exitChunkPayload(chunk); return false; }
+
+            if (!rdr.readU8(floatingBusValue))          { rdr.exitChunkPayload(chunk); return false; }
         }
         else
         {
@@ -95,6 +100,8 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
             shadowRegs.reuAddressLo = regs.reuAddressLo;
             shadowRegs.reuBank = regs.reuBank;
             shadowRegs.transferLen = regs.transferLen;
+
+            floatingBusValue = 0xFF;
         }
 
         // Post load validation
@@ -129,6 +136,7 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 void REU::reset()
 {
     dmaInProgress = false;
+    floatingBusValue = 0xFF;
 
     regs = REURegisters{};
     shadowRegs = REUShadowRegisters{};
@@ -379,7 +387,18 @@ uint32_t REU::maskedREUAddress() const
     if (ram.empty())
         return 0;
 
-    return reuAddress() % static_cast<uint32_t>(ram.size());
+    switch (model)
+    {
+        case REUModel::Commodore1700:
+            return reuAddress() & 0x1FFFFu;
+
+        case REUModel::Commodore1764:
+        case REUModel::Commodore1750:
+            return reuAddress() & 0x7FFFFu;
+
+        default:
+            return reuAddress() & static_cast<uint32_t>(ram.size() - 1);
+    }
 }
 
 uint32_t REU::transferLengthBytes() const
@@ -492,31 +511,38 @@ void REU::startTransfer()
         {
             case 0x00: // C64 -> REU
             {
-                ram[reuAddr] = bus->readForDMA(c64Addr);
+                const uint8_t value = bus->readForDMA(c64Addr);
+
+                writeREUMemory(reuAddr, value);
+                floatingBusValue = value;
+
                 break;
             }
 
             case 0x01: // REU -> C64
             {
-                const uint8_t value = ram[reuAddr];
+                const uint8_t value = readREUMemory(reuAddr);
+
+                floatingBusValue = value;
 
                 if (dataBus)
                     dataBus->drive(value, DataBusLatch::Driver::REU, cycle);
 
                 bus->writeForDMA(c64Addr, value);
+
                 break;
             }
 
             case 0x02: // Swap C64 <-> REU
             {
                 const uint8_t c64Value = bus->readForDMA(c64Addr);
-                const uint8_t reuValue = ram[reuAddr];
+                const uint8_t reuValue = readREUMemory(reuAddr);
 
                 if (dataBus)
                     dataBus->drive(reuValue, DataBusLatch::Driver::REU, cycle);
 
                 bus->writeForDMA(c64Addr, reuValue);
-                ram[reuAddr] = c64Value;
+                writeREUMemory(reuAddr, c64Value);
 
                 break;
             }
@@ -524,7 +550,7 @@ void REU::startTransfer()
             case 0x03: // Verify C64 against REU
             {
                 const uint8_t c64Value = bus->readForDMA(c64Addr);
-                const uint8_t reuValue = ram[reuAddr];
+                const uint8_t reuValue = readREUMemory(reuAddr);
 
                 if (c64Value != reuValue)
                     verifyFailed = true;
@@ -554,7 +580,7 @@ void REU::startTransfer()
         // if the final byte compares equal.
         const uint8_t c64Value = bus->readForDMA(regs.c64Address);
 
-        const uint8_t reuValue = ram[maskedREUAddress()];
+        const uint8_t reuValue = readREUMemory(maskedREUAddress());
 
         endOfBlock = (c64Value == reuValue);
     }
@@ -568,6 +594,11 @@ void REU::startTransfer()
     // The REC leaves the length register at $0001
     // following a completed transfer.
     regs.transferLen = static_cast<uint16_t>(remaining == 0 ? 1 : remaining);
+
+    // REU-to-C64 transfers leave the next prefetched
+    // REU memory byte on the internal data latch.
+    if (transferType == 0x01)
+        floatingBusValue = readREUMemory(maskedREUAddress());
 
     restoreAutoloadRegisters();
 
@@ -1144,6 +1175,23 @@ const char* REU::transferTypeName(uint8_t command)
         default:
             return "?";
     }
+}
+
+uint8_t REU::readREUMemory(uint32_t address) const
+{
+    if (address >= ram.size())
+        return floatingBusValue;
+
+    return ram[address];
+}
+
+void REU::writeREUMemory(uint32_t address, uint8_t value)
+{
+    // Ignore writes to addresses without physical DRAM.
+    if (address >= ram.size())
+        return;
+
+    ram[address] = value;
 }
 
 void REU::restoreAutoloadRegisters()
