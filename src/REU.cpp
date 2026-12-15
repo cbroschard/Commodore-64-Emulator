@@ -131,7 +131,17 @@ uint8_t REU::readIO(uint16_t address)
     switch (reg)
     {
         case 0x00: // Status Register $DF00
-            return driveREU(regs.status);
+        {
+            const uint8_t value = regs.status;
+
+            // Reading acknowledges the interrupt and clears
+            // the end-of-block and verify-error flags.
+            regs.status &= static_cast<uint8_t>(~SR_DYNAMIC_MASK);
+
+            updateIRQStatus();
+
+            return driveREU(value);
+        }
 
         case 0x01: // Command Register $DF01
             return driveREU(regs.command);
@@ -220,15 +230,7 @@ void REU::writeIO(uint16_t address, uint8_t value)
     {
         case 0x00: // Status Register $DF00
         {
-            regs.status &= static_cast<uint8_t>(
-                ~(value & (SR_IRQ_PENDING | SR_END_OF_BLOCK | SR_VERIFY_ERROR))
-            );
-
-            regs.status = static_cast<uint8_t>(
-                (regs.status & ~SR_SIZE_FLAG) | baseStatusForModel()
-            );
-
-            updateIRQStatus();
+            // Register is read-only
             break;
         }
 
