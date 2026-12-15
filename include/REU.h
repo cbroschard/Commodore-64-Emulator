@@ -45,6 +45,7 @@ class REU
         void writeIO(uint16_t addr, uint8_t value);
 
         inline bool isEnabled() const    { return model != REUModel::None && !ram.empty(); }
+        inline bool isDMAInProgress() const { return dmaInProgress; }
         inline REUModel getModel() const { return model; }
         void setModel(REUModel reuModel);
 

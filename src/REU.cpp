@@ -156,6 +156,11 @@ uint8_t REU::readIO(uint16_t address)
 {
     const uint64_t cycle = cpu ? cpu->getTotalCycles() : 0;
 
+    // The REU does not respond to its own I/O
+    // registers while performing DMA.
+    if (dmaInProgress)
+        return dataBus ? dataBus->sample(cycle) : 0xFF;
+
     auto driveREU = [&](uint8_t value) -> uint8_t
     {
         if (dataBus)
