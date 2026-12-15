@@ -27,7 +27,7 @@ REU::~REU() = default;
 void REU::saveState(StateWriter& wrtr) const
 {
     wrtr.beginChunk("REU0");
-    wrtr.writeU32(2); //version
+    wrtr.writeU32(1); //version
 
     // Dump registers
     wrtr.writeU8(regs.status);
@@ -46,8 +46,6 @@ void REU::saveState(StateWriter& wrtr) const
     // Dump RAM
     wrtr.writeVectorU8(ram);
 
-    wrtr.writeBool(dmaInProgress);
-
     wrtr.endChunk();
 }
 
@@ -59,7 +57,7 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         uint32_t ver = 0;
         if (!rdr.readU32(ver))                  { rdr.exitChunkPayload(chunk); return false; }
-        if (ver != 1 || ver !=2)                { rdr.exitChunkPayload(chunk); return false; }
+        if (ver != 1)                           { rdr.exitChunkPayload(chunk); return false; }
 
         // Load registers
         if (!rdr.readU8(regs.status))           { rdr.exitChunkPayload(chunk); return false; }
@@ -77,13 +75,6 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         // Load RAM
         if (!rdr.readVectorU8(ram))             { rdr.exitChunkPayload(chunk); return false; }
-
-        if (ver == 2)
-        {
-            if (!rdr.readBool(dmaInProgress))   { rdr.exitChunkPayload(chunk); return false; }
-        }
-        else
-            dmaInProgress = false;
 
         // Post load validation
         const std::size_t expectedBytes = bytesForREUModel(model);
