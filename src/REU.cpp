@@ -346,22 +346,18 @@ void REU::triggerFF00()
 
 uint8_t REU::baseStatusForModel() const
 {
-    constexpr uint8_t SR_VERSION = 0x01;
-
     switch (model)
     {
+        case REUModel::Commodore1764:
         case REUModel::Commodore1750:
         case REUModel::Custom1M:
         case REUModel::Custom2M:
         case REUModel::Custom4M:
         case REUModel::Custom8M:
         case REUModel::Custom16M:
-            return SR_SIZE_FLAG | SR_VERSION;
+            return SR_SIZE_FLAG;
 
         case REUModel::Commodore1700:
-        case REUModel::Commodore1764:
-            return SR_VERSION;
-
         case REUModel::None:
         default:
             return 0x00;
@@ -1144,4 +1140,26 @@ void REU::restoreAutoloadRegisters()
     regs.reuAddressLo = shadowRegs.reuAddressLo;
     regs.reuBank      = shadowRegs.reuBank;
     regs.transferLen  = shadowRegs.transferLen;
+}
+
+uint8_t REU::bankRegisterMask() const
+{
+    switch (model)
+    {
+        case REUModel::Commodore1700:
+        case REUModel::Commodore1764:
+        case REUModel::Commodore1750:
+            return RB_BANK_MASK_512K;
+
+        case REUModel::Custom1M:
+        case REUModel::Custom2M:
+        case REUModel::Custom4M:
+        case REUModel::Custom8M:
+        case REUModel::Custom16M:
+            return 0xFF;
+
+        case REUModel::None:
+        default:
+            return 0x00;
+    }
 }

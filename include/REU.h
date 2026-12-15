@@ -153,6 +153,7 @@ class REU
         static const char* transferTypeName(uint8_t command);
 
         void restoreAutoloadRegisters();
+        uint8_t bankRegisterMask() const;
 };
 
 #endif // REU_H
