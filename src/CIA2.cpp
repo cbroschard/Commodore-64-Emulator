@@ -729,14 +729,11 @@ void CIA2::recomputeIEC()
 
     auto released = [&](uint8_t mask) -> bool
     {
-        // Input means CIA is not driving the line.
-        if (!isPortAOutput(mask))
-            return true;
+        // CIA input pins are pulled high.
+        // IEC output drivers invert the effective pin level.
+        const bool pinHigh = !isPortAOutput(mask) || getPortALatchBit(mask);
 
-        // CIA2 IEC output bits are inverted:
-        // latch 0 = released/high
-        // latch 1 = pulled low/asserted
-        return !getPortALatchBit(mask);
+        return !pinHigh;
     };
 
     const bool atnReleased  = released(MASK_ATN_OUT);
@@ -787,10 +784,9 @@ CIA2::IECSnapshot CIA2::snapshotIEC() const
 
     auto released = [&](uint8_t mask) -> bool
     {
-        if (!isPortAOutput(mask))
-            return true;              // input = released
+        const bool pinHigh = !isPortAOutput(mask) || getPortALatchBit(mask);
 
-        return !getPortALatchBit(mask); // output 0 = released, output 1 = pull low
+        return !pinHigh;
     };
 
     s.atnOutReleased  = released(MASK_ATN_OUT);
