@@ -701,7 +701,7 @@ void IECBus::tick(uint64_t cyclesPassed)
                 continue;
 
             // Independent clock scheduling for the 1581.
-            if (drive->getDriveModel() == DriveModel::D1581)
+            if (drive->getDriveModel() == DriveModel::D1581 || drive->getDriveModel() == DriveModel::D1541)
             {
                 double& accumulator = driveCycleAccumulators[peripheral];
                 accumulator += drive->clockHz() / hostCpuHz;
