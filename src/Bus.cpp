@@ -442,7 +442,7 @@ uint8_t Bus::readIO(uint16_t address)
         if (turbo232 && turbo232->handlesAddress(address))
             return turbo232->read(address);
 
-        if (reu && reu->isEnabled() && address >= 0xDF00 && address <= 0xDF0A)
+        if (reu && reu->isEnabled() && address >= IO2_START && address <= IO2_END)
             return reu->readIO(address);
 
         if (cart && cartridgeAttached)
@@ -562,7 +562,7 @@ void Bus::writeIO(uint16_t address, uint8_t value)
         }
 
         if (reu && reu->isEnabled() &&
-            address >= 0xDF00 && address <= 0xDF0A)
+            address >= IO2_START && address <= IO2_END)
         {
             reu->writeIO(address, value);
             return;
@@ -1025,7 +1025,7 @@ uint8_t Bus::peekIO(uint16_t address) const
         if (turbo232 && turbo232->handlesAddress(address))
             return turbo232->peek(address);
 
-        if (reu && reu->isEnabled() && address >= 0xDF00 && address <= 0xDF0A)
+        if (reu && reu->isEnabled() && address >= IO2_START && address <= IO2_END)
             return reu->peekIO(address);
 
         if (cart && cartridgeAttached)
