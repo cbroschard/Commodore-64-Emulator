@@ -62,13 +62,10 @@ uint8_t RGCDMapper::read(uint16_t address)
 
 void RGCDMapper::write(uint16_t address, uint8_t value)
 {
-    if (!cart)
+    if (!cart || !isIO1(address))
         return;
 
-    if (!isIO1(address))
-        return;
-
-    // Once disabled, only reset may enable the cartridge again.
+    // Once disabled, only reset may enable the cartridge.
     if (disabled)
         return;
 
@@ -78,17 +75,14 @@ void RGCDMapper::write(uint16_t address, uint8_t value)
 
         cart->setGameLine(true);
         cart->setExROMLine(true);
+
         return;
     }
 
-    const uint8_t requestedBank =
-        static_cast<uint8_t>(value & 0x07);
+    const uint8_t requestedBank = static_cast<uint8_t>(value & 0x07);
 
     if (!loadIntoMemory(requestedBank))
         return;
-
-    // Preserve the logical register value, not the physical CHIP bank.
-    rgcdBank = requestedBank;
 
     cart->setGameLine(true);
     cart->setExROMLine(false);
@@ -100,6 +94,7 @@ bool RGCDMapper::loadIntoMemory(uint8_t bank)
         return false;
 
     const uint8_t logicalBank = static_cast<uint8_t>(bank & 0x07);
+
     const uint8_t physicalBank = resolvePhysicalBank(logicalBank);
 
     for (const auto& section : cart->getChipSections())
@@ -107,7 +102,7 @@ bool RGCDMapper::loadIntoMemory(uint8_t bank)
         if (section.bankNumber != physicalBank)
             continue;
 
-        if (section.loadAddress != 0x8000)
+        if (section.loadAddress != CART_LO_START && section.loadAddress != CART_HI_START)
             continue;
 
         if (section.data.size() != 0x2000)
@@ -117,6 +112,9 @@ bool RGCDMapper::loadIntoMemory(uint8_t bank)
 
         for (size_t i = 0; i < 0x2000; ++i)
             cart->writeCartridge(static_cast<uint16_t>(i), section.data[i], cartLocation::LO);
+
+        // Preserve the logical register bank.
+        rgcdBank = logicalBank;
 
         return true;
     }
@@ -136,18 +134,13 @@ bool RGCDMapper::applyMappingAfterLoad()
     if (!cart)
         return false;
 
-    if (disabled)
-    {
-        cart->setGameLine(true);
-        cart->setExROMLine(true);
-        return true;
-    }
-
+    // Restore the selected ROM bank even when disabled.
     if (!loadIntoMemory(rgcdBank))
         return false;
 
     cart->setGameLine(true);
-    cart->setExROMLine(false);
+    cart->setExROMLine(disabled);
+
     return true;
 }
 
@@ -178,15 +171,22 @@ uint8_t RGCDMapper::resolvePhysicalBank(uint8_t requestedBank) const
     if (!isHuckyRevision())
         return requestedBank;
 
-    const uint16_t count = cart->getNumberOfBanks();
+    uint8_t highestBank = 0;
 
-    if (count == 0)
-        return 0;
+    for (const auto& section : cart->getChipSections())
+    {
+        if (section.loadAddress != CART_LO_START && section.loadAddress != CART_HI_START)
+            continue;
 
-    const uint8_t bankCount = static_cast<uint8_t>(std::min<uint16_t>(count, 8));
-    const uint8_t logicalBank = static_cast<uint8_t>(requestedBank % bankCount);
+        if (section.data.size() != 0x2000 || section.bankNumber > 7)
+            continue;
 
-    return static_cast<uint8_t>(bankCount - 1 - logicalBank);
+        if (section.bankNumber > highestBank)
+            highestBank = static_cast<uint8_t>(section.bankNumber);
+    }
+
+    // Hucky hardware uses inverted bank selection.
+    return static_cast<uint8_t>((requestedBank ^ 0x07) & highestBank);
 }
 
 bool RGCDMapper::readDrivesBus(uint16_t address) const
