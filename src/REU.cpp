@@ -122,6 +122,7 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         );
 
         dmaInProgress = false;
+        dmaState = DMATransferState{};
 
         updateIRQStatus();
 
@@ -137,6 +138,7 @@ void REU::reset()
 {
     dmaInProgress = false;
     floatingBusValue = 0xFF;
+    dmaState = DMATransferState{};
 
     regs = REURegisters{};
     shadowRegs = REUShadowRegisters{};
@@ -497,22 +499,16 @@ void REU::startTransfer()
     regs.command &= static_cast<uint8_t>(~CR_EXECUTE);
     regs.command |= CR_IMMEDIATE;
 
+    initializeDMAState();
+
     const uint64_t cycle = cpu ? cpu->getTotalCycles() : 0;
 
-    const uint8_t transferType =
-        regs.command & CR_TRANSFER_MASK;
-
-    uint32_t remaining = transferLengthBytes();
-
-    bool verifyFailed = false;
-    bool endOfBlock = false;
-
-    while (remaining > 0)
+    while (dmaState.remaining > 0)
     {
         const uint16_t c64Addr = regs.c64Address;
         const uint32_t reuAddr = maskedREUAddress();
 
-        switch (transferType)
+        switch (dmaState.transferType)
         {
             case 0x00: // C64 -> REU
             {
@@ -540,14 +536,15 @@ void REU::startTransfer()
 
             case 0x02: // Swap C64 <-> REU
             {
-                const uint8_t c64Value = bus->readForDMA(c64Addr);
-                const uint8_t reuValue = readREUMemory(reuAddr);
+                dmaState.c64Value = bus->readForDMA(c64Addr);
+                dmaState.reuValue = readREUMemory(reuAddr);
 
                 if (dataBus)
-                    dataBus->drive(reuValue, DataBusLatch::Driver::REU, cycle);
+                    dataBus->drive(dmaState.reuValue, DataBusLatch::Driver::REU, cycle);
 
-                bus->writeForDMA(c64Addr, reuValue);
-                writeREUMemory(reuAddr, c64Value);
+                bus->writeForDMA(c64Addr, dmaState.reuValue);
+
+                writeREUMemory(reuAddr, dmaState.c64Value);
 
                 break;
             }
@@ -558,7 +555,7 @@ void REU::startTransfer()
                 const uint8_t reuValue = readREUMemory(reuAddr);
 
                 if (c64Value != reuValue)
-                    verifyFailed = true;
+                    dmaState.verifyFailed = true;
 
                 break;
             }
@@ -570,42 +567,50 @@ void REU::startTransfer()
         if (shouldIncrementREUAddress())
             incrementREUAddress();
 
-        --remaining;
+        --dmaState.remaining;
 
-        if (verifyFailed)
+        if (dmaState.verifyFailed)
             break;
     }
 
-    if (remaining == 0)
-        endOfBlock = true;
-    else if (verifyFailed && remaining == 1)
+    if (dmaState.remaining == 0)
+        dmaState.endOfBlock = true;
+    else if (dmaState.verifyFailed && dmaState.remaining == 1)
     {
-        // Hardware edge case: a failure on the
-        // next-to-last byte can still signal EOB
-        // if the final byte compares equal.
         const uint8_t c64Value = bus->readForDMA(regs.c64Address);
-
         const uint8_t reuValue = readREUMemory(maskedREUAddress());
 
-        endOfBlock = (c64Value == reuValue);
+        dmaState.endOfBlock = (c64Value == reuValue);
     }
 
-    if (verifyFailed)
+    finishTransfer();
+}
+
+void REU::initializeDMAState()
+{
+    dmaState = DMATransferState{};
+    dmaState.phase = DMAPhase::Transfer;
+    dmaState.transferType = regs.command & CR_TRANSFER_MASK;
+    dmaState.remaining = transferLengthBytes();
+}
+
+void REU::finishTransfer()
+{
+    if (dmaState.verifyFailed)
         regs.status |= SR_VERIFY_ERROR;
 
-    if (endOfBlock)
+    if (dmaState.endOfBlock)
         regs.status |= SR_END_OF_BLOCK;
 
-    // The REC leaves the length register at $0001
-    // following a completed transfer.
-    regs.transferLen = static_cast<uint16_t>(remaining == 0 ? 1 : remaining);
+    regs.transferLen = static_cast<uint16_t>(dmaState.remaining == 0 ? 1 : dmaState.remaining);
 
-    // REU-to-C64 transfers leave the next prefetched
-    // REU memory byte on the internal data latch.
-    if (transferType == 0x01)
+    // Preserve the REU-to-C64 prefetch behavior.
+    if (dmaState.transferType == 0x01)
         floatingBusValue = readREUMemory(maskedREUAddress());
 
     restoreAutoloadRegisters();
+
+    dmaState.phase = DMAPhase::Idle;
 
     updateIRQStatus();
 }

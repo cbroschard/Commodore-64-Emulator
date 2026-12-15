@@ -136,6 +136,32 @@ class REU
         bool dmaInProgress;
         uint8_t floatingBusValue;
 
+        enum class DMAPhase : uint8_t
+        {
+            Idle,
+            Requested,
+            Transfer,
+            SwapWrite,
+            VerifyExtraCycle
+        };
+
+        struct DMATransferState
+        {
+            DMAPhase phase = DMAPhase::Idle;
+
+            uint8_t transferType = 0;
+            uint32_t remaining = 0;
+
+            bool verifyFailed = false;
+            bool endOfBlock = false;
+
+            // Temporary storage for two-cycle swap operations.
+            uint8_t c64Value = 0;
+            uint8_t reuValue = 0;
+        };
+
+        DMATransferState dmaState;
+
         // Helpers
         uint8_t baseStatusForModel() const;
 
@@ -151,6 +177,8 @@ class REU
         void updateIRQStatus();
 
         void startTransfer();
+        void initializeDMAState();
+        void finishTransfer();
         static const char* transferTypeName(uint8_t command);
 
         uint8_t readREUMemory(uint32_t address) const;
