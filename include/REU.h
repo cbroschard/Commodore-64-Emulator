@@ -40,6 +40,8 @@ class REU
 
         void reset();
 
+        void tickDMA();
+
         uint8_t readIO(uint16_t addr);
         uint8_t peekIO(uint16_t address) const;
         void writeIO(uint16_t addr, uint8_t value);
@@ -180,6 +182,8 @@ class REU
         void initializeDMAState();
         void finishTransfer();
         static const char* transferTypeName(uint8_t command);
+
+        void completeDMAByte();
 
         uint8_t readREUMemory(uint32_t address) const;
         void writeREUMemory(uint32_t address, uint8_t value);

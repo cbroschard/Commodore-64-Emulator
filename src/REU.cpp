@@ -154,6 +154,111 @@ void REU::reset()
     updateIRQStatus();
 }
 
+void REU::tickDMA()
+{
+    if (!isEnabled() || !bus || !dmaInProgress)
+        return;
+
+    const uint64_t cycle = cpu ? cpu->getTotalCycles() : 0;
+
+    switch (dmaState.phase)
+    {
+        case DMAPhase::Idle:
+        case DMAPhase::Requested:
+            return;
+
+        case DMAPhase::Transfer:
+        {
+            const uint16_t c64Addr = regs.c64Address;
+            const uint32_t reuAddr = maskedREUAddress();
+
+            switch (dmaState.transferType)
+            {
+                case 0x00: // C64 -> REU
+                {
+                    const uint8_t value = bus->readForDMA(c64Addr);
+
+                    writeREUMemory(reuAddr, value);
+
+                    floatingBusValue = value;
+
+                    completeDMAByte();
+                    break;
+                }
+
+                case 0x01: // REU -> C64
+                {
+                    const uint8_t value = readREUMemory(reuAddr);
+
+                    floatingBusValue = value;
+
+                    if (dataBus)
+                        dataBus->drive(value, DataBusLatch::Driver::REU, cycle);
+
+                    bus->writeForDMA(c64Addr, value);
+
+                    completeDMAByte();
+                    break;
+                }
+
+                case 0x02: // Swap - first cycle
+                {
+                    dmaState.c64Value = bus->readForDMA(c64Addr);
+                    dmaState.reuValue = readREUMemory(reuAddr);
+                    dmaState.phase = DMAPhase::SwapWrite;
+
+                    break;
+                }
+
+                case 0x03: // Verify
+                {
+                    const uint8_t c64Value = bus->readForDMA(c64Addr);
+                    const uint8_t reuValue = readREUMemory(reuAddr);
+
+                    if (c64Value != reuValue)
+                        dmaState.verifyFailed = true;
+
+                    completeDMAByte();
+                    break;
+                }
+            }
+
+            break;
+        }
+
+        case DMAPhase::SwapWrite:
+        {
+            const uint16_t c64Addr = regs.c64Address;
+            const uint32_t reuAddr = maskedREUAddress();
+
+            if (dataBus)
+                dataBus->drive(dmaState.reuValue, DataBusLatch::Driver::REU, cycle);
+
+            bus->writeForDMA(c64Addr, dmaState.reuValue);
+
+            writeREUMemory(reuAddr, dmaState.c64Value);
+
+            completeDMAByte();
+            break;
+        }
+
+        case DMAPhase::VerifyExtraCycle:
+        {
+            // Special REC behavior when verification
+            // fails on the next-to-last byte.
+            if (dmaState.remaining == 1)
+            {
+                const uint8_t c64Value = bus->readForDMA(regs.c64Address);
+                const uint8_t reuValue = readREUMemory(maskedREUAddress());
+                dmaState.endOfBlock = (c64Value == reuValue);
+            }
+
+            finishTransfer();
+            break;
+        }
+    }
+}
+
 uint8_t REU::readIO(uint16_t address)
 {
     const uint64_t cycle = cpu ? cpu->getTotalCycles() : 0;
@@ -501,89 +606,11 @@ void REU::startTransfer()
 
     initializeDMAState();
 
-    const uint64_t cycle = cpu ? cpu->getTotalCycles() : 0;
-
-    while (dmaState.remaining > 0)
-    {
-        const uint16_t c64Addr = regs.c64Address;
-        const uint32_t reuAddr = maskedREUAddress();
-
-        switch (dmaState.transferType)
-        {
-            case 0x00: // C64 -> REU
-            {
-                const uint8_t value = bus->readForDMA(c64Addr);
-
-                writeREUMemory(reuAddr, value);
-                floatingBusValue = value;
-
-                break;
-            }
-
-            case 0x01: // REU -> C64
-            {
-                const uint8_t value = readREUMemory(reuAddr);
-
-                floatingBusValue = value;
-
-                if (dataBus)
-                    dataBus->drive(value, DataBusLatch::Driver::REU, cycle);
-
-                bus->writeForDMA(c64Addr, value);
-
-                break;
-            }
-
-            case 0x02: // Swap C64 <-> REU
-            {
-                dmaState.c64Value = bus->readForDMA(c64Addr);
-                dmaState.reuValue = readREUMemory(reuAddr);
-
-                if (dataBus)
-                    dataBus->drive(dmaState.reuValue, DataBusLatch::Driver::REU, cycle);
-
-                bus->writeForDMA(c64Addr, dmaState.reuValue);
-
-                writeREUMemory(reuAddr, dmaState.c64Value);
-
-                break;
-            }
-
-            case 0x03: // Verify C64 against REU
-            {
-                const uint8_t c64Value = bus->readForDMA(c64Addr);
-                const uint8_t reuValue = readREUMemory(reuAddr);
-
-                if (c64Value != reuValue)
-                    dmaState.verifyFailed = true;
-
-                break;
-            }
-        }
-
-        if (shouldIncrementC64Address())
-            regs.c64Address = static_cast<uint16_t>(regs.c64Address + 1);
-
-        if (shouldIncrementREUAddress())
-            incrementREUAddress();
-
-        --dmaState.remaining;
-
-        if (dmaState.verifyFailed)
-            break;
-    }
-
-    if (dmaState.remaining == 0)
-        dmaState.endOfBlock = true;
-    else if (dmaState.verifyFailed && dmaState.remaining == 1)
-    {
-        const uint8_t c64Value = bus->readForDMA(regs.c64Address);
-        const uint8_t reuValue = readREUMemory(maskedREUAddress());
-
-        dmaState.endOfBlock = (c64Value == reuValue);
-    }
-
-    finishTransfer();
+    // Temporary synchronous execution wrapper.
+    // This will be removed when DMA is integrated
+    // into Computer::tickCycle().
+    while (dmaState.phase != DMAPhase::Idle)
+        tickDMA();
 }
 
 void REU::initializeDMAState()
@@ -1185,6 +1212,35 @@ const char* REU::transferTypeName(uint8_t command)
         default:
             return "?";
     }
+}
+
+void REU::completeDMAByte()
+{
+    if (shouldIncrementC64Address())
+        regs.c64Address = static_cast<uint16_t>(regs.c64Address + 1);
+
+    if (shouldIncrementREUAddress())
+        incrementREUAddress();
+
+    --dmaState.remaining;
+
+    // Transfer completed.
+    if (dmaState.remaining == 0)
+    {
+        dmaState.endOfBlock = true;
+        finishTransfer();
+        return;
+    }
+
+    // Verify failed before the final byte.
+    if (dmaState.verifyFailed)
+    {
+        dmaState.phase = DMAPhase::VerifyExtraCycle;
+        return;
+    }
+
+    // Continue processing the next byte.
+    dmaState.phase = DMAPhase::Transfer;
 }
 
 uint8_t REU::readREUMemory(uint32_t address) const
