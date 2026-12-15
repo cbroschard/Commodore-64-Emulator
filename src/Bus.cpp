@@ -689,12 +689,15 @@ uint8_t Bus::readForDMA(uint16_t address)
         return finishDMARead(value);
     };
 
-    // 6510 internal port.
-    if (address == 0x0000)
-        return driveMemory(cpu6510Port->readDDR());
+    // External DMA accesses physical RAM beneath
+    // the 6510 internal processor port registers.
+    if (address <= 0x0001)
+    {
+        if (!mem)
+            return sampleOpenBus();
 
-    if (address == 0x0001)
-        return driveMemory(cpu6510Port->readPort());
+        return driveMemory(mem->readRAM(address));
+    }
 
     // Mapper gets first opportunity just as with normal CPU reads.
     // Cartridge::read() handles its own DataBusLatch behavior.
@@ -791,17 +794,13 @@ uint8_t Bus::readForDMA(uint16_t address)
 
 void Bus::writeForDMA(uint16_t address, uint8_t value)
 {
-    if (address == 0x0000)
+    // External DMA writes to physical RAM beneath
+    // the 6510 internal processor port registers.
+    if (address <= 0x0001)
     {
-        if (cpu6510Port)
-            cpu6510Port->writeDDR(value);
-        return;
-    }
+        if (mem)
+            mem->writeRAM(address, value);
 
-    if (address == 0x0001)
-    {
-        if (cpu6510Port)
-            cpu6510Port->writePort(value);
         return;
     }
 
