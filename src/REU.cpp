@@ -16,7 +16,8 @@ REU::REU() :
     cpu(nullptr),
     dataBus(nullptr),
     irq(nullptr),
-    model(REUModel::None)
+    model(REUModel::None),
+    dmaInProgress(false)
 {
 
 }
@@ -26,7 +27,7 @@ REU::~REU() = default;
 void REU::saveState(StateWriter& wrtr) const
 {
     wrtr.beginChunk("REU0");
-    wrtr.writeU32(1); //version
+    wrtr.writeU32(2); //version
 
     // Dump registers
     wrtr.writeU8(regs.status);
@@ -45,6 +46,8 @@ void REU::saveState(StateWriter& wrtr) const
     // Dump RAM
     wrtr.writeVectorU8(ram);
 
+    wrtr.writeBool(dmaInProgress);
+
     wrtr.endChunk();
 }
 
@@ -56,7 +59,7 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         uint32_t ver = 0;
         if (!rdr.readU32(ver))                  { rdr.exitChunkPayload(chunk); return false; }
-        if (ver != 1)                           { rdr.exitChunkPayload(chunk); return false; }
+        if (ver != 1 || ver !=2)                { rdr.exitChunkPayload(chunk); return false; }
 
         // Load registers
         if (!rdr.readU8(regs.status))           { rdr.exitChunkPayload(chunk); return false; }
@@ -74,6 +77,13 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         // Load RAM
         if (!rdr.readVectorU8(ram))             { rdr.exitChunkPayload(chunk); return false; }
+
+        if (ver == 2)
+        {
+            if (!rdr.readBool(dmaInProgress))   { rdr.exitChunkPayload(chunk); return false; }
+        }
+        else
+            dmaInProgress = false;
 
         // Post load validation
         const std::size_t expectedBytes = bytesForREUModel(model);
@@ -224,6 +234,9 @@ uint8_t REU::peekIO(uint16_t address) const
 
 void REU::writeIO(uint16_t address, uint8_t value)
 {
+    if (dmaInProgress)
+        return;
+
     const uint8_t reg = static_cast<uint8_t>(address & 0x0F);
 
     switch (reg)
@@ -402,8 +415,27 @@ void REU::updateIRQStatus()
 
 void REU::startTransfer()
 {
-    if (!isEnabled() || !bus)
+    if (!isEnabled() || !bus || dmaInProgress)
         return;
+
+    // Automatically release the DMA guard when
+    // the function exits, including early returns.
+    struct DMAGuard
+    {
+        bool& active;
+
+        explicit DMAGuard(bool& flag) : active(flag)
+        {
+            active = true;
+        }
+
+        ~DMAGuard()
+        {
+            active = false;
+        }
+    };
+
+    DMAGuard guard(dmaInProgress);
 
     const uint64_t cycle = cpu ? cpu->getTotalCycles() : 0;
 

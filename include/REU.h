@@ -116,8 +116,9 @@ class REU
         };
 
         REURegisters regs;
-
         REUModel model;
+
+        bool dmaInProgress;
 
         // Helpers
         uint8_t baseStatusForModel() const;
