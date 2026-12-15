@@ -54,6 +54,16 @@ void REU::saveState(StateWriter& wrtr) const
 
     wrtr.writeU8(floatingBusValue);
 
+    wrtr.writeU8(static_cast<uint8_t>(dmaState.phase));
+    wrtr.writeU8(dmaState.transferType);
+    wrtr.writeU32(dmaState.remaining);
+
+    wrtr.writeBool(dmaState.verifyFailed);
+    wrtr.writeBool(dmaState.endOfBlock);
+
+    wrtr.writeU8(dmaState.c64Value);
+    wrtr.writeU8(dmaState.reuValue);
+
     wrtr.endChunk();
 }
 
@@ -92,6 +102,30 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
             if (!rdr.readU16(shadowRegs.transferLen))   { rdr.exitChunkPayload(chunk); return false; }
 
             if (!rdr.readU8(floatingBusValue))          { rdr.exitChunkPayload(chunk); return false; }
+
+            uint8_t phase = 0;
+
+            if (!rdr.readU8(phase))                     { rdr.exitChunkPayload(chunk); return false; }
+
+            if (phase > static_cast<uint8_t>(DMAPhase::VerifyExtraCycle))   { rdr.exitChunkPayload(chunk); return false; }
+
+            dmaState.phase = static_cast<DMAPhase>(phase);
+
+            if (!rdr.readU8(dmaState.transferType))     { rdr.exitChunkPayload(chunk); return false; }
+            if (!rdr.readU32(dmaState.remaining))       { rdr.exitChunkPayload(chunk); return false; }
+            if (!rdr.readBool(dmaState.verifyFailed))   { rdr.exitChunkPayload(chunk); return false; }
+            if (!rdr.readBool(dmaState.endOfBlock))     { rdr.exitChunkPayload(chunk); return false; }
+            if (!rdr.readU8(dmaState.c64Value))         { rdr.exitChunkPayload(chunk); return false; }
+            if (!rdr.readU8(dmaState.reuValue))         { rdr.exitChunkPayload(chunk); return false; }
+
+            // Validate the restored DMA state.
+            if (dmaState.transferType > 3 || dmaState.remaining > 0x10000u || (dmaState.phase != DMAPhase::Idle &&
+                 dmaState.remaining == 0) || (dmaState.phase == DMAPhase::SwapWrite && dmaState.transferType != 0x02) ||
+                (dmaState.phase == DMAPhase::VerifyExtraCycle && dmaState.transferType != 0x03))
+            {
+                rdr.exitChunkPayload(chunk);
+                return false;
+            }
         }
         else
         {
@@ -102,6 +136,8 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
             shadowRegs.transferLen = regs.transferLen;
 
             floatingBusValue = 0xFF;
+
+            dmaState = DMATransferState{};
         }
 
         // Post load validation
@@ -117,12 +153,12 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
             ram.resize(expectedBytes, 0x00);
         }
 
-        regs.status = static_cast<uint8_t>(
-            (regs.status & ~SR_SIZE_FLAG) | baseStatusForModel()
-        );
+        regs.status = static_cast<uint8_t>((regs.status & ~SR_SIZE_FLAG) | baseStatusForModel());
 
-        dmaInProgress = false;
-        dmaState = DMATransferState{};
+        if (!isEnabled())
+            dmaState = DMATransferState{};
+
+        dmaInProgress = dmaState.phase != DMAPhase::Idle;
 
         updateIRQStatus();
 
@@ -164,8 +200,13 @@ void REU::tickDMA()
     switch (dmaState.phase)
     {
         case DMAPhase::Idle:
-        case DMAPhase::Requested:
             return;
+
+        case DMAPhase::Requested:
+            // The machine scheduler has granted a DMA cycle.
+            dmaState.phase = DMAPhase::Transfer;
+
+            [[fallthrough]];
 
         case DMAPhase::Transfer:
         {
@@ -583,34 +624,17 @@ void REU::startTransfer()
     if (!isEnabled() || !bus || dmaInProgress)
         return;
 
-    struct DMAGuard
-    {
-        bool& active;
-
-        explicit DMAGuard(bool& flag) : active(flag)
-        {
-            active = true;
-        }
-
-        ~DMAGuard()
-        {
-            active = false;
-        }
-    };
-
-    DMAGuard guard(dmaInProgress);
-
     // Consume the execute request.
     regs.command &= static_cast<uint8_t>(~CR_EXECUTE);
     regs.command |= CR_IMMEDIATE;
 
+    // Initialize the persistent transfer state.
     initializeDMAState();
 
-    // Temporary synchronous execution wrapper.
-    // This will be removed when DMA is integrated
-    // into Computer::tickCycle().
-    while (dmaState.phase != DMAPhase::Idle)
-        tickDMA();
+    // Request ownership of the system bus.
+    dmaState.phase = DMAPhase::Requested;
+
+    dmaInProgress = true;
 }
 
 void REU::initializeDMAState()
@@ -638,6 +662,9 @@ void REU::finishTransfer()
     restoreAutoloadRegisters();
 
     dmaState.phase = DMAPhase::Idle;
+
+    // Release ownership of the system bus.
+    dmaInProgress = false;
 
     updateIRQStatus();
 }
@@ -1054,12 +1081,26 @@ std::string REU::selfTest()
         return out.str();
     }
 
+    if (dmaInProgress)
+    {
+        out << "\nResult: FAIL - DMA transfer already active\n";
+        return out.str();
+    }
+
     // Save current REU register state so the test does not leave the monitor dirty.
     const REURegisters savedRegs = regs;
 
     // Safe scratch locations.
     constexpr uint16_t C64_BASE = 0x2000;
     constexpr uint32_t REU_BASE = 0x000100;
+
+    const uint8_t savedFloatingBusValue = floatingBusValue;
+    const DMATransferState savedDMAState = dmaState;
+
+    uint8_t savedREU[0x40] = {};
+
+    for (uint32_t i = 0; i < 0x40; ++i)
+        savedREU[i] = ram[REU_BASE + i];
 
     // Save original C64 RAM bytes used by the test.
     uint8_t savedC64[16] = {};
@@ -1072,21 +1113,40 @@ std::string REU::selfTest()
             bus->writeForDMA(static_cast<uint16_t>(C64_BASE + i), savedC64[i]);
 
         regs = savedRegs;
+
+        for (uint32_t i = 0; i < 0x40; ++i)
+            ram[REU_BASE + i] = savedREU[i];
+
+        floatingBusValue = savedFloatingBusValue;
+        dmaState = savedDMAState;
+        dmaInProgress = false;
+
         updateIRQStatus();
     };
 
-    auto setupTransfer = [&](uint16_t c64Addr,
-                             uint32_t reuAddr,
-                             uint16_t length,
-                             uint8_t command)
+    auto setupTransfer = [&](uint16_t c64Addr, uint32_t reuAddr, uint16_t length, uint8_t command)
     {
         regs.c64Address = c64Addr;
+
         regs.reuAddressLo = static_cast<uint16_t>(reuAddr & 0xFFFFu);
-        regs.reuBank = static_cast<uint8_t>((reuAddr >> 16) & 0xFFu);
+
+        regs.reuBank = static_cast<uint8_t>((reuAddr >> 16) & bankRegisterMask());
+
         regs.transferLen = length;
         regs.addressControl = 0x00;
         regs.command = command;
+
+        // Isolate status flags between diagnostic tests.
+        regs.status &= static_cast<uint8_t>(~SR_DYNAMIC_MASK);
+
+        updateIRQStatus();
+
         startTransfer();
+
+        // The monitor is paused, so execute diagnostic
+        // DMA cycles directly.
+        while (dmaInProgress)
+            tickDMA();
     };
 
     // ------------------------------------------------------------

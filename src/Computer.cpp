@@ -662,12 +662,27 @@ void Computer::tickCycle()
     // Update phase for tracing.
     components_.vic->setBusPhase(VicBusPhase::Phi2);
 
-    // Execute the CPU cycle.
+    // Execute the CPU or REU DMA cycle.
     profile(ProfileComponent::CPU, [&]()
     {
-        components_.cpu->setRDY(components_.vic->getBA());
-        components_.cpu->setAEC(components_.vic->getAEC());
-        components_.cpu->tick();
+        const bool ba = components_.vic->getBA();
+        const bool aec = components_.vic->getAEC();
+
+        components_.cpu->setRDY(ba);
+        components_.cpu->setAEC(aec);
+
+        if (components_.reu && components_.reu->isEnabled() && components_.reu->isDMAInProgress())
+        {
+            // Only execute DMA when the VIC-II permits
+            // access to the system bus.
+            if (ba && aec)
+                components_.reu->tickDMA();
+
+            // Advance time without executing the CPU.
+            components_.cpu->tickDMAStall();
+        }
+        else
+            components_.cpu->tick();
     });
 
     // Execute the second VIC-II half-cycle.
