@@ -1461,6 +1461,22 @@ void CPU::tick()
     totalCycles++;
 }
 
+void CPU::tickDMAStall()
+{
+    // Continue monitoring the NMI line while DMA
+    // owns the system bus.
+    if (nmiSourceLine)
+        setNMILine(nmiSourceLine->isNMIActive());
+
+    // The CPU is not performing a bus transaction.
+    busCycleActive = false;
+    currentBusCycle = {};
+
+    // Advance the system cycle counter without
+    // executing CPU instructions or micro-operations.
+    ++totalCycles;
+}
+
 uint32_t CPU::getElapsedCycles()
 {
     const uint32_t elapsed = totalCycles - lastCycleCount;

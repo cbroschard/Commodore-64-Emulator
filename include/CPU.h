@@ -81,6 +81,7 @@ class CPU
 
         // Tick functionality
         void tick();
+        void tickDMAStall();
         uint32_t getElapsedCycles();
 
         // Access for IRQ handling
