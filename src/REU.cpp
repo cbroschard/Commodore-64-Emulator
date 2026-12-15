@@ -400,11 +400,22 @@ bool REU::shouldIncrementREUAddress() const
 
 void REU::incrementREUAddress()
 {
-    uint32_t addr = reuAddress();
-    addr = (addr + 1) & 0xFFFFFFu;
+    const uint32_t address = reuAddress();
 
-    regs.reuAddressLo = static_cast<uint16_t>(addr & 0xFFFFu);
-    regs.reuBank      = static_cast<uint8_t>((addr >> 16) & 0xFFu);
+    // Preserve the external bank latch on expanded REUs.
+    const uint32_t upperBank = address & 0xF80000u;
+
+    // The REC controls the lower 19 address bits.
+    uint32_t nextAddress = (address & 0x7FFFFu) + 1;
+
+    // Apply the model-specific counter boundary.
+    if (nextAddress == addressWrapBoundary())
+        nextAddress = 0;
+
+    const uint32_t newAddress = upperBank | nextAddress;
+
+    regs.reuAddressLo = static_cast<uint16_t>(newAddress & 0xFFFFu);
+    regs.reuBank = static_cast<uint8_t>((newAddress >> 16) & bankRegisterMask());
 }
 
 void REU::updateIRQStatus()
@@ -1165,5 +1176,17 @@ uint8_t REU::bankRegisterMask() const
         case REUModel::None:
         default:
             return 0x00;
+    }
+}
+
+uint32_t REU::addressWrapBoundary() const
+{
+    switch (model)
+    {
+        case REUModel::Commodore1700:
+            return 0x20000u; // 128 KB
+
+        default:
+            return 0x80000u; // 512 KB
     }
 }

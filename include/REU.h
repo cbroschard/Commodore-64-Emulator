@@ -154,6 +154,7 @@ class REU
 
         void restoreAutoloadRegisters();
         uint8_t bankRegisterMask() const;
+        uint32_t addressWrapBoundary() const;
 };
 
 #endif // REU_H
