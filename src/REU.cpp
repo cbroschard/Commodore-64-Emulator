@@ -27,7 +27,7 @@ REU::~REU() = default;
 void REU::saveState(StateWriter& wrtr) const
 {
     wrtr.beginChunk("REU0");
-    wrtr.writeU32(1); //version
+    wrtr.writeU32(2); //version
 
     // Dump registers
     wrtr.writeU8(regs.status);
@@ -46,6 +46,11 @@ void REU::saveState(StateWriter& wrtr) const
     // Dump RAM
     wrtr.writeVectorU8(ram);
 
+    wrtr.writeU16(shadowRegs.c64Address);
+    wrtr.writeU16(shadowRegs.reuAddressLo);
+    wrtr.writeU8(shadowRegs.reuBank);
+    wrtr.writeU16(shadowRegs.transferLen);
+
     wrtr.endChunk();
 }
 
@@ -57,7 +62,7 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         uint32_t ver = 0;
         if (!rdr.readU32(ver))                  { rdr.exitChunkPayload(chunk); return false; }
-        if (ver != 1)                           { rdr.exitChunkPayload(chunk); return false; }
+        if (ver != 1 && ver != 2)               { rdr.exitChunkPayload(chunk); return false; }
 
         // Load registers
         if (!rdr.readU8(regs.status))           { rdr.exitChunkPayload(chunk); return false; }
@@ -75,6 +80,22 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         // Load RAM
         if (!rdr.readVectorU8(ram))             { rdr.exitChunkPayload(chunk); return false; }
+
+        if (ver == 2)
+        {
+            if (!rdr.readU16(shadowRegs.c64Address))    { rdr.exitChunkPayload(chunk); return false; }
+            if (!rdr.readU16(shadowRegs.reuAddressLo))  { rdr.exitChunkPayload(chunk); return false; }
+            if (!rdr.readU8(shadowRegs.reuBank))        { rdr.exitChunkPayload(chunk); return false; }
+            if (!rdr.readU16(shadowRegs.transferLen))   { rdr.exitChunkPayload(chunk); return false; }
+        }
+        else
+        {
+            // Compatibility with older save states.
+            shadowRegs.c64Address = regs.c64Address;
+            shadowRegs.reuAddressLo = regs.reuAddressLo;
+            shadowRegs.reuBank = regs.reuBank;
+            shadowRegs.transferLen = regs.transferLen;
+        }
 
         // Post load validation
         const std::size_t expectedBytes = bytesForREUModel(model);
@@ -107,9 +128,14 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
 void REU::reset()
 {
-    regs            = REURegisters{};
-    regs.status     = baseStatusForModel();
-    dmaInProgress   = false;
+    dmaInProgress = false;
+
+    regs = REURegisters{};
+    shadowRegs = REUShadowRegisters{};
+
+    regs.status = baseStatusForModel();
+    regs.command = CR_IMMEDIATE;
+    regs.transferLen = 0xFFFF;
 
     updateIRQStatus();
 }
@@ -255,43 +281,34 @@ void REU::writeIO(uint16_t address, uint8_t value)
         }
 
         case 0x02: // C64 Address Low $DF02
-            regs.c64Address = static_cast<uint16_t>(
-                (regs.c64Address & 0xFF00) | value
-            );
+            regs.c64Address = shadowRegs.c64Address = static_cast<uint16_t>((shadowRegs.c64Address & 0xFF00) | value);
             break;
 
         case 0x03: // C64 Address High $DF03
-            regs.c64Address = static_cast<uint16_t>(
-                (regs.c64Address & 0x00FF) | (static_cast<uint16_t>(value) << 8)
-            );
+            regs.c64Address = shadowRegs.c64Address = static_cast<uint16_t>((shadowRegs.c64Address & 0x00FF)
+                                                                            |(static_cast<uint16_t>(value) << 8));
             break;
 
         case 0x04: // REU Address Low $DF04
-            regs.reuAddressLo = static_cast<uint16_t>(
-                (regs.reuAddressLo & 0xFF00) | value
-            );
+            regs.reuAddressLo = shadowRegs.reuAddressLo = static_cast<uint16_t>((shadowRegs.reuAddressLo & 0xFF00) | value);
             break;
 
         case 0x05: // REU Address High $DF05
-            regs.reuAddressLo = static_cast<uint16_t>(
-                (regs.reuAddressLo & 0x00FF) | (static_cast<uint16_t>(value) << 8)
-            );
+            regs.reuAddressLo = shadowRegs.reuAddressLo = static_cast<uint16_t>((shadowRegs.reuAddressLo & 0x00FF)
+                                                                                |(static_cast<uint16_t>(value) << 8));
             break;
 
         case 0x06: // REU Bank $DF06
-            regs.reuBank = value;
+            regs.reuBank = shadowRegs.reuBank = value;
             break;
 
         case 0x07: // Transfer Length Low $DF07
-            regs.transferLen = static_cast<uint16_t>(
-                (regs.transferLen & 0xFF00) | value
-            );
+            regs.transferLen = shadowRegs.transferLen = static_cast<uint16_t>((shadowRegs.transferLen & 0xFF00) | value);
             break;
 
         case 0x08: // Transfer Length High $DF08
-            regs.transferLen = static_cast<uint16_t>(
-                (regs.transferLen & 0x00FF) | (static_cast<uint16_t>(value) << 8)
-            );
+            regs.transferLen = shadowRegs.transferLen = static_cast<uint16_t>((shadowRegs.transferLen & 0x00FF)
+                                                                              |(static_cast<uint16_t>(value) << 8));
             break;
 
         case 0x09: // IRQ Mask $DF09
@@ -429,8 +446,6 @@ void REU::startTransfer()
     if (!isEnabled() || !bus || dmaInProgress)
         return;
 
-    // Automatically release the DMA guard when
-    // the function exits, including early returns.
     struct DMAGuard
     {
         bool& active;
@@ -450,21 +465,19 @@ void REU::startTransfer()
 
     // Consume the execute request.
     regs.command &= static_cast<uint8_t>(~CR_EXECUTE);
-
-    // Disable deferred triggering.
     regs.command |= CR_IMMEDIATE;
 
     const uint64_t cycle = cpu ? cpu->getTotalCycles() : 0;
 
-    // Clear dynamic status bits, preserve model/version bits.
-    regs.status &= static_cast<uint8_t>(~(SR_DYNAMIC_MASK ));
+    const uint8_t transferType =
+        regs.command & CR_TRANSFER_MASK;
 
-    regs.status |= baseStatusForModel();
+    uint32_t remaining = transferLengthBytes();
 
-    const uint8_t transferType = regs.command & CR_TRANSFER_MASK;
-    const uint32_t length = transferLengthBytes();
+    bool verifyFailed = false;
+    bool endOfBlock = false;
 
-    for (uint32_t i = 0; i < length; ++i)
+    while (remaining > 0)
     {
         const uint16_t c64Addr = regs.c64Address;
         const uint32_t reuAddr = maskedREUAddress();
@@ -473,8 +486,7 @@ void REU::startTransfer()
         {
             case 0x00: // C64 -> REU
             {
-                const uint8_t value = bus->readForDMA(c64Addr);
-                ram[reuAddr] = value;
+                ram[reuAddr] = bus->readForDMA(c64Addr);
                 break;
             }
 
@@ -499,6 +511,7 @@ void REU::startTransfer()
 
                 bus->writeForDMA(c64Addr, reuValue);
                 ram[reuAddr] = c64Value;
+
                 break;
             }
 
@@ -508,13 +521,7 @@ void REU::startTransfer()
                 const uint8_t reuValue = ram[reuAddr];
 
                 if (c64Value != reuValue)
-                {
-                    regs.status |= SR_VERIFY_ERROR;
-
-                    regs.status |= SR_END_OF_BLOCK;
-                    updateIRQStatus();
-                    return;
-                }
+                    verifyFailed = true;
 
                 break;
             }
@@ -525,9 +532,39 @@ void REU::startTransfer()
 
         if (shouldIncrementREUAddress())
             incrementREUAddress();
+
+        --remaining;
+
+        if (verifyFailed)
+            break;
     }
 
-    regs.status |= SR_END_OF_BLOCK;
+    if (remaining == 0)
+        endOfBlock = true;
+    else if (verifyFailed && remaining == 1)
+    {
+        // Hardware edge case: a failure on the
+        // next-to-last byte can still signal EOB
+        // if the final byte compares equal.
+        const uint8_t c64Value = bus->readForDMA(regs.c64Address);
+
+        const uint8_t reuValue = ram[maskedREUAddress()];
+
+        endOfBlock = (c64Value == reuValue);
+    }
+
+    if (verifyFailed)
+        regs.status |= SR_VERIFY_ERROR;
+
+    if (endOfBlock)
+        regs.status |= SR_END_OF_BLOCK;
+
+    // The REC leaves the length register at $0001
+    // following a completed transfer.
+    regs.transferLen = static_cast<uint16_t>(remaining == 0 ? 1 : remaining);
+
+    restoreAutoloadRegisters();
+
     updateIRQStatus();
 }
 
@@ -1101,4 +1138,15 @@ const char* REU::transferTypeName(uint8_t command)
         default:
             return "?";
     }
+}
+
+void REU::restoreAutoloadRegisters()
+{
+    if ((regs.command & CR_AUTOLOAD) == 0)
+        return;
+
+    regs.c64Address   = shadowRegs.c64Address;
+    regs.reuAddressLo = shadowRegs.reuAddressLo;
+    regs.reuBank      = shadowRegs.reuBank;
+    regs.transferLen  = shadowRegs.transferLen;
 }

@@ -119,6 +119,17 @@ class REU
         };
 
         REURegisters regs;
+
+        struct REUShadowRegisters
+        {
+            uint16_t c64Address   = 0x0000;
+            uint16_t reuAddressLo = 0x0000;
+            uint8_t  reuBank      = 0x00;
+            uint16_t transferLen  = 0xFFFF;
+        };
+
+        REUShadowRegisters shadowRegs;
+
         REUModel model;
 
         bool dmaInProgress;
@@ -140,6 +151,8 @@ class REU
         void startTransfer();
 
         static const char* transferTypeName(uint8_t command);
+
+        void restoreAutoloadRegisters();
 };
 
 #endif // REU_H
