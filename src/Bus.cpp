@@ -251,6 +251,9 @@ void Bus::write(uint16_t address, uint8_t value)
 
             if (route == CartridgeWriteRoute::CartridgeOnly)
             {
+                if (address == 0xFF00 && reu && reu->isEnabled())
+                    reu->triggerFF00();
+
                 if (monitor && monitor->checkWatchWrite(address, value))
                 {
                     if (debugManager)
@@ -340,6 +343,11 @@ void Bus::write(uint16_t address, uint8_t value)
             break;
         }
     }
+
+    // Notify the REU of CPU writes to $FF00.
+    if (address == 0xFF00 && reu && reu->isEnabled())
+        reu->triggerFF00();
+
     if (monitor && monitor->checkWatchWrite(address, value))
     {
         if (debugManager)

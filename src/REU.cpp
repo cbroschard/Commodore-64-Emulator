@@ -93,6 +93,8 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
             (regs.status & ~SR_SIZE_FLAG) | baseStatusForModel()
         );
 
+        dmaInProgress = false;
+
         updateIRQStatus();
 
         rdr.exitChunkPayload(chunk);
@@ -105,8 +107,10 @@ bool REU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
 void REU::reset()
 {
-    regs        = REURegisters{};
-    regs.status = baseStatusForModel();
+    regs            = REURegisters{};
+    regs.status     = baseStatusForModel();
+    dmaInProgress   = false;
+
     updateIRQStatus();
 }
 
@@ -239,12 +243,16 @@ void REU::writeIO(uint16_t address, uint8_t value)
         }
 
         case 0x01: // Command Register $DF01
+        {
             regs.command = value;
 
-            if (value & CR_EXECUTE)
+            // Execute immediately when both the execute
+            // and immediate bits are set.
+            if ((regs.command & CR_EXECUTE) && (regs.command & CR_IMMEDIATE))
                 startTransfer();
 
             break;
+        }
 
         case 0x02: // C64 Address Low $DF02
             regs.c64Address = static_cast<uint16_t>(
@@ -310,6 +318,18 @@ void REU::setModel(REUModel reuModel)
     ram.resize(bytes, 0x00);
 
     reset();
+}
+
+void REU::triggerFF00()
+{
+    if (!isEnabled() || dmaInProgress)
+        return;
+
+    const bool executeRequested = (regs.command & CR_EXECUTE) != 0;
+    const bool immediateMode = (regs.command & CR_IMMEDIATE) != 0;
+
+    if (executeRequested && !immediateMode)
+        startTransfer();
 }
 
 uint8_t REU::baseStatusForModel() const
@@ -427,6 +447,12 @@ void REU::startTransfer()
     };
 
     DMAGuard guard(dmaInProgress);
+
+    // Consume the execute request.
+    regs.command &= static_cast<uint8_t>(~CR_EXECUTE);
+
+    // Disable deferred triggering.
+    regs.command |= CR_IMMEDIATE;
 
     const uint64_t cycle = cpu ? cpu->getTotalCycles() : 0;
 

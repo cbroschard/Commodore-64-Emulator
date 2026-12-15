@@ -48,6 +48,8 @@ class REU
         inline REUModel getModel() const { return model; }
         void setModel(REUModel reuModel);
 
+        void triggerFF00();
+
         // ML Monitor
         std::string dumpIRQStatus() const;
         std::string dumpStatus() const;
@@ -75,7 +77,8 @@ class REU
 
         // Command Register $DF01
         static constexpr uint8_t CR_TRANSFER_MASK   = 0x03; // bits 0-1
-        static constexpr uint8_t CR_RESERVED_MODE   = 0x1C; // bits 2-4
+        static constexpr uint8_t CR_RESERVED_MODE   = 0x0C; // Bits 2-3
+        static constexpr uint8_t CR_IMMEDIATE       = 0x10; // Bit 4
         static constexpr uint8_t CR_AUTOLOAD        = 0x20; // bit 5
         static constexpr uint8_t CR_UNUSED_40       = 0x40; // bit 6
         static constexpr uint8_t CR_EXECUTE         = 0x80; // bit 7
