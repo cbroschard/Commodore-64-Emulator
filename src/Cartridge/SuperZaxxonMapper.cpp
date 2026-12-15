@@ -36,13 +36,18 @@ bool SuperZaxxonMapper::loadState(const StateReader::Chunk& chunk, StateReader& 
     if (ver != 1)                   { rdr.exitChunkPayload(chunk); return false; }
     if (!rdr.readU8(currentBank))   { rdr.exitChunkPayload(chunk); return false; }
 
+    currentBank &= 0x01;
+
     rdr.exitChunkPayload(chunk);
     return true;
 }
 
-bool SuperZaxxonMapper::applyMappingAfterLoad()
+void SuperZaxxonMapper::reset()
 {
-    return loadIntoMemory(currentBank);
+    if (!cart)
+        return;
+
+    loadIntoMemory(0);
 }
 
 uint8_t SuperZaxxonMapper::read(uint16_t address)
@@ -50,48 +55,11 @@ uint8_t SuperZaxxonMapper::read(uint16_t address)
     if (!cart)
         return 0xFF;
 
+    // Reading ROML selects the corresponding ROMH bank.
     if (address >= 0x8000 && address <= 0x9FFF)
-    {
-        // $8000-$8FFF selects ROMH bank 0.
-        // $9000-$9FFF selects ROMH bank 1.
-        currentBank = address <= 0x8FFF ? 0 : 1;
-        const size_t offset = static_cast<size_t>((address - 0x8000) & 0x0FFF);
+        currentBank = (address & 0x1000) ? 1 : 0;
 
-        for (const auto& section : cart->getChipSections())
-        {
-            if (section.loadAddress != 0x8000)
-                continue;
-
-            if (section.bankNumber != 0)
-                continue;
-
-            if (offset < section.data.size())
-                return section.data[offset];
-        }
-
-        return cart->sampleDataBus();
-    }
-
-    if (address >= 0xA000 && address <= 0xBFFF)
-    {
-        const size_t offset = static_cast<size_t>(address - 0xA000);
-
-        for (const auto& section : cart->getChipSections())
-        {
-            if (section.loadAddress != 0xA000)
-                continue;
-
-            if (section.bankNumber != currentBank)
-                continue;
-
-            if (offset < section.data.size())
-                return section.data[offset];
-        }
-
-        return cart->sampleDataBus();
-    }
-
-    return cart->sampleDataBus();
+    return peek(address);
 }
 
 void SuperZaxxonMapper::write(uint16_t address, uint8_t value)
@@ -101,39 +69,105 @@ void SuperZaxxonMapper::write(uint16_t address, uint8_t value)
     (void)value;
 }
 
-bool SuperZaxxonMapper::loadIntoMemory(uint8_t bank)
+uint8_t SuperZaxxonMapper::peek(uint16_t address) const
 {
-    if (!cart) return false;
+    if (!cart)
+        return 0xFF;
 
-    // Clear LO + HI banks first (fill with 0xFF)
-    cart->clearCartridge(cartLocation::LO);
-    cart->clearCartridge(cartLocation::HI);
-
-    bool mapped = false;
-
-    // Load the fixed 4KB block at $8000 (mirrored at $9000)
-    for (const auto& section : cart->getChipSections())
+    if (address >= 0x8000 && address <= 0x9FFF)
     {
-        if (section.loadAddress == CART_LO_START)
+        for (const auto& section : cart->getChipSections())
         {
-            for (size_t i = 0; i < section.data.size(); ++i)
-            {
-                // Load to $8000 (cartLocation::LO)
-                cart->writeCartridge(i, section.data[i], cartLocation::LO);
-                cart->writeCartridge(i + 0x1000, section.data[i], cartLocation::LO);
-            }
-            mapped = true;
-        }
-        else if (section.loadAddress == CART_HI_START && section.bankNumber == 0)
-        {
-            for (size_t i = 0; i < section.data.size(); ++i)
-                cart->writeCartridge(i, section.data[i], cartLocation::HI);
+            if (section.loadAddress != CART_LO_START)
+                continue;
 
-            mapped = true;
+            if (section.bankNumber != 0)
+                continue;
+
+            size_t offset =
+                static_cast<size_t>(address - 0x8000);
+
+            // Mirror a physical 4K ROM across the 8K window.
+            if (section.data.size() == 0x1000)
+                offset &= 0x0FFF;
+            else if (section.data.size() != 0x2000)
+                continue;
+
+            return section.data[offset];
+        }
+    }
+    else if (address >= 0xA000 && address <= 0xBFFF)
+    {
+        const size_t offset = static_cast<size_t>(address - 0xA000);
+
+        for (const auto& section : cart->getChipSections())
+        {
+            if (section.loadAddress != CART_HI_START)
+                continue;
+
+            if (section.bankNumber != currentBank)
+                continue;
+
+            if (section.data.size() != 0x2000)
+                continue;
+
+            return section.data[offset];
         }
     }
 
-    return mapped;
+    return cart->sampleDataBus();
+}
+
+bool SuperZaxxonMapper::loadIntoMemory(uint8_t bank)
+{
+    if (!cart || bank > 1)
+        return false;
+
+    const Cartridge::chipSection* low = nullptr;
+    const Cartridge::chipSection* high = nullptr;
+
+    // Locate the fixed ROML and requested ROMH bank.
+    for (const auto& section : cart->getChipSections())
+    {
+        if (section.loadAddress == CART_LO_START && section.bankNumber == 0 && (section.data.size() == 0x1000 ||
+            section.data.size() == 0x2000))
+        {
+            low = &section;
+        }
+        else if (section.loadAddress == CART_HI_START && section.bankNumber == bank && section.data.size() == 0x2000)
+            high = &section;
+    }
+
+    // Validate both ROM sections before changing memory.
+    if (!low || !high)
+        return false;
+
+    cart->clearCartridge(cartLocation::LO);
+    cart->clearCartridge(cartLocation::HI);
+
+    // Map ROML, mirroring only when the CHIP is 4K.
+    for (size_t i = 0; i < 0x2000; ++i)
+    {
+        const size_t offset = low->data.size() == 0x1000 ? (i & 0x0FFF) : i;
+
+        cart->writeCartridge(static_cast<uint16_t>(i), low->data[offset], cartLocation::LO);
+    }
+
+    // Map the requested ROMH bank.
+    for (size_t i = 0; i < 0x2000; ++i)
+        cart->writeCartridge(static_cast<uint16_t>(i), high->data[i], cartLocation::HI);
+
+    currentBank = bank;
+
+    cart->setGameLine(false);
+    cart->setExROMLine(false);
+
+    return true;
+}
+
+bool SuperZaxxonMapper::applyMappingAfterLoad()
+{
+    return loadIntoMemory(currentBank);
 }
 
 bool SuperZaxxonMapper::romReadHandledByMapper(uint16_t address) const
@@ -146,40 +180,21 @@ bool SuperZaxxonMapper::readDrivesBus(uint16_t address) const
     if (!cart)
         return false;
 
-    if (address >= 0x8000 && address <= 0x9FFF)
+    for (const auto& section : cart->getChipSections())
     {
-        const size_t offset = static_cast<size_t>((address - 0x8000) & 0x0FFF);
-
-        for (const auto& section : cart->getChipSections())
+        if (address >= 0x8000 && address <= 0x9FFF)
         {
-            if (section.loadAddress != 0x8000)
-                continue;
-
-            if (section.bankNumber != 0)
-                continue;
-
-            return offset < section.data.size();
+            if (section.loadAddress == CART_LO_START && section.bankNumber == 0 && (section.data.size() == 0x1000 ||
+                section.data.size() == 0x2000))
+            {
+                return true;
+            }
         }
-
-        return false;
-    }
-
-    if (address >= 0xA000 && address <= 0xBFFF)
-    {
-        const size_t offset = static_cast<size_t>(address - 0xA000);
-
-        for (const auto& section : cart->getChipSections())
+        else if (address >= 0xA000 && address <= 0xBFFF)
         {
-            if (section.loadAddress != 0xA000)
-                continue;
-
-            if (section.bankNumber != currentBank)
-                continue;
-
-            return offset < section.data.size();
+            if (section.loadAddress == CART_HI_START && section.bankNumber == currentBank && section.data.size() == 0x2000)
+                return true;
         }
-
-        return false;
     }
 
     return false;
