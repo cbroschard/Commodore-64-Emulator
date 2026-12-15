@@ -438,6 +438,29 @@ bool CPU::isRMWWriteCycle() const
     return kind == CpuMicroOpKind::MemoryRMWDummyWriteAndCompute || kind == CpuMicroOpKind::MemoryRMWFinalWrite;
 }
 
+bool CPU::canGrantDMABus() const
+{
+    // A halted CPU does not require the bus.
+    if (halted)
+        return true;
+
+    // Legacy execution cannot distinguish individual
+    // bus cycles. Wait for an instruction boundary.
+    if (!useMicroOps)
+        return cycles == 0;
+
+    // No active instruction means the next operation
+    // can safely be delayed.
+    if (!microInstructionActive || microOpIndex >= microOpCount)
+        return cycles == 0;
+
+    // The 6510 cannot be stalled by RDY during writes.
+    // Allow pending write micro-operations to complete.
+    const CpuMicroOp& op = microOps[microOpIndex];
+
+    return !isWriteLikeBusCycle(op.busType);
+}
+
 void CPU::executeIRQ()
 {
     const uint16_t irqReturnPC = PC;

@@ -98,6 +98,7 @@ class CPU
 
         bool isRMWDummyWriteCycle() const;
         bool isRMWWriteCycle() const;
+        bool canGrantDMABus() const;
 
         // Monitor helpers
         inline uint8_t getSR() const { return SR; }

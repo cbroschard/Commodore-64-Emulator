@@ -442,7 +442,7 @@ uint8_t Bus::readIO(uint16_t address)
         if (turbo232 && turbo232->handlesAddress(address))
             return turbo232->read(address);
 
-        if (reu && reu->isEnabled() && !reu->isDMAInProgress() && address >= IO2_START && address <= IO2_END)
+        if (reu && reu->isEnabled() && !reu->ownsDMABus() && address >= IO2_START && address <= IO2_END)
             return reu->readIO(address);
 
         if (cart && cartridgeAttached)
@@ -561,8 +561,7 @@ void Bus::writeIO(uint16_t address, uint8_t value)
             return;
         }
 
-        if (reu && reu->isEnabled() &&
-            address >= IO2_START && address <= IO2_END)
+        if (reu && reu->isEnabled() && !reu->ownsDMABus() && address >= IO2_START && address <= IO2_END)
         {
             reu->writeIO(address, value);
             return;

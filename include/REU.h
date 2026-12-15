@@ -48,6 +48,8 @@ class REU
 
         inline bool isEnabled() const    { return model != REUModel::None && !ram.empty(); }
         inline bool isDMAInProgress() const { return dmaInProgress; }
+        inline bool isDMARequested() const { return dmaState.phase == DMAPhase::Requested; }
+        inline bool ownsDMABus() const { return dmaInProgress && dmaState.phase != DMAPhase::Requested; }
         inline REUModel getModel() const { return model; }
         void setModel(REUModel reuModel);
 

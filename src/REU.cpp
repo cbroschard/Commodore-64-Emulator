@@ -203,10 +203,13 @@ void REU::tickDMA()
             return;
 
         case DMAPhase::Requested:
-            // The machine scheduler has granted a DMA cycle.
-            dmaState.phase = DMAPhase::Transfer;
+        {
+            // Capture the final register values after
+            // pending CPU writes have completed.
+            initializeDMAState();
 
             [[fallthrough]];
+        }
 
         case DMAPhase::Transfer:
         {
@@ -306,7 +309,7 @@ uint8_t REU::readIO(uint16_t address)
 
     // The REU does not respond to its own I/O
     // registers while performing DMA.
-    if (dmaInProgress)
+    if (ownsDMABus())
         return dataBus ? dataBus->sample(cycle) : 0xFF;
 
     auto driveREU = [&](uint8_t value) -> uint8_t
@@ -415,7 +418,7 @@ uint8_t REU::peekIO(uint16_t address) const
 
 void REU::writeIO(uint16_t address, uint8_t value)
 {
-    if (dmaInProgress)
+    if (ownsDMABus())
         return;
 
     const uint8_t reg = static_cast<uint8_t>(address & 0x1F);
@@ -430,10 +433,16 @@ void REU::writeIO(uint16_t address, uint8_t value)
 
         case 0x01: // Command Register $DF01
         {
+            // A subsequent CPU command can replace a
+            // request that has not yet acquired the bus.
+            if (isDMARequested())
+            {
+                dmaState = DMATransferState{};
+                dmaInProgress = false;
+            }
+
             regs.command = value;
 
-            // Execute immediately when both the execute
-            // and immediate bits are set.
             if ((regs.command & CR_EXECUTE) && (regs.command & CR_IMMEDIATE))
                 startTransfer();
 
@@ -624,15 +633,11 @@ void REU::startTransfer()
     if (!isEnabled() || !bus || dmaInProgress)
         return;
 
-    // Consume the execute request.
-    regs.command &= static_cast<uint8_t>(~CR_EXECUTE);
-    regs.command |= CR_IMMEDIATE;
+    dmaState = DMATransferState{};
 
-    // Initialize the persistent transfer state.
-    initializeDMAState();
-
-    // Request ownership of the system bus.
     dmaState.phase = DMAPhase::Requested;
+    dmaState.transferType = regs.command & CR_TRANSFER_MASK;
+    dmaState.remaining = transferLengthBytes();
 
     dmaInProgress = true;
 }
@@ -660,6 +665,12 @@ void REU::finishTransfer()
         floatingBusValue = readREUMemory(maskedREUAddress());
 
     restoreAutoloadRegisters();
+
+    // Clear the execution request when DMA completes.
+    regs.command &= static_cast<uint8_t>(~CR_EXECUTE);
+
+    // Disable the deferred $FF00 trigger.
+    regs.command |= CR_IMMEDIATE;
 
     dmaState.phase = DMAPhase::Idle;
 

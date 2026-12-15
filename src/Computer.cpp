@@ -671,18 +671,34 @@ void Computer::tickCycle()
         components_.cpu->setRDY(ba);
         components_.cpu->setAEC(aec);
 
-        if (components_.reu && components_.reu->isEnabled() && components_.reu->isDMAInProgress())
-        {
-            // Only execute DMA when the VIC-II permits
-            // access to the system bus.
-            if (ba && aec)
-                components_.reu->tickDMA();
+        auto* reu = components_.reu.get();
 
-            // Advance time without executing the CPU.
-            components_.cpu->tickDMAStall();
-        }
-        else
+        if (!reu || !reu->isEnabled() || !reu->isDMAInProgress())
+        {
             components_.cpu->tick();
+            return;
+        }
+
+        // DMA has been requested but has not yet
+        // acquired the CPU bus.
+        if (reu->isDMARequested())
+        {
+            if (!components_.cpu->canGrantDMABus())
+            {
+                // Let pending CPU write cycles finish.
+                components_.cpu->tick();
+                return;
+            }
+        }
+
+        // Execute one DMA operation when the VIC-II
+        // permits access to the system bus.
+        if (ba && aec)
+            reu->tickDMA();
+
+        // The CPU cannot execute instructions while
+        // DMA is acquiring or using the bus.
+        components_.cpu->tickDMAStall();
     });
 
     // Execute the second VIC-II half-cycle.
