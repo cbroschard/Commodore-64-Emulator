@@ -135,7 +135,11 @@ void REU::reset()
 
     regs.status = baseStatusForModel();
     regs.command = CR_IMMEDIATE;
+
     regs.transferLen = 0xFFFF;
+
+    regs.irqMask = IRQ_UNUSED_MASK;
+    regs.addressControl = ACR_UNUSED_MASK;
 
     updateIRQStatus();
 }
@@ -185,7 +189,7 @@ uint8_t REU::readIO(uint16_t address)
             return driveREU(static_cast<uint8_t>((regs.reuAddressLo >> 8) & 0x00FF));
 
         case 0x06: // REU Bank $DF06
-            return driveREU(regs.reuBank);
+            return driveREU(static_cast<uint8_t>(regs.reuBank | 0xF8));
 
         case 0x07: // Transfer Length Low $DF07
             return driveREU(static_cast<uint8_t>(regs.transferLen & 0x00FF));
@@ -229,7 +233,7 @@ uint8_t REU::peekIO(uint16_t address) const
             return static_cast<uint8_t>((regs.reuAddressLo >> 8) & 0x00FF);
 
         case 0x06:
-            return regs.reuBank;
+            return static_cast<uint8_t>(regs.reuBank |static_cast<uint8_t>(~bankRegisterMask()));
 
         case 0x07:
             return static_cast<uint8_t>(regs.transferLen & 0x00FF);
@@ -294,7 +298,7 @@ void REU::writeIO(uint16_t address, uint8_t value)
             break;
 
         case 0x06: // REU Bank $DF06
-            regs.reuBank = shadowRegs.reuBank = value;
+            regs.reuBank = shadowRegs.reuBank = static_cast<uint8_t>(value & bankRegisterMask());
             break;
 
         case 0x07: // Transfer Length Low $DF07
