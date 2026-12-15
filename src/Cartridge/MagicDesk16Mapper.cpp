@@ -63,35 +63,37 @@ uint8_t MagicDesk16Mapper::read(uint16_t address)
 
 void MagicDesk16Mapper::write(uint16_t address, uint8_t value)
 {
-    if (!cart)
+    if (!cart || !isIO1(address))
         return;
 
-    if (!isIO1(address))
-        return;
+    const uint8_t newBank = static_cast<uint8_t>(value & getBankMask());
 
-    const bool newDisabled =
-        (value & 0x80) != 0;
+    const bool newDisabled = (value & 0x80) != 0;
 
-    const uint8_t newBank =
-        static_cast<uint8_t>(value & 0x7F);
-
-    if (newDisabled)
+    // Bank selection occurs even when disabling ROM.
+    if (newBank != magicDeskBank)
     {
-        disabled = true;
-
-        cart->setGameLine(true);
-        cart->setExROMLine(true);
-        return;
+        if (!loadIntoMemory(newBank))
+            return;
     }
 
-    if (!loadIntoMemory(newBank))
-        return;
+    disabled = newDisabled;
 
-    magicDeskBank = newBank;
-    disabled = false;
+    // Both low  = 16K cartridge enabled.
+    // Both high = cartridge disabled.
+    cart->setGameLine(disabled);
+    cart->setExROMLine(disabled);
+}
 
-    cart->setGameLine(false);
-    cart->setExROMLine(false);
+uint8_t MagicDesk16Mapper::peek(uint16_t address) const
+{
+    if (!cart)
+        return 0xFF;
+
+    if (isIO1(address))
+        return static_cast<uint8_t>((magicDeskBank & getBankMask()) | (disabled ? 0x80 : 0x00));
+
+    return cart->sampleDataBus();
 }
 
 bool MagicDesk16Mapper::loadIntoMemory(uint8_t bank)
@@ -99,8 +101,7 @@ bool MagicDesk16Mapper::loadIntoMemory(uint8_t bank)
     if (!cart)
         return false;
 
-    const uint8_t selectedBank = static_cast<uint8_t>(bank & 0x7F);
-
+    const uint8_t selectedBank = static_cast<uint8_t>(bank & getBankMask());
     const Cartridge::chipSection* selectedSection = nullptr;
 
     for (const auto& section : cart->getChipSections())
@@ -108,7 +109,7 @@ bool MagicDesk16Mapper::loadIntoMemory(uint8_t bank)
         if (section.bankNumber != selectedBank)
             continue;
 
-        if (section.loadAddress != 0x8000)
+        if (section.loadAddress != CART_LO_START && section.loadAddress != CART_HI_START)
             continue;
 
         if (section.data.size() != 0x4000)
@@ -118,25 +119,20 @@ bool MagicDesk16Mapper::loadIntoMemory(uint8_t bank)
         break;
     }
 
-    if (!selectedSection)
-    {
-        std::cerr
-            << "Magic Desk 16: Bank "
-            << static_cast<unsigned>(selectedBank)
-            << " not found.\n";
-
-        return false;
-    }
-
     cart->clearCartridge(cartLocation::LO);
     cart->clearCartridge(cartLocation::HI);
 
-    for (size_t i = 0; i < 0x2000; ++i)
+    // Unpopulated banks remain filled with $FF.
+    if (selectedSection)
     {
-        cart->writeCartridge(static_cast<uint16_t>(i), selectedSection->data[i], cartLocation::LO);
-
-        cart->writeCartridge(static_cast<uint16_t>(i), selectedSection->data[i + 0x2000], cartLocation::HI);
+        for (size_t i = 0; i < 0x2000; ++i)
+        {
+            cart->writeCartridge(static_cast<uint16_t>(i), selectedSection->data[i], cartLocation::LO);
+            cart->writeCartridge(static_cast<uint16_t>(i), selectedSection->data[i + 0x2000], cartLocation::HI);
+        }
     }
+
+    magicDeskBank = selectedBank;
 
     return true;
 }
@@ -146,20 +142,13 @@ bool MagicDesk16Mapper::applyMappingAfterLoad()
     if (!cart)
         return false;
 
-    magicDeskBank &= 0x7F;
-
-    if (disabled)
-    {
-        cart->setGameLine(true);
-        cart->setExROMLine(true);
-        return true;
-    }
-
+    // Restore the selected ROM bank even when disabled.
     if (!loadIntoMemory(magicDeskBank))
         return false;
 
-    cart->setGameLine(false);
-    cart->setExROMLine(false);
+    cart->setGameLine(disabled);
+    cart->setExROMLine(disabled);
+
     return true;
 }
 
@@ -182,4 +171,44 @@ bool MagicDesk16Mapper::readDrivesBus(uint16_t address) const
 {
     (void)address;
     return false;
+}
+
+uint8_t MagicDesk16Mapper::getBankMask() const
+{
+    if (!cart)
+        return 0x7F;
+
+    uint16_t highestBank = 0;
+
+    for (const auto& section : cart->getChipSections())
+    {
+        if (section.loadAddress != CART_LO_START && section.loadAddress != CART_HI_START)
+            continue;
+
+        if (section.data.size() != 0x4000)
+            continue;
+
+        if (section.bankNumber > highestBank)
+            highestBank = section.bankNumber;
+    }
+
+    if (highestBank >= 64)
+        return 0x7F;
+
+    if (highestBank >= 32)
+        return 0x3F;
+
+    if (highestBank >= 16)
+        return 0x1F;
+
+    if (highestBank >= 8)
+        return 0x0F;
+
+    if (highestBank >= 4)
+        return 0x07;
+
+    if (highestBank >= 2)
+        return 0x03;
+
+    return 0x01;
 }

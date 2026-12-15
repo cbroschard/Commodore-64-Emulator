@@ -22,6 +22,7 @@ class MagicDesk16Mapper : public CartridgeMapper
 
         uint8_t read(uint16_t address) override;
         void write(uint16_t address, uint8_t value) override;
+        uint8_t peek(uint16_t address) const override;
 
         bool loadIntoMemory(uint8_t bank) override;
 
@@ -34,6 +35,8 @@ class MagicDesk16Mapper : public CartridgeMapper
     private:
         uint8_t magicDeskBank;
         bool disabled;
+
+        uint8_t getBankMask() const;
 };
 
 #endif // MAGICDESK16MAPPER_H
