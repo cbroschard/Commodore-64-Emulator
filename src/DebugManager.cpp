@@ -16,7 +16,7 @@
 
 #include "Bus.h"
 #include "Cartridge.h"
-#include "cassette.h"
+#include "Cassette.h"
 #include "CIA1.h"
 #include "CIA2.h"
 #include "CPU.h"
