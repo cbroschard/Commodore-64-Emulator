@@ -50,7 +50,7 @@ bool T64::loadTape(const std::string& filePath, VideoMode mode)
     if (!validateHeader())
         return false;
 
-    const size_t directoryStart = 0x40;
+    const size_t directoryStart = sizeof(header);
     const size_t directorySize = static_cast<size_t>(header.maxEntries) * 32;
 
     if (directoryStart + directorySize > tapeData.size())
@@ -143,32 +143,44 @@ void T64::simulateLoading()
 
 bool T64::validateHeader()
 {
-   // First check the signature to ensure it's really C64 tape file, work with 2 known types
-    static const char t64Sig1[] = "C64S tape image file";
-    static const char t64Sig2[] = "C64 tape image file";
-    bool found = false;
+    static constexpr char t64Sig1[] = "C64S tape image file";
+    static constexpr char t64Sig2[] = "C64 tape image file";
 
-    for (int i = 0; i <= 32 - 16; ++i)
+    auto containsSignature = [&](const char* signature, size_t length) -> bool
     {
-        if (std::strncmp(header.headerID + i, t64Sig1, strlen(t64Sig1)) == 0 ||
-                std::strncmp(header.headerID + i, t64Sig2, strlen(t64Sig2)) == 0)
+        const size_t headerSize = sizeof(header.headerID);
+
+        if (length > headerSize)
+            return false;
+
+        for (size_t i = 0; i <= headerSize - length; ++i)
         {
-            found = true;
-            break;
+            if (std::memcmp(header.headerID + i, signature, length) == 0)
+                return true;
         }
-    }
 
-    if (!found)
+        return false;
+    };
+
+    // Validate signatures without reading beyond
+    // the 32-byte signature field.
+    if (!containsSignature(t64Sig1, sizeof(t64Sig1) - 1) &&
+        !containsSignature(t64Sig2, sizeof(t64Sig2) - 1))
     {
-        std::cerr << "Error: Tape file is not a C64 tape!" << std::endl;
+        std::cerr << "Error: Tape file is not a C64 tape!\n";
         return false;
     }
 
-    if (header.version != 0x0100 && header.version != 0x0101 && header.version != 0x0200 && header.version != 0x2020)
+    // Preserve compatibility with supported T64 versions.
+    if (header.version != 0x0100 &&
+        header.version != 0x0101 &&
+        header.version != 0x0200 &&
+        header.version != 0x2020)
     {
-        std::cerr << "Error: Invalid tape version!" << std::endl;
+        std::cerr << "Error: Invalid tape version!\n";
         return false;
     }
+
     return true;
 }
 

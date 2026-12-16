@@ -59,7 +59,6 @@ class T64 : public TapeImage
             uint16_t usedEntries;     // $24: Used entries
             char reserved2[2];        // $26: reserved
             char tapeName[24];        // $28: Tape name
-            char reserved3[12];       // $42: reserved
         } header;
         #pragma pack(pop)
 
