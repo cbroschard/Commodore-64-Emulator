@@ -5,6 +5,7 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <utility>
 #include "Memory.h"
 
 Memory::Memory()
@@ -44,14 +45,21 @@ bool Memory::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         if (!rdr.readU32(ver))                                              { rdr.exitChunkPayload(chunk); return false; }
         if (ver != 1)                                                       { rdr.exitChunkPayload(chunk); return false; }
 
+        std::vector<uint8_t> memTemp;
+        std::vector<uint8_t> colorRAMTemp;
+
         // Load Main memory
-        if (!rdr.readVectorU8(mem))                                         { rdr.exitChunkPayload(chunk); return false; }
+        if (!rdr.readVectorU8(memTemp))                                     { rdr.exitChunkPayload(chunk); return false; }
 
         // Load Color RAM
-        if (!rdr.readVectorU8(colorRAM))                                    { rdr.exitChunkPayload(chunk); return false; }
+        if (!rdr.readVectorU8(colorRAMTemp))                                { rdr.exitChunkPayload(chunk); return false; }
 
 
-        if (mem.size() != MAX_MEMORY || colorRAM.size() != COLOR_RAM_SIZE)  { rdr.exitChunkPayload(chunk); return false; }
+        if (memTemp.size() != MAX_MEMORY || colorRAMTemp.size() != COLOR_RAM_SIZE)  { rdr.exitChunkPayload(chunk); return false; }
+
+        // Commit validated memory buffers.
+        mem = std::move(memTemp);
+        colorRAM = std::move(colorRAMTemp);
 
         rdr.exitChunkPayload(chunk);
         return true;
