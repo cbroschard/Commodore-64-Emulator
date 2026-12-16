@@ -680,24 +680,38 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
             break;
         case 0x0D:
         {
-            uint8_t mask = value & 0x1F;
+            const uint8_t mask = value & 0x1F;
 
             if (value & 0x80)
             {
                 interruptEnable |= mask;
 
-                if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_IRQ))
-                {
-                    std::ostringstream out;
-                    out << "[" << getCIAName() << ":IRQ] IER write value=$"
-                        << std::hex << std::uppercase << std::setw(2) << std::setfill('0') << int(value)
-                        << " newIER=$" << std::setw(2) << int(interruptEnable & 0x1F);
-                    traceMgr->recordCustomEvent(out.str(), makeCIAStamp());
-                }
+                // Enabling an already-pending interrupt source
+                // must latch the master interrupt request.
+                if (interruptStatus & interruptEnable & 0x1F)
+                    interruptStatus |= 0x80;
             }
             else
             {
-                interruptEnable &= ~mask;
+                // Disabling a source does not acknowledge
+                // an already-latched interrupt request.
+                interruptEnable &= static_cast<uint8_t>(~mask);
+            }
+
+            if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_IRQ))
+            {
+                std::ostringstream out;
+
+                out << "[" << getCIAName()
+                    << ":IRQ] IER write value=$"
+                    << std::hex << std::uppercase
+                    << std::setw(2) << std::setfill('0')
+                    << int(value)
+                    << " newIER=$"
+                    << std::setw(2)
+                    << int(interruptEnable & 0x1F);
+
+                traceMgr->recordCustomEvent(out.str(), makeCIAStamp());
             }
 
             updateIRQLine();
@@ -1419,8 +1433,7 @@ std::string CIA6526::dumpRegisters(const std::string& group) const
     // Interrupts
     if (group == "icr" || group == "all")
     {
-        uint8_t sources = static_cast<uint8_t>(interruptStatus & 0x1F);
-        bool masterPending = (sources & interruptEnable) != 0;
+        const bool masterPending = (interruptStatus & 0x80) != 0;
 
         out << "\nInterrupt Registers\n\n";
 
@@ -1495,7 +1508,11 @@ std::string CIA6526::dumpRegisters(const std::string& group) const
 
 void CIA6526::setIERExact(uint8_t mask)
 {
-    mask &= 0x1F;
-    interruptEnable = mask;
+    interruptEnable = mask & 0x1F;
+
+    // Newly enabled pending sources assert the IRQ.
+    if (interruptStatus & interruptEnable & 0x1F)
+        interruptStatus |= 0x80;
+
     updateIRQLine();
 }

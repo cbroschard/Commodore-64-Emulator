@@ -49,7 +49,7 @@ class CIA6526
         inline void disableAllIRQs() { setIERExact(0); }
         inline uint8_t getIER() const { return interruptEnable & 0x1F; }
         inline uint8_t getIFR() const { return interruptStatus & 0x1F; }
-        inline bool irqLineActive() const { return (interruptStatus & interruptEnable & 0x1F) != 0; }
+        inline bool irqLineActive() const {  return (interruptStatus & 0x80) != 0; }
         inline CIAIRQSnapshot snapshotIRQs() const { return CIAIRQSnapshot{getIER()}; }
         inline void restoreIRQs(const CIAIRQSnapshot& snapshot) { setIERExact(snapshot.ier & 0x1F); }
 
