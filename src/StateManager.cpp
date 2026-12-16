@@ -151,11 +151,43 @@ bool StateManager::load(const std::string& path)
     if (!audioGuard.isLocked())
         return false;
 
-    // Temporary rollback state.
-    //
-    // If loading the requested state fails after partially modifying
-    // the machine, restore the state that existed before the load.
     std::filesystem::path rollbackPath;
+    bool rollbackReady = false;
+
+    // Remove the temporary rollback file.
+    auto cleanupRollback = [&]()
+    {
+        if (!rollbackPath.empty())
+        {
+            std::error_code ec;
+            std::filesystem::remove(rollbackPath, ec);
+        }
+    };
+
+    // Attempt rollback without allowing another exception
+    // to escape the original error handler.
+    auto restoreRollback = [&]() -> bool
+    {
+        if (!rollbackReady)
+            return false;
+
+        try
+        {
+            if (!loadInternal(rollbackPath.string()))
+                return false;
+
+            if (components_.inputMgr)
+                components_.inputMgr->postLoadState();
+
+            components_.audioOutput->clearQueuedAudio();
+
+            return true;
+        }
+        catch (...)
+        {
+            return false;
+        }
+    };
 
     try
     {
@@ -163,84 +195,64 @@ bool StateManager::load(const std::string& path)
             std::filesystem::temp_directory_path() /
             (
                 "commodore_state_rollback_" +
-                std::to_string(
-                    std::chrono::steady_clock::now()
-                        .time_since_epoch()
-                        .count()) +
-                ".sav"
+                std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".sav"
             );
 
-        // Capture the machine exactly as it exists before attempting
-        // to load the requested state.
+        // Capture the current machine state before loading.
         if (!save(rollbackPath.string()))
+        {
+            cleanupRollback();
             return false;
+        }
 
-        // Attempt the real load.
+        rollbackReady = true;
+
+        // Attempt the requested state load.
         if (loadInternal(path))
         {
-            // Reconcile host input after a successful user-requested load.
             if (components_.inputMgr)
                 components_.inputMgr->postLoadState();
 
             components_.audioOutput->clearQueuedAudio();
 
-            std::error_code ec;
-            std::filesystem::remove(rollbackPath, ec);
-
+            cleanupRollback();
             return true;
         }
-
-        // The requested state failed to load. Restore the original
-        // machine state.
-        const bool restored = loadInternal(rollbackPath.string());
-
-        std::error_code ec;
-        std::filesystem::remove(rollbackPath, ec);
-
-        if (!restored)
-        {
-            #ifdef Debug
-            std::cerr
-                << "State load failed and rollback state could not be restored.\n";
-            #endif
-        }
-
-        return false;
     }
     catch (const std::exception& e)
     {
         #ifdef Debug
-        std::cerr << "State load exception: " << e.what() << "\n";
+        std::cerr << "State load exception: "
+                  << e.what() << "\n";
         #endif
-
-        if (!rollbackPath.empty())
-        {
-            // Best-effort rollback.
-            loadInternal(rollbackPath.string());
-
-            std::error_code ec;
-            std::filesystem::remove(rollbackPath, ec);
-        }
-
-        return false;
     }
     catch (...)
     {
         #ifdef Debug
         std::cerr << "Unknown exception while loading state.\n";
         #endif
-
-        if (!rollbackPath.empty())
-        {
-            // Best-effort rollback.
-            loadInternal(rollbackPath.string());
-
-            std::error_code ec;
-            std::filesystem::remove(rollbackPath, ec);
-        }
-
-        return false;
     }
+
+    // Restore the original machine state if a valid
+    // rollback file was successfully created.
+    if (rollbackReady)
+    {
+        if (!restoreRollback())
+        {
+            std::cerr
+                << "State load failed and rollback "
+                << "could not be restored.\n"
+                << "Recovery state retained at: "
+                << rollbackPath << "\n";
+
+            // Retain the recovery file for manual recovery.
+            return false;
+        }
+    }
+
+    cleanupRollback();
+
+    return false;
 }
 
 bool StateManager::loadInternal(const std::string& path)
