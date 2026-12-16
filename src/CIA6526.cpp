@@ -238,37 +238,33 @@ uint8_t CIA6526::readRegister(uint16_t address)
 
         case 0x08:
         {
-            if (!todLatched)
-                latchTODClock();
+            // Reading tenths releases the TOD read latch.
+            result = binaryToBCD(todLatched ? todLatch[0] : todClock[0]);
 
-            result = binaryToBCD(todLatch[0]);
+            todLatched = false;
             break;
         }
 
         case 0x09:
         {
-            if (!todLatched)
-                latchTODClock();
-
-            result = binaryToBCD(todLatch[1]);
+            // Reading seconds does not change latch state.
+            result = binaryToBCD(todLatched ? todLatch[1] : todClock[1]);
             break;
         }
 
         case 0x0A:
         {
-            if (!todLatched)
-                latchTODClock();
-
-            result = binaryToBCD(todLatch[2]);
+            // Reading minutes does not change latch state.
+            result = binaryToBCD(todLatched ? todLatch[2] : todClock[2]);
             break;
         }
 
         case 0x0B:
         {
+            // Reading hours latches the entire TOD clock.
             if (!todLatched)
                 latchTODClock();
 
-            todLatched = false;
             result = binaryToBCD(todLatch[3]);
             break;
         }
