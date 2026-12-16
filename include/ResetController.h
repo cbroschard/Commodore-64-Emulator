@@ -19,6 +19,7 @@ class Cartridge;
 class CIA1;
 class CIA2;
 class CPU;
+class CPU6510Port;
 class DataBusLatch;
 class IEEE488Bus;
 class IECBus;
@@ -40,6 +41,7 @@ public:
         AudioOutput& audioOutput,
         Bus& bus,
         CPU& cpu,
+        CPU6510Port& cpu6510Port,
         DataBusLatch& dataBusLatch,
         IEEE488Bus& ieee488Bus,
         Memory& mem,
@@ -72,6 +74,7 @@ private:
     AudioOutput& audioOutput_;
     Bus& bus_;
     CPU& cpu_;
+    CPU6510Port& cpu6510Port_;
     DataBusLatch& dataBusLatch_;
     IEEE488Bus& ieee488Bus_;
     Memory& mem_;

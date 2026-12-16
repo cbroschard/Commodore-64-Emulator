@@ -23,6 +23,8 @@ class CPU6510Port
         void saveState(StateWriter& wrtr) const;
         bool loadState(const StateReader::Chunk& chunk, StateReader& rdr);
 
+        void reset();
+
         uint8_t readDDR() const;
         uint8_t readPort() const;
 

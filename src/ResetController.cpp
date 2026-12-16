@@ -12,6 +12,7 @@
 #include "CIA1.h"
 #include "CIA2.h"
 #include "CPU.h"
+#include "CPU6510Port.h"
 #include "DataBusLatch.h"
 #include "Drive/Drive.h"
 #include "IEC/IECBus.h"
@@ -30,6 +31,7 @@ ResetController::ResetController(
     AudioOutput& audioOutput,
     Bus& bus,
     CPU& cpu,
+    CPU6510Port& cpu6510Port,
     DataBusLatch& dataBusLatch,
     IEEE488Bus& ieee488Bus,
     Memory& mem,
@@ -53,6 +55,7 @@ ResetController::ResetController(
     : audioOutput_(audioOutput)
     , bus_(bus)
     , cpu_(cpu)
+    , cpu6510Port_(cpu6510Port)
     , dataBusLatch_(dataBusLatch)
     , ieee488Bus_(ieee488Bus)
     , mem_(mem)
@@ -161,7 +164,8 @@ void ResetController::warmReset()
         cart_.setExROMLine(true);
     }
 
-    pla_.updateMemoryControlRegister(0x37);
+    // Reset the CPU port and synchronize the PLA memory configuration.
+    cpu6510Port_.reset();
 
     iecBus_.reset();
     vic_.reset();
@@ -220,7 +224,8 @@ void ResetController::coldReset()
         cart_.setExROMLine(true);
     }
 
-    pla_.updateMemoryControlRegister(0x37);
+    // Reset the CPU port and synchronize the PLA memory configuration.
+    cpu6510Port_.reset();
 
     // Reset attached IEC disk drives during a cold reset.
     // Prevent previously uploaded fastloader code from

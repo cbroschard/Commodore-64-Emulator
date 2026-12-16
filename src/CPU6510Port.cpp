@@ -12,12 +12,9 @@
 
 CPU6510Port::CPU6510Port() :
     cass(nullptr),
-    pla(nullptr),
-    dataDirectionRegister(0x2F),
-    outputLatch(0x37),
-    cassetteSenseLow(false)
+    pla(nullptr)
 {
-    applySideEffects();
+    reset();
 }
 
 CPU6510Port::~CPU6510Port() = default;
@@ -55,6 +52,16 @@ bool CPU6510Port::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     applySideEffects();
 
     return true;
+}
+
+void CPU6510Port::reset()
+{
+    dataDirectionRegister = 0x2F;
+    outputLatch = 0x37;
+    cassetteSenseLow = false;
+
+    // Synchronize memory banking and cassette motor state.
+    applySideEffects();
 }
 
 uint8_t CPU6510Port::readDDR() const
