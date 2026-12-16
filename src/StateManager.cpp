@@ -512,6 +512,10 @@ bool StateManager::loadInternal(const std::string& path)
     bool cartridgeStateRestored = false;
     bool cassetteStateRestored = false;
     bool reuStateRestored = false;
+    bool cpuExtendedStateRestored = false;
+    bool cia1ExtendedStateRestored = false;
+    bool cia2ExtendedStateRestored = false;
+    bool vicExtendedStateRestored = false;
 
     while (rdr.cursor() < rdr.size())
     {
@@ -547,10 +551,13 @@ bool StateManager::loadInternal(const std::string& path)
 
         if (isCPU)
         {
-            if (!components_.cpu->loadState(chunk, rdr)) return false;
+            if (!components_.cpu->loadState(chunk, rdr))
+                return false;
 
             if (std::memcmp(chunk.tag, "CPU0", 4) == 0)
                 cpuStateRestored = true;
+            else
+                cpuExtendedStateRestored = true;
 
             #ifdef Debug
             std::cout << "Loaded processor\n";
@@ -569,21 +576,27 @@ bool StateManager::loadInternal(const std::string& path)
         }
         else if (isCIA1)
         {
-            if (!components_.cia1->loadState(chunk, rdr)) return false;
+            if (!components_.cia1->loadState(chunk, rdr))
+                return false;
 
             if (std::memcmp(chunk.tag, "CIA1", 4) == 0)
-
                 cia1StateRestored = true;
+            else
+                cia1ExtendedStateRestored = true;
+
             #ifdef Debug
             std::cout << "Loaded CIA1\n";
             #endif
         }
         else if (isCIA2)
         {
-            if (!components_.cia2->loadState(chunk, rdr)) return false;
+            if (!components_.cia2->loadState(chunk, rdr))
+                return false;
 
             if (std::memcmp(chunk.tag, "CIA2", 4) == 0)
                 cia2StateRestored = true;
+            else
+                cia2ExtendedStateRestored = true;
 
             #ifdef Debug
             std::cout << "Loaded CIA2\n";
@@ -598,10 +611,13 @@ bool StateManager::loadInternal(const std::string& path)
         }
         else if (isVIC)
         {
-            if (!components_.vic->loadState(chunk, rdr)) return false;
+            if (!components_.vic->loadState(chunk, rdr))
+                return false;
 
             if (std::memcmp(chunk.tag, "VIC0", 4) == 0)
                 vicStateRestored = true;
+            else
+                vicExtendedStateRestored = true;
 
             #ifdef Debug
             std::cout << "Loaded VIC\n";
@@ -852,8 +868,17 @@ bool StateManager::loadInternal(const std::string& path)
         return false;
 
     // Reject incomplete machine states.
-    if (!cpuStateRestored || !cpuPortStateRestored || !cia1StateRestored || !cia2StateRestored || !vicStateRestored ||
-        !memoryStateRestored ||!sidStateRestored)
+    if (!cpuStateRestored ||
+        !cpuExtendedStateRestored ||
+        !cpuPortStateRestored ||
+        !cia1StateRestored ||
+        !cia1ExtendedStateRestored ||
+        !cia2StateRestored ||
+        !cia2ExtendedStateRestored ||
+        !vicStateRestored ||
+        !vicExtendedStateRestored ||
+        !memoryStateRestored ||
+        !sidStateRestored)
     {
         return false;
     }
