@@ -112,15 +112,16 @@ void CIA6526::setMode(VideoMode mode)
 
 void CIA6526::setCNTLine(bool level)
 {
-    const bool falling = cntLevel && !level;
+    const bool rising = !cntLevel && level;
 
     if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_CNT))
     {
         std::ostringstream out;
+
         out << "[" << getCIAName() << ":CNT] level="
             << (level ? "H" : "L")
-            << " falling="
-            << (falling ? "Y" : "N");
+            << " rising="
+            << (rising ? "Y" : "N");
 
         traceMgr->recordCustomEvent(out.str(), makeCIAStamp());
     }
@@ -128,7 +129,7 @@ void CIA6526::setCNTLine(bool level)
     lastCNT = cntLevel;
     cntLevel = level;
 
-    if (!falling)
+    if (!rising)
         return;
 
     cntChangedA();
@@ -956,7 +957,7 @@ void CIA6526::cntChangedA()
     const bool taStarted = (timerAControl & 0x01) != 0;
     const bool taCNT     = (timerAControl & 0x20) != 0;
 
-    // Timer A counts CNT falling edges only when CRA bit5 selects CNT.
+    // Timer A counts CNT rising edges only when CRA bit5 selects CNT.
     if (!taStarted || !taCNT)
         return;
 
@@ -1008,7 +1009,7 @@ void CIA6526::cntChangedB()
     const bool tbCNT     = (timerBControl & 0x20) != 0;
     const bool tbCascade = (timerBControl & 0x40) != 0;
 
-    // Timer B counts CNT falling edges only when CRB selects CNT,
+    // Timer B counts CNT rising edges only when CRB selects CNT,
     // and not when CRB selects Timer A cascade.
     if (!tbStarted || !tbCNT || tbCascade)
         return;
