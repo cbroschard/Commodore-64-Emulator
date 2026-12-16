@@ -36,11 +36,18 @@ void DataBusLatch::reset()
 void DataBusLatch::saveState(StateWriter& wrtr) const
 {
     wrtr.beginChunk("OBUS");
-    wrtr.writeU32(1); // version
+    wrtr.writeU32(2); // version
 
     wrtr.writeU8(latchedValue);
-
     wrtr.writeU8(static_cast<uint8_t>(lastDriver));
+
+    wrtr.writeU64(lastUpdateCycle);
+
+    for (int bit = 0; bit < 8; ++bit)
+    {
+        wrtr.writeU64(lastDrivenCycle[bit]);
+        wrtr.writeU64(maxObservedAge[bit]);
+    }
 
     wrtr.endChunk();
 }
@@ -52,19 +59,67 @@ bool DataBusLatch::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
     rdr.enterChunkPayload(chunk);
 
+    auto fail = [&]() -> bool
+    {
+        rdr.exitChunkPayload(chunk);
+        return false;
+    };
+
     uint32_t ver = 0;
-    if (!rdr.readU32(ver))                          { rdr.exitChunkPayload(chunk); return false; }
-    if (ver != 1)                                   { rdr.exitChunkPayload(chunk); return false; }
 
-    if (!rdr.readU8(latchedValue))                  { rdr.exitChunkPayload(chunk); return false; }
+    if (!rdr.readU32(ver))
+        return fail();
 
-    uint8_t ld = 0;
-    if (!rdr.readU8(ld))                            { rdr.exitChunkPayload(chunk); return false; }
-    lastDriver = static_cast<Driver>(ld);
+    if (ver != 1 && ver != 2)
+        return fail();
 
-    lastUpdateCycle = 0;
+    // Deserialize into temporary variables.
+    uint8_t value = 0;
+    uint8_t driver = 0;
+
+    uint64_t updateCycle = 0;
+    uint64_t drivenCycles[8] = {};
+    uint64_t observedAges[8] = {};
+
+    if (!rdr.readU8(value))
+        return fail();
+
+    if (!rdr.readU8(driver))
+        return fail();
+
+    // Validate the driver enumeration.
+    if (driver > static_cast<uint8_t>(Driver::VIC))
+        return fail();
+
+    // Version 2 includes diagnostic timing.
+    if (ver >= 2)
+    {
+        if (!rdr.readU64(updateCycle))
+            return fail();
+
+        for (int bit = 0; bit < 8; ++bit)
+        {
+            if (!rdr.readU64(drivenCycles[bit]))
+                return fail();
+
+            if (!rdr.readU64(observedAges[bit]))
+                return fail();
+        }
+    }
+
+    // Commit validated state.
+    latchedValue = value;
+    lastDriver = static_cast<Driver>(driver);
+    lastUpdateCycle = updateCycle;
+
+    for (int bit = 0; bit < 8; ++bit)
+    {
+        lastDrivenCycle[bit] = drivenCycles[bit];
+        maxObservedAge[bit] = observedAges[bit];
+    }
 
     rdr.exitChunkPayload(chunk);
+
     return true;
 }
 
@@ -89,7 +144,10 @@ void DataBusLatch::drive(uint8_t value, uint8_t driveMask, Driver driver, uint64
     }
 
     if (driveMask != 0)
+    {
         lastDriver = driver;
+        lastUpdateCycle = cycle;
+    }
 }
 
 uint8_t DataBusLatch::sample() const
