@@ -145,11 +145,11 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                             [&components]() { if (components.uiBridge) components.uiBridge->toggleManualPause(); });
 
     components.resetCtl = std::make_unique<ResetController>(*components.audioOutput, *components.bus, *components.cpu, *components.dataBus,
-                                                            *components.ieee488Bus, *components.mem, *components.pla, *components.cia1,
-                                                            *components.cia2, *components.vic, *components.sid, *components.iecBus,
-                                                            *components.inputMgr, *components.cart, *components.userPort,
-                                                            components.media.get(), roms.basicROM, roms.kernalROM, roms.charROM,
-                                                            runtime.videoMode, runtime.sidModel, runtime.cpuCfg);
+                                                            *components.ieee488Bus, *components.mem, *components.pla, *components.reu,
+                                                            *components.cia1, *components.cia2, *components.vic, *components.sid,
+                                                            *components.iecBus, *components.inputMgr, *components.cart,
+                                                            *components.userPort, components.media.get(), roms.basicROM, roms.kernalROM,
+                                                            roms.charROM, runtime.videoMode, runtime.sidModel, runtime.cpuCfg);
 
     components.uiBridge = std::make_unique<UIBridge>(*components.ui, *components.expansionManager.get(), components.media.get(),
                                                       components.inputMgr.get(), runtime.uiPaused, runtime.running,

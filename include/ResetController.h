@@ -26,6 +26,7 @@ class InputManager;
 class MediaManager;
 class Memory;
 class PLA;
+class REU;
 class SIDManager;
 class UserPort;
 class Vic;
@@ -43,6 +44,7 @@ public:
         IEEE488Bus& ieee488Bus,
         Memory& mem,
         PLA& pla,
+        REU& reu,
         CIA1& cia1,
         CIA2& cia2,
         Vic& vic,
@@ -74,6 +76,7 @@ private:
     IEEE488Bus& ieee488Bus_;
     Memory& mem_;
     PLA& pla_;
+    REU& reu_;
     CIA1& cia1_;
     CIA2& cia2_;
     Vic& vic_;

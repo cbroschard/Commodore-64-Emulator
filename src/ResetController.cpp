@@ -20,6 +20,7 @@
 #include "MediaManager.h"
 #include "Memory.h"
 #include "PLA.h"
+#include "REU.h"
 #include "ResetController.h"
 #include "SID/SIDManager.h"
 #include "UserPort/UserPort.h"
@@ -33,6 +34,7 @@ ResetController::ResetController(
     IEEE488Bus& ieee488Bus,
     Memory& mem,
     PLA& pla,
+    REU& reu,
     CIA1& cia1,
     CIA2& cia2,
     Vic& vic,
@@ -55,6 +57,7 @@ ResetController::ResetController(
     , ieee488Bus_(ieee488Bus)
     , mem_(mem)
     , pla_(pla)
+    , reu_(reu)
     , cia1_(cia1)
     , cia2_(cia2)
     , vic_(vic)
@@ -165,6 +168,7 @@ void ResetController::warmReset()
     cia1_.reset();
     cia2_.reset();
     dataBusLatch_.reset();
+    reu_.reset();
     userPort_.reset();
     sid_.reset();
     inputMgr_.resetInputState();
@@ -256,6 +260,7 @@ void ResetController::coldReset()
     cia1_.reset();
     cia2_.reset();
     dataBusLatch_.reset();
+    reu_.reset();
     userPort_.reset();
     sid_.reset();
     inputMgr_.resetInputState();
