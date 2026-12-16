@@ -516,6 +516,11 @@ bool StateManager::loadInternal(const std::string& path)
     bool cia1ExtendedStateRestored = false;
     bool cia2ExtendedStateRestored = false;
     bool vicExtendedStateRestored = false;
+    bool dataBusStateRestored = false;
+    bool inputStateRestored = false;
+    bool rs232AdapterStateRestored = false;
+    bool rs232DeviceStateRestored = false;
+    bool ieee488StateRestored = false;
 
     while (rdr.cursor() < rdr.size())
     {
@@ -604,7 +609,11 @@ bool StateManager::loadInternal(const std::string& path)
         }
         else if (isDataBus)
         {
-            if (!components_.dataBus->loadState(chunk, rdr)) return false;
+            if (!components_.dataBus->loadState(chunk, rdr))
+                return false;
+
+            dataBusStateRestored = true;
+
             #ifdef Debug
             std::cout << "Loaded DataBusLatch\n";
             #endif
@@ -680,7 +689,11 @@ bool StateManager::loadInternal(const std::string& path)
         }
         else if (std::memcmp(chunk.tag, "INPT", 4) == 0)
         {
-            if (!components_.inputMgr->loadState(chunk, rdr)) return false;
+            if (!components_.inputMgr->loadState(chunk, rdr))
+                return false;
+
+            inputStateRestored = true;
+
             #ifdef Debug
             std::cout << "Loaded Input\n";
             #endif
@@ -731,6 +744,8 @@ bool StateManager::loadInternal(const std::string& path)
 
             if (!ok)
                 return false;
+
+            ieee488StateRestored = true;
 
             #ifdef Debug
             std::cout << "Loaded IEEE-488 bus\n";
@@ -806,10 +821,12 @@ bool StateManager::loadInternal(const std::string& path)
             std::cout << "Loaded 4040 drive\n";
             #endif
         }
-                else if (std::memcmp(chunk.tag, "UR23", 4) == 0)
+        else if (std::memcmp(chunk.tag, "UR23", 4) == 0)
         {
             if (!components_.userPortRS232Adapter->loadState(chunk, rdr))
                 return false;
+
+            rs232AdapterStateRestored = true;
 
             #ifdef Debug
             std::cout << "Loaded User Port RS232 Adapter\n";
@@ -819,6 +836,8 @@ bool StateManager::loadInternal(const std::string& path)
         {
             if (!components_.rs232Device->loadState(chunk, rdr))
                 return false;
+
+            rs232DeviceStateRestored = true;
 
             #ifdef Debug
             std::cout << "Loaded RS232 Device\n";
@@ -878,10 +897,19 @@ bool StateManager::loadInternal(const std::string& path)
         !vicStateRestored ||
         !vicExtendedStateRestored ||
         !memoryStateRestored ||
-        !sidStateRestored)
+        !sidStateRestored ||
+        !dataBusStateRestored ||
+        !printerIECStateRestored ||
+        !inputStateRestored ||
+        !rs232AdapterStateRestored ||
+        !rs232DeviceStateRestored)
     {
         return false;
     }
+
+    // IEEE-488 state is required when the bus exists.
+    if (components_.ieee488Bus && !ieee488StateRestored)
+        return false;
 
     components_.cpu->postLoadState();
     components_.userPortRS232Adapter->postLoadState();
