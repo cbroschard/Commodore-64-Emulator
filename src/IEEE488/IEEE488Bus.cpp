@@ -23,7 +23,8 @@ IEEE488Bus::IEEE488Bus() :
     eoi(true),
     ifc(true),
     ren(true),
-    srq(true)
+    srq(true),
+    hostCpuHz(1022727.0)
 {
 
 }
@@ -331,6 +332,10 @@ bool IEEE488Bus::loadState(StateReader& rdr)
 
     dispatchingChanges = false;
 
+    // Reset fractional clock scheduling after state restoration.
+    for (auto& entry : devices)
+        entry.cycleAccumulator = 0.0;
+
     return true;
 }
 
@@ -340,6 +345,8 @@ void IEEE488Bus::reset()
 
     for (auto& entry : devices)
     {
+        entry.cycleAccumulator = 0.0;
+
         entry.dio = 0xFF;
 
         entry.dav  = true;
@@ -359,11 +366,12 @@ void IEEE488Bus::tick(uint32_t cycles)
 {
     for (uint32_t i = 0; i < cycles; ++i)
     {
-        // Process controller or device changes from the previous cycle.
+        // Process controller or device changes
+        // from the previous cycle.
         dispatchPendingChanges();
 
-        // Snapshot IDs to avoid holding references into the vector
-        // while drive callbacks are executing.
+        // Snapshot IDs to avoid holding references into
+        // the vector while drive callbacks are executing.
         std::vector<DeviceId> driveIds;
 
         for (const auto& entry : devices)
@@ -372,7 +380,7 @@ void IEEE488Bus::tick(uint32_t cycles)
                 driveIds.push_back(entry.id);
         }
 
-        // Execute each attached drive.
+        // Execute each drive at its independent clock rate.
         for (DeviceId id : driveIds)
         {
             auto* entry = findDevice(id);
@@ -380,17 +388,51 @@ void IEEE488Bus::tick(uint32_t cycles)
             if (!entry || !entry->drive)
                 continue;
 
-            Drive* drive = entry->drive;
+            entry->cycleAccumulator += entry->drive->clockHz() / hostCpuHz;
 
-            drive->tick(1);
+            while (true)
+            {
+                // Reacquire the entry after callbacks.
+                entry = findDevice(id);
 
-            // Deliver transitions generated during drive execution.
-            dispatchPendingChanges();
+                if (!entry || !entry->drive)
+                    break;
+
+                Drive* drive = entry->drive;
+
+                if (drive->isBreakpointHit() || drive->isWatchpointHit())
+                    return;
+
+                if (entry->cycleAccumulator < 1.0)
+                    break;
+
+                entry->cycleAccumulator -= 1.0;
+
+                drive->tick(1);
+
+                // Deliver transitions generated during
+                // drive execution.
+                dispatchPendingChanges();
+
+                entry = findDevice(id);
+
+                if (!entry || !entry->drive)
+                    break;
+
+                if (entry->drive->isBreakpointHit() || entry->drive->isWatchpointHit())
+                    return;
+            }
         }
 
         // Process any remaining transitions.
         dispatchPendingChanges();
     }
+}
+
+void IEEE488Bus::setHostCpuHz(double hz)
+{
+    if (hz > 0.0)
+        hostCpuHz = hz;
 }
 
 bool IEEE488Bus::attachController(DeviceId id)

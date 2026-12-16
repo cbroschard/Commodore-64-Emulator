@@ -11,6 +11,7 @@
 #include "CPUTiming.h"
 #include "DebugManager.h"
 #include "EmulationSession.h"
+#include "IEEE488/IEEE488Bus.h"
 #include "MachineComponents.h"
 #include "MachineRomConfig.h"
 #include "MachineRunTimeState.h"
@@ -158,6 +159,9 @@ bool EmulationSession::initializeMachine()
 
     iecBus_.setHostCpuHz(runtime_.cpuCfg->clockSpeedHz);
     iecBus_.setRomControlledIEC(true);
+
+    if (components_.ieee488Bus)
+        components_.ieee488Bus->setHostCpuHz(runtime_.cpuCfg->clockSpeedHz);
 
     sid_.setSampleRate(audioOutput_.getSampleRate());
 
@@ -474,6 +478,9 @@ void EmulationSession::syncTimingFromRuntimeMode()
     videoOutput_.setMode(runtime_.videoMode);
 
     iecBus_.setHostCpuHz(runtime_.cpuCfg->clockSpeedHz);
+
+    if (components_.ieee488Bus)
+        components_.ieee488Bus->setHostCpuHz(runtime_.cpuCfg->clockSpeedHz);
 
     frameDuration_ = std::chrono::duration<double, std::milli>(
         1000.0 / runtime_.cpuCfg->frameRate

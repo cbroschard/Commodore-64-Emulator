@@ -51,6 +51,7 @@ class IEEE488Bus
         void reset();
 
         void tick(uint32_t cycles);
+        void setHostCpuHz(double hz);
 
         // Controller Management
         bool attachController(DeviceId id);
@@ -128,6 +129,9 @@ class IEEE488Bus
             IEEE488Device* device = nullptr;
             Drive* drive = nullptr;
 
+            // Fractional drive clock accumulator.
+            double cycleAccumulator = 0.0;
+
             uint8_t dio = 0xFF;
 
             bool dav  = true;
@@ -162,6 +166,8 @@ class IEEE488Bus
         bool ifc;   // Interface clear
         bool ren;   // Remote enable
         bool srq;   // Service request
+
+        double hostCpuHz;
 
         void resolveSignals();
         AttachedDevice* findDevice(DeviceId id);
