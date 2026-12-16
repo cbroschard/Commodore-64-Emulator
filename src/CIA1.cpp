@@ -52,7 +52,7 @@ void CIA1::saveState(StateWriter& wrtr) const
 
     // Write CI1X chunk for runtime statue
     wrtr.beginChunk("CI1X");
-    wrtr.writeU32(2); // version
+    wrtr.writeU32(3); // version
 
     // Base runtime state
     saveBaseRuntimeState(wrtr);
@@ -99,16 +99,16 @@ bool CIA1::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         uint32_t ver = 0;
         if (!rdr.readU32(ver))                                          { rdr.exitChunkPayload(chunk); return false; }
-        if (ver != 1 && ver != 2)                                       { rdr.exitChunkPayload(chunk); return false; }
+        if (ver != 1 && ver != 2 && ver != 3)                           { rdr.exitChunkPayload(chunk); return false; }
 
-        if (!loadBaseRuntimeState(rdr))                                 { rdr.exitChunkPayload(chunk); return false; }
+        if (!loadBaseRuntimeState(rdr, ver >= 3))                       { rdr.exitChunkPayload(chunk); return false; }
 
         // Load current cassette state
         if (!rdr.readBool(prevReadLevel))                               { rdr.exitChunkPayload(chunk); return false; }
         if (!rdr.readBool(cassetteReadLineLevel))                       { rdr.exitChunkPayload(chunk); return false; }
         if (!rdr.readBool(gateWasOpenPrev))                             { rdr.exitChunkPayload(chunk); return false; }
 
-        if (ver == 2)
+        if (ver >= 2)
         {
             if (!rdr.readBool(prevPB4High))                             { rdr.exitChunkPayload(chunk); return false; }
         }

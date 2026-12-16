@@ -69,7 +69,7 @@ class CIA6526
         bool loadBaseState(StateReader& rdr);
 
         void saveBaseRuntimeState(StateWriter& wrtr) const;
-        bool loadBaseRuntimeState(StateReader& rdr);
+        bool loadBaseRuntimeState(StateReader& rdr, bool hasTODStopped);
 
         uint8_t driveDataBus(uint8_t value);
 
@@ -159,6 +159,7 @@ class CIA6526
         bool todLatched;
         bool todAlarmSetMode;
         bool todAlarmTriggered;
+        bool todStopped;
 
         bool cntLevel;
         bool lastCNT;

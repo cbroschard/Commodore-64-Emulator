@@ -38,6 +38,7 @@ CIA6526::CIA6526() :
     todLatched(false),
     todAlarmSetMode(false),
     todAlarmTriggered(false),
+    todStopped(false),
     cntLevel(true),
     lastCNT(true),
     shiftReg(0),
@@ -96,6 +97,7 @@ void CIA6526::reset()
     todLatched          = false;
     todAlarmSetMode     = false;
     todAlarmTriggered   = false;
+    todStopped          = false;
 
     cntLevel            = true;
     lastCNT             = true;
@@ -138,22 +140,25 @@ void CIA6526::setCNTLine(bool level)
 
 void CIA6526::updateTimers(uint32_t cyclesElapsed)
 {
-    // Handle Timer A / B as before
+    // Update hardware timers independently of TOD.
     updateTimerA(cyclesElapsed);
     updateTimerB(cyclesElapsed);
 
-    // TOD
-    todTicks += cyclesElapsed;
-    while (todTicks >= todIncrementThreshold)
+    // Advance TOD only when the clock is running.
+    if (!todStopped)
     {
-        incrementTODClock(todTicks, todClock, todIncrementThreshold);
+        todTicks += cyclesElapsed;
+
+        while (todTicks >= todIncrementThreshold)
+            incrementTODClock(todTicks, todClock, todIncrementThreshold);
     }
+
     checkTODAlarm(todClock, todAlarm, todAlarmTriggered, interruptStatus, interruptEnable);
 
-    // Run chip specific processing
+    // Run chip-specific processing.
     postTimerUpdates(cyclesElapsed);
 
-    // Reflect shared IRQ line
+    // Reflect shared IRQ line.
     updateIRQLine();
 }
 
@@ -515,6 +520,14 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
             else // Writing to clock
             {
                 todClock[0] = bcdToBinary(value & 0x0F);
+
+                // Writing tenths restarts a stopped TOD clock.
+                if (todStopped)
+                {
+                    todTicks = 0;
+                    todStopped = false;
+                }
+
                 if (todLatched)
                     todLatch[0] = todClock[0];
 
@@ -645,6 +658,10 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
                     hourValue ^= 0x80;
 
                 todClock[3] = decodeTODHour(hourValue);
+
+                // Writing hours stops TOD until tenths is written.
+                todStopped = true;
+                todTicks = 0;
 
                 if (todLatched)
                     todLatch[3] = todClock[3];
@@ -1170,9 +1187,11 @@ void CIA6526::saveBaseRuntimeState(StateWriter& wrtr) const
 
     wrtr.writeU8(shiftReg);
     wrtr.writeU8(shiftCount);
+
+    wrtr.writeBool(todStopped);
 }
 
-bool CIA6526::loadBaseRuntimeState(StateReader& rdr)
+bool CIA6526::loadBaseRuntimeState(StateReader& rdr, bool hasTODStopped)
 {
     uint8_t modeTemp = 0;
     if (!rdr.readU8(modeTemp))              return false;
@@ -1200,6 +1219,17 @@ bool CIA6526::loadBaseRuntimeState(StateReader& rdr)
 
     if (!rdr.readU8(shiftReg))              return false;
     if (!rdr.readU8(shiftCount))            return false;
+
+    if (hasTODStopped)
+    {
+        if (!rdr.readBool(todStopped))
+            return false;
+    }
+    else
+    {
+        // Legacy save states always advanced the TOD clock.
+        todStopped = false;
+    }
 
     return true;
 }

@@ -38,7 +38,7 @@ void CIA2::saveState(StateWriter& wrtr) const
 
     // Write CI2X chunk for runtime status
     wrtr.beginChunk("CI2X");
-    wrtr.writeU32(1); // version
+    wrtr.writeU32(2); // version
 
     // Base runtime state
     saveBaseRuntimeState(wrtr);
@@ -96,9 +96,9 @@ bool CIA2::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         uint32_t ver = 0;
         if (!rdr.readU32(ver))                                              { rdr.exitChunkPayload(chunk); return false; }
-        if (ver != 1)                                                       { rdr.exitChunkPayload(chunk); return false; }
+        if (ver != 1 && ver != 2)                                           { rdr.exitChunkPayload(chunk); return false; }
 
-        if (!loadBaseRuntimeState(rdr))                                 { rdr.exitChunkPayload(chunk); return false; }
+        if (!loadBaseRuntimeState(rdr, ver >= 2))                           { rdr.exitChunkPayload(chunk); return false; }
 
         // Load IEC
         if (!rdr.readBool(iecProtocolEnabled))                              { rdr.exitChunkPayload(chunk); return false; }
