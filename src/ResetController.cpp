@@ -12,6 +12,7 @@
 #include "CIA1.h"
 #include "CIA2.h"
 #include "CPU.h"
+#include "DataBusLatch.h"
 #include "Drive/Drive.h"
 #include "IEC/IECBus.h"
 #include "Input/InputManager.h"
@@ -27,6 +28,7 @@ ResetController::ResetController(
     AudioOutput& audioOutput,
     Bus& bus,
     CPU& cpu,
+    DataBusLatch& dataBusLatch,
     Memory& mem,
     PLA& pla,
     CIA1& cia1,
@@ -47,6 +49,7 @@ ResetController::ResetController(
     : audioOutput_(audioOutput)
     , bus_(bus)
     , cpu_(cpu)
+    , dataBusLatch_(dataBusLatch)
     , mem_(mem)
     , pla_(pla)
     , cia1_(cia1)
@@ -229,6 +232,7 @@ void ResetController::coldReset()
     vic_.reset();
     cia1_.reset();
     cia2_.reset();
+    dataBusLatch_.reset();
     userPort_.reset();
     sid_.reset();
     inputMgr_.resetInputState();

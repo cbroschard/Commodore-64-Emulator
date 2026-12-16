@@ -19,6 +19,7 @@ class Cartridge;
 class CIA1;
 class CIA2;
 class CPU;
+class DataBusLatch;
 class IECBus;
 class InputManager;
 class MediaManager;
@@ -37,6 +38,7 @@ public:
         AudioOutput& audioOutput,
         Bus& bus,
         CPU& cpu,
+        DataBusLatch& dataBusLatch,
         Memory& mem,
         PLA& pla,
         CIA1& cia1,
@@ -66,6 +68,7 @@ private:
     AudioOutput& audioOutput_;
     Bus& bus_;
     CPU& cpu_;
+    DataBusLatch& dataBusLatch_;
     Memory& mem_;
     PLA& pla_;
     CIA1& cia1_;
