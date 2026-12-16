@@ -265,7 +265,8 @@ uint8_t CIA6526::readRegister(uint16_t address)
             if (!todLatched)
                 latchTODClock();
 
-            result = binaryToBCD(todLatch[3]);
+            result = encodeTODHour(todLatch[3]);
+
             break;
         }
 
@@ -354,7 +355,7 @@ uint8_t CIA6526::peekRegister(uint16_t address)
             return binaryToBCD(todLatched ? todLatch[2] : todClock[2]);
 
         case 0x0B:
-            return binaryToBCD(todLatched ? todLatch[3] : todClock[3]);
+            return encodeTODHour(todLatched ? todLatch[3] : todClock[3]);
 
         case 0x0C:
             return serialDataRegister;
@@ -618,7 +619,7 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
         {
             if (todAlarmSetMode)
             {
-                todAlarm[3] = bcdToBinary(value & 0x3F);
+                todAlarm[3] = decodeTODHour(value);
                 todAlarmTriggered = false;
 
                 if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_IRQ))
@@ -636,7 +637,15 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
             }
             else
             {
-                todClock[3] = bcdToBinary(value & 0x3F);
+                // The 6526 toggles AM/PM when writing hour 12
+                // to the clock, but not when writing the alarm.
+                uint8_t hourValue = value & 0x9F;
+
+                if ((hourValue & 0x1F) == 0x12)
+                    hourValue ^= 0x80;
+
+                todClock[3] = decodeTODHour(hourValue);
+
                 if (todLatched)
                     todLatch[3] = todClock[3];
 
@@ -946,6 +955,34 @@ void CIA6526::checkTODAlarm(uint8_t todClock[], const uint8_t todAlarm[], bool& 
             triggerInterrupt(INTERRUPT_TOD_ALARM);
         }
     }
+}
+
+uint8_t CIA6526::encodeTODHour(uint8_t hour)
+{
+    hour %= 24;
+
+    const bool pm = hour >= 12;
+
+    uint8_t hour12 = hour % 12;
+
+    if (hour12 == 0)
+        hour12 = 12;
+
+    return static_cast<uint8_t>(binaryToBCD(hour12) | (pm ? 0x80 : 0x00));
+}
+
+uint8_t CIA6526::decodeTODHour(uint8_t value)
+{
+    const bool pm = (value & 0x80) != 0;
+
+    uint8_t hour = bcdToBinary(value & 0x1F);
+
+    hour %= 12;
+
+    if (pm)
+        hour += 12;
+
+    return hour;
 }
 
 void CIA6526::cntChangedA()

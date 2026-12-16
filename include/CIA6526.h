@@ -178,7 +178,10 @@ class CIA6526
         void latchTODClock();
 
         void incrementTODClock(uint32_t& todTicks, uint8_t todClock[], uint32_t todIncrementThreshold);
-        void checkTODAlarm(uint8_t todClock[], const uint8_t todAlarm[], bool& todAlarmTriggered, uint8_t& interruptStatus, uint8_t interruptEnable);
+        void checkTODAlarm(uint8_t todClock[], const uint8_t todAlarm[], bool& todAlarmTriggered, uint8_t& interruptStatus,
+                           uint8_t interruptEnable);
+        static uint8_t encodeTODHour(uint8_t hour);
+        static uint8_t decodeTODHour(uint8_t value);
 
         void cntChangedA();
         void cntChangedB();
