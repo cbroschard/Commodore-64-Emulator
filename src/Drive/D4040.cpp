@@ -27,9 +27,11 @@ D4040::D4040(int deviceNumber, const std::string& fdcROM, const std::string& loR
 
     driveCPU.attachCPUBusInstance(&d4040Bus6502);
     driveCPU.attachIRQLineInstance(&driveIRQ);
+    driveCPU.setUseMicroOps(true);
 
     controllerCPU.attachCPUBusInstance(&d4040Bus6504);
     controllerCPU.attachIRQLineInstance(&controllerIRQ);
+    controllerCPU.setUseMicroOps(true);
 
     driveCPU.attachExecutionHistoryInstance(&dosExecutionHistory);
 
