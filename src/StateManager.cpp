@@ -753,6 +753,21 @@ bool StateManager::loadInternal(const std::string& path)
         }
     }
 
+    // Every reconstructed disk drive must have a
+    // corresponding hardware state chunk.
+    for (size_t i = 0; i < components_.drives.size(); ++i)
+    {
+        if (components_.drives[i] && !driveStateRestored[i])
+        {
+            #ifdef Debug
+            std::cerr << "Missing hardware state for drive "
+                      << i << "\n";
+            #endif
+
+            return false;
+        }
+    }
+
     // An attached printer must have both hardware
     // and IEC state present in the save file.
     if (printerAttached && (!printerStateRestored || !printerIECStateRestored))
