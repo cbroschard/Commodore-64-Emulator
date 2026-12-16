@@ -298,13 +298,13 @@ uint8_t CIA6526::readRegister(uint16_t address)
 
         case 0x0E:
         {
-            result = timerAControl & 0x7F;
+            result = timerAControl & 0xEF;
             break;
         }
 
         case 0x0F:
         {
-            result = timerBControl & 0x7F;
+            result = static_cast<uint8_t>((timerBControl & 0x6F) | (todAlarmSetMode ? 0x80 : 0x00));
             break;
         }
 
@@ -367,10 +367,10 @@ uint8_t CIA6526::peekRegister(uint16_t address)
             return static_cast<uint8_t>(interruptStatus & 0x9F);
 
         case 0x0E:
-            return static_cast<uint8_t>(timerAControl & 0x7F);
+            return static_cast<uint8_t>(timerAControl & 0xEF);
 
         case 0x0F:
-            return static_cast<uint8_t>(timerBControl & 0x7F);
+            return static_cast<uint8_t>((timerBControl & 0x6F) | (todAlarmSetMode ? 0x80 : 0x00));
 
         default:
             return 0xFF;
@@ -719,7 +719,7 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
         }
         case 0x0E:
         {
-            const uint8_t cra = value & 0x7F;
+            const uint8_t cra = value;
 
             // Bit 4 = FORCE LOAD strobe.
             if (cra & 0x10)
