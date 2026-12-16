@@ -325,9 +325,9 @@ PLA::memoryBank PLA::resolveBank(uint16_t addr) const
     // ---------- $8000-$9FFF (ROML) ----------
     if (addr >= 0x8000 && addr <= 0x9FFF)
     {
-        // In normal 8K/16K cartridge modes, ROML is visible only when HIRAM is high.
-        // If HIRAM is low, RAM underneath $8000-$9FFF is visible.
-        if ((cfg == CartCfg::Cart8K || cfg == CartCfg::Cart16K) && hiram)
+        // Normal 8K/16K cartridge modes require
+        // both LORAM and HIRAM to enable ROML.
+        if ((cfg == CartCfg::Cart8K || cfg == CartCfg::Cart16K) && loram && hiram)
             return CARTRIDGE_LO;
 
         return RAM;
@@ -350,11 +350,21 @@ PLA::memoryBank PLA::resolveBank(uint16_t addr) const
     // ---------- $D000-$DFFF (I/O / CHAR_ROM) ----------
     if (addr >= 0xD000 && addr <= 0xDFFF)
     {
-        // 64K RAM mode completely exposes the RAM under I/O
+        // RAM is visible when both banking signals are low.
         if (!hiram && !loram)
             return RAM;
 
-        return charen ? IO : CHARACTER_ROM;
+        // I/O visibility depends on CHAREN and either
+        // LORAM or HIRAM being high.
+        if (charen)
+            return IO;
+
+        // In 16K cartridge mode, character ROM
+        // additionally requires HIRAM.
+        if (cfg == CartCfg::Cart16K && !hiram)
+            return RAM;
+
+        return CHARACTER_ROM;
     }
 
     // ---------- $E000-$FFFF (KERNAL) ----------
