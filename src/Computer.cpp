@@ -891,12 +891,24 @@ double Computer::getTargetFPS() const
 
 void Computer::warmReset()
 {
-     if (components_.resetCtl) components_.resetCtl->warmReset();
+    if (components_.resetCtl)
+    {
+        components_.resetCtl->warmReset();
+
+        // Discard any partially executed VIC cycle.
+        resumeAfterVicCycleBreakpoint = false;
+    }
 }
 
 void Computer::coldReset()
 {
-     if (components_.resetCtl) components_.resetCtl->coldReset();
+    if (components_.resetCtl)
+    {
+        components_.resetCtl->coldReset();
+
+        // Discard any partially executed VIC cycle.
+        resumeAfterVicCycleBreakpoint = false;
+    }
 }
 
 void Computer::setVideoMode(const std::string& mode)
