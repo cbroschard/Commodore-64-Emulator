@@ -40,6 +40,9 @@ D1541::D1541(int deviceNumber, const std::string& loRom, const std::string& hiRo
 
     driveCPU.attachCPUBusInstance(&d1541Bus);
 
+    // Enable cycle-accurate CPU execution for the 1541.
+    driveCPU.setUseMicroOps(true);
+
     driveCPU.attachExecutionHistoryInstance(&executionHistory);
 
     // Disabled by default to minimize overhead.
