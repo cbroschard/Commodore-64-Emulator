@@ -5,6 +5,7 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <limits>
 #include "StateWriter.h"
 
 StateWriter::StateWriter(uint32_t version) :
@@ -35,11 +36,35 @@ void StateWriter::beginFile()
 
 bool StateWriter::writeToFile(const std::string& path) const
 {
-    std::ofstream f(path, std::ios::binary);
-    if (!f) return false;
+    // Reject incomplete or invalid save-state buffers.
+    if (!chunkStack.empty() || buffer.size() < 8)
+        return false;
+
+    // Ensure the buffer size can be represented by streamsize.
+    if (buffer.size() > static_cast<size_t>(std::numeric_limits<std::streamsize>::max()))
+        return false;
+
+    std::ofstream f(path, std::ios::binary | std::ios::trunc);
+
+    if (!f)
+        return false;
+
     f.write(reinterpret_cast<const char*>(buffer.data()),
             static_cast<std::streamsize>(buffer.size()));
-    return static_cast<bool>(f);
+
+    if (!f)
+        return false;
+
+    // Flush buffered data and detect write errors.
+    f.flush();
+
+    if (!f)
+        return false;
+
+    // Explicitly close the stream to detect closure errors.
+    f.close();
+
+    return !f.fail();
 }
 
 void StateWriter::writeU8(uint8_t value)
