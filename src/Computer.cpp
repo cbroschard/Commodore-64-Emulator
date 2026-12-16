@@ -154,6 +154,19 @@ Computer::~Computer() noexcept
 
         components_.media.reset();
 
+        // Unregister IEC drives before destroying any drive objects.
+        // Prevent stale peripheral pointers during shutdown.
+        if (components_.iecBus)
+        {
+            const auto registered = components_.iecBus->getRegisteredPeripherals();
+
+            for (const auto& [deviceNumber, peripheral] : registered)
+            {
+                if (peripheral && peripheral->asDrive())
+                    components_.iecBus->unregisterDevice(deviceNumber);
+            }
+        }
+
         // Destroy drive objects while their buses are still alive.
         for (auto& drive : components_.drives)
             drive.reset();
