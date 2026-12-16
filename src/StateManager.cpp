@@ -259,16 +259,36 @@ bool StateManager::loadInternal(const std::string& path)
 {
     StateReader rdr;
 
-    // Try to read given file
-    const bool loaded   = rdr.loadFromFile(path);
-    const bool validate = rdr.readFileHeader();
-
-    // Fail if we can't load or validate the file
-    if (!loaded || !validate)
+    // Load the save-state file.
+    if (!rdr.loadFromFile(path))
     {
         #ifdef Debug
-        std::cout << "Unable to load .sav file!\n";
+        std::cerr << "Unable to load .sav file!\n";
         #endif
+
+        return false;
+    }
+
+    // Validate the save-state header.
+    if (!rdr.readFileHeader())
+    {
+        #ifdef Debug
+        std::cerr << "Invalid save-state header.\n";
+        #endif
+
+        return false;
+    }
+
+    // Reject unsupported file format versions.
+    if (rdr.version() != kStateVersion)
+    {
+        #ifdef Debug
+        std::cerr << "Unsupported save-state version: "
+                  << rdr.version()
+                  << " (supported version: "
+                  << kStateVersion << ")\n";
+        #endif
+
         return false;
     }
 
