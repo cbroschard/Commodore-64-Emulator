@@ -199,49 +199,25 @@ uint8_t CIA6526::readRegister(uint16_t address)
 
         case 0x04:
         {
-            timerASnap = timerA;
-            timerALatched = true;
-
-            result = static_cast<uint8_t>(timerASnap & 0xFF);
+            result = static_cast<uint8_t>(timerA & 0xFF);
             break;
         }
 
         case 0x05:
         {
-            if (timerALatched)
-            {
-                timerALatched = false;
-                result = static_cast<uint8_t>((timerASnap >> 8) & 0xFF);
-            }
-            else
-            {
-                result = static_cast<uint8_t>((timerA >> 8) & 0xFF);
-            }
-
+            result = static_cast<uint8_t>((timerA >> 8) & 0xFF);
             break;
         }
 
         case 0x06:
         {
-            timerBSnap = timerB;
-            timerBLatched = true;
-
-            result = static_cast<uint8_t>(timerBSnap & 0xFF);
+            result = static_cast<uint8_t>(timerB & 0xFF);
             break;
         }
 
         case 0x07:
         {
-            if (timerBLatched)
-            {
-                timerBLatched = false;
-                result = static_cast<uint8_t>((timerBSnap >> 8) & 0xFF);
-            }
-            else
-            {
-                result = static_cast<uint8_t>((timerB >> 8) & 0xFF);
-            }
-
+            result = static_cast<uint8_t>((timerB >> 8) & 0xFF);
             break;
         }
 
@@ -343,13 +319,13 @@ uint8_t CIA6526::peekRegister(uint16_t address)
             return static_cast<uint8_t>(timerA & 0xFF);
 
         case 0x05:
-            return timerALatched ? static_cast<uint8_t>((timerASnap >> 8) & 0xFF) : static_cast<uint8_t>((timerA >> 8) & 0xFF);
+            return static_cast<uint8_t>((timerA >> 8) & 0xFF);
 
         case 0x06:
             return static_cast<uint8_t>(timerB & 0xFF);
 
         case 0x07:
-            return timerBLatched ? static_cast<uint8_t>((timerBSnap >> 8) & 0xFF) : static_cast<uint8_t>((timerB >> 8) & 0xFF);
+            return static_cast<uint8_t>((timerB >> 8) & 0xFF);
 
         case 0x08:
             return binaryToBCD(todLatched ? todLatch[0] : todClock[0]);
@@ -1278,6 +1254,13 @@ void CIA6526::postLoadState()
     timerAControl &= 0xEF;
     timerBControl &= 0xEF;
 
+    // Discard obsolete timer read snapshots.
+    timerASnap = 0;
+    timerALatched = false;
+
+    timerBSnap = 0;
+    timerBLatched = false;
+
     setMode(mode_);
 
     updateIRQLine();
@@ -1402,20 +1385,12 @@ std::string CIA6526::dumpRegisters(const std::string& group) const
 
         out << "Timer A Latch Low          = $" << hex2(timerALowByte)  << "\n";
         out << "Timer A Latch High         = $" << hex2(timerAHighByte) << "\n";
-        out << "Timer A Latched            = " << (timerALatched ? "Yes" : "No")
-            << "  Snapshot = $" << hex4(timerASnap)
-            << " (High will return snapshot: "
-            << (timerALatched ? "Yes" : "No") << ")\n";
         out << "Timer A Current            = $" << hex4(timerA) << "\n";
         out << "Timer A Control Register   = $" << hex2(timerAControl)
             << "  [" << decodeCRA(timerAControl) << "]\n";
 
         out << "Timer B Latch Low          = $" << hex2(timerBLowByte)  << "\n";
         out << "Timer B Latch High         = $" << hex2(timerBHighByte) << "\n";
-        out << "Timer B Latched            = " << (timerBLatched ? "Yes" : "No")
-            << "  Snapshot = $" << hex4(timerBSnap)
-            << " (High will return snapshot: "
-            << (timerBLatched ? "Yes" : "No") << ")\n";
         out << "Timer B Current            = $" << hex4(timerB) << "\n";
         out << "Timer B Control Register   = $" << hex2(timerBControl)
             << "  [" << decodeCRB(timerBControl) << "]\n";
