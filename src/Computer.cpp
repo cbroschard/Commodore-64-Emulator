@@ -622,7 +622,6 @@ void Computer::tickCycle()
         {
             resumeAfterVicCycleBreakpoint = true;
 
-            runtime_.uiPaused = true;
             components_.debug->openMonitor();
             return;
         }
@@ -778,8 +777,6 @@ void Computer::tickCycle()
 
     if (Drive* drive = breakpointDrive)
     {
-        runtime_.uiPaused = true;
-
         if (components_.debug)
         {
             std::ostringstream oss;
@@ -812,8 +809,6 @@ void Computer::tickCycle()
 
     if (Drive* drive = watchpointDrive)
     {
-        runtime_.uiPaused = true;
-
         if (components_.debug)
         {
             std::ostringstream oss;

@@ -46,8 +46,9 @@ void MonitorController::open()
     if (monitor)
         monitor->enterMonitor();
 
-    uiPaused = true;
-    pausedByThis = true;
+    // Pause emulation and record whether the monitor
+    // was responsible for initiating the pause.
+    pausedByThis = !uiPaused.exchange(true);
 
     const bool opened =
         win->open(

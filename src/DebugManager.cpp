@@ -149,7 +149,6 @@ bool DebugManager::onBreakpoint(uint16_t pc)
 
 bool DebugManager::onWatchpoint()
 {
-    uiPaused_ = true;
     openMonitor();
     return true;
 }

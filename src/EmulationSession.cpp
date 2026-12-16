@@ -291,10 +291,8 @@ bool EmulationSession::runFrame()
             {
                 const uint16_t pc = cpu_.getPC();
 
-                if (!runtime_.uiPaused.load() &&
-                    debug_.hasBreakpoint(pc))
+                if (!runtime_.uiPaused.load() && debug_.hasBreakpoint(pc))
                 {
-                    runtime_.uiPaused = true;
                     debug_.onBreakpoint(pc);
                     break;
                 }
