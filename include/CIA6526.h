@@ -40,6 +40,7 @@ class CIA6526
         void setMode(VideoMode mode);
 
         void setCNTLine(bool level);
+        void setSPLine(bool level);
 
         // ML Monitor API
         struct CIAIRQSnapshot { uint8_t ier; };
@@ -69,7 +70,7 @@ class CIA6526
         bool loadBaseState(StateReader& rdr);
 
         void saveBaseRuntimeState(StateWriter& wrtr) const;
-        bool loadBaseRuntimeState(StateReader& rdr, bool hasTODStopped);
+        bool loadBaseRuntimeState(StateReader& rdr, bool hasTODStopped, bool hasSPLevel);
 
         uint8_t driveDataBus(uint8_t value);
 
@@ -163,6 +164,7 @@ class CIA6526
 
         bool cntLevel;
         bool lastCNT;
+        bool spLevel;
 
         // Serial-Shift Register state
         uint8_t shiftReg; // 8-bit shift accumulator
@@ -187,6 +189,8 @@ class CIA6526
 
         void cntChangedA();
         void cntChangedB();
+
+        void shiftSerialInput();
 
         void updateIRQLine();
         void clearIFR(InterruptBit interruptBit);

@@ -41,6 +41,7 @@ CIA6526::CIA6526() :
     todStopped(true),
     cntLevel(true),
     lastCNT(true),
+    spLevel(true),
     shiftReg(0),
     shiftCount(0)
 {
@@ -101,6 +102,7 @@ void CIA6526::reset()
 
     cntLevel            = true;
     lastCNT             = true;
+    spLevel             = true;
 
     shiftReg            = 0;
     shiftCount          = 0;
@@ -137,8 +139,17 @@ void CIA6526::setCNTLine(bool level)
     if (!rising)
         return;
 
+    // Receive serial data on CNT rising edges.
+    shiftSerialInput();
+
+    // Preserve external timer clock processing.
     cntChangedA();
     cntChangedB();
+}
+
+void CIA6526::setSPLine(bool level)
+{
+    spLevel = level;
 }
 
 void CIA6526::updateTimers(uint32_t cyclesElapsed)
@@ -690,6 +701,14 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
         {
             const uint8_t cra = value;
 
+            // Reset partial serial transfers when switching
+            // between input and output modes.
+            if ((timerAControl ^ cra) & 0x40)
+            {
+                shiftReg = 0;
+                shiftCount = 0;
+            }
+
             // Bit 4 = FORCE LOAD strobe.
             if (cra & 0x10)
                 timerA = static_cast<uint16_t>((static_cast<uint16_t>(timerAHighByte) << 8) | timerALowByte);
@@ -1091,6 +1110,31 @@ void CIA6526::cntChangedB()
         timerB = static_cast<uint16_t>(current);
 }
 
+void CIA6526::shiftSerialInput()
+{
+    // CRA bit 6:
+    // 0 = serial input
+    // 1 = serial output
+    if (timerAControl & 0x40)
+        return;
+
+    // Receive one bit, most significant bit first.
+    shiftReg = static_cast<uint8_t>((shiftReg << 1) | (spLevel ? 1u : 0u));
+
+    ++shiftCount;
+
+    if (shiftCount >= 8)
+    {
+        // Transfer the received byte into SDR.
+        serialDataRegister = shiftReg;
+
+        shiftReg = 0;
+        shiftCount = 0;
+
+        triggerInterrupt(INTERRUPT_SERIAL_SHIFT_REGISTER);
+    }
+}
+
 void CIA6526::updateIRQLine()
 {
     const bool active = (interruptStatus & 0x80) != 0;
@@ -1193,9 +1237,11 @@ void CIA6526::saveBaseRuntimeState(StateWriter& wrtr) const
     wrtr.writeU8(shiftCount);
 
     wrtr.writeBool(todStopped);
+
+    wrtr.writeBool(spLevel);
 }
 
-bool CIA6526::loadBaseRuntimeState(StateReader& rdr, bool hasTODStopped)
+bool CIA6526::loadBaseRuntimeState(StateReader& rdr, bool hasTODStopped, bool hasSPLevel)
 {
     uint8_t modeTemp = 0;
     if (!rdr.readU8(modeTemp))              return false;
@@ -1234,6 +1280,14 @@ bool CIA6526::loadBaseRuntimeState(StateReader& rdr, bool hasTODStopped)
         // Legacy save states always advanced the TOD clock.
         todStopped = false;
     }
+
+    if (hasSPLevel)
+    {
+        if (!rdr.readBool(spLevel))
+            return false;
+    }
+    else
+        spLevel = true;
 
     return true;
 }
