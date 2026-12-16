@@ -887,39 +887,38 @@ void CIA6526::updateTimerB(uint32_t cyclesElapsed)
 
 void CIA6526::handleTimerBCascade()
 {
+    // Timer B must be started and configured
+    // to count Timer A underflows.
     if (!(timerBControl & 0x40) || !(timerBControl & 0x01))
         return;
 
-    // one “tick” of B
-    uint32_t current = timerB ? timerB : 0x10000;
-    if (current > 1)
+    // CRB bits 5 and 6 both set:
+    // Count Timer A underflows only while CNT is high.
+    if (getTimerBClockSource() == TimerBClockSource::TimerAWithCNT)
     {
-        timerB = static_cast<uint16_t>(current - 1);
+        if (!cntLevel)
+            return;
     }
+
+    // Consume one Timer B tick.
+    uint32_t current = timerB ? timerB : 0x10000u;
+
+    if (current > 1)
+        timerB = static_cast<uint16_t>(current - 1);
     else
     {
-        // underflow
+        // Timer B underflow.
         triggerInterrupt(INTERRUPT_TIMER_B);
 
         if (traceMgr && traceMgr->isEnabled())
-        {
-            traceMgr->recordCiaTimer(
-                getCIANumber(),
-                'B',
-                timerB,
-                true,
-                makeCIAStamp()
-            );
-        }
+            traceMgr->recordCiaTimer(getCIANumber(), 'B', timerB, true, makeCIAStamp());
 
-        bool continuous = !(timerBControl & 0x08);
-        if (continuous)
-            timerB = (timerBHighByte << 8) | timerBLowByte;
-        else
-        {
-            timerB = static_cast<uint16_t>((static_cast<uint16_t>(timerBHighByte) << 8) | timerBLowByte);
-            timerBControl &= ~0x01;  // stop
-        }
+        // Reload the counter in both operating modes.
+        timerB = static_cast<uint16_t>((static_cast<uint16_t>(timerBHighByte) << 8) | timerBLowByte);
+
+        // Stop after underflow in one-shot mode.
+        if (timerBControl & 0x08)
+            timerBControl &= static_cast<uint8_t>(~0x01);
     }
 }
 
