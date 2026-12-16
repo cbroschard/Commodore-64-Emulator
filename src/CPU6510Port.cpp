@@ -71,17 +71,21 @@ uint8_t CPU6510Port::readDDR() const
 
 uint8_t CPU6510Port::readPort() const
 {
+    // Output pins reflect the output latch.
     const uint8_t outputs = static_cast<uint8_t>(outputLatch & dataDirectionRegister);
 
+    // Input pins default to high.
     uint8_t inputs = static_cast<uint8_t>(~dataDirectionRegister);
 
-    if (cassetteSenseLow)
-        inputs = static_cast<uint8_t>(inputs & ~0x10);
-    else
-        inputs = static_cast<uint8_t>(inputs | 0x10);
+    // Cassette sense affects bit 4 when configured as an input.
+    if ((dataDirectionRegister & 0x10) == 0)
+    {
+        if (cassetteSenseLow)
+            inputs &= static_cast<uint8_t>(~0x10);
+    }
 
-    // Bits 6 and 7 read high.
-    inputs = static_cast<uint8_t>(inputs | 0xC0);
+    // Preserve existing behavior for bits 6 and 7.
+    inputs |= 0xC0;
 
     return static_cast<uint8_t>(outputs | inputs);
 }
