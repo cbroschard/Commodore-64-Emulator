@@ -14,6 +14,7 @@ PLA::PLA() :
     cpu(nullptr),
     traceMgr(nullptr),
     vic(nullptr),
+    memoryControlRegister(0x37),
     lastModeIndex(0xFF),
     lastloram(false),
     lasthiram(false),
