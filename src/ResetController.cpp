@@ -161,6 +161,7 @@ void ResetController::warmReset()
     vic_.reset();
     cia1_.reset();
     cia2_.reset();
+    dataBusLatch_.reset();
     userPort_.reset();
     sid_.reset();
     inputMgr_.resetInputState();
