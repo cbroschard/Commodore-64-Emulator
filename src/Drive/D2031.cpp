@@ -15,6 +15,9 @@ D2031::D2031(int deviceNumber, const std::string& loRom, const std::string& hiRo
     d2031Bus.attachMemoryInstance(&d2031mem);
     driveCPU.attachCPUBusInstance(&d2031Bus);
 
+    // Enable cycle-based CPU execution for accurate drive timing.
+    driveCPU.setUseMicroOps(true);
+
     driveCPU.attachExecutionHistoryInstance(&executionHistory);
 
     // Disabled by default to minimize overhead.
