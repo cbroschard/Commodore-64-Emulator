@@ -183,6 +183,7 @@ class CIA6526
                            uint8_t interruptEnable);
         static uint8_t encodeTODHour(uint8_t hour);
         static uint8_t decodeTODHour(uint8_t value);
+        void updateTODThreshold();
 
         void cntChangedA();
         void cntChangedB();

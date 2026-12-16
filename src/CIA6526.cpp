@@ -104,12 +104,15 @@ void CIA6526::reset()
 
     shiftReg            = 0;
     shiftCount          = 0;
+
+    // Recalculate TOD timing using the reset CRA value.
+    updateTODThreshold();
 }
 
 void CIA6526::setMode(VideoMode mode)
 {
     mode_ = mode;
-    todIncrementThreshold = (mode_ == VideoMode::NTSC) ? 102273 : 98525;
+    updateTODThreshold();
 }
 
 void CIA6526::setCNTLine(bool level)
@@ -729,6 +732,9 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
             // START resumes the existing counter without reloading.
             timerAControl = static_cast<uint8_t>(cra & ~0x10);
 
+            // CRA bit 7 controls the TOD frequency divider.
+            updateTODThreshold();
+
             if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_TIMER))
             {
                 std::ostringstream out;
@@ -1020,6 +1026,18 @@ uint8_t CIA6526::decodeTODHour(uint8_t value)
         hour += 12;
 
     return hour;
+}
+
+void CIA6526::updateTODThreshold()
+{
+    const uint32_t cpuFrequency = (mode_ == VideoMode::NTSC) ? 1022727u : 985248u;
+    const uint32_t inputFrequency = (mode_ == VideoMode::NTSC) ? 60u : 50u;
+
+    // CRA bit 7 selects the TOD input divider.
+    const uint32_t divider = (timerAControl & 0x80) ? 5u : 6u;
+
+    // Convert the selected TOD divider into CPU cycles.
+    todIncrementThreshold = (cpuFrequency * divider + inputFrequency / 2u) / inputFrequency;
 }
 
 void CIA6526::cntChangedA()
