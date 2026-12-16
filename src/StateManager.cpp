@@ -458,9 +458,20 @@ bool StateManager::loadInternal(const std::string& path)
     bool printerStateRestored = false;
     bool printerIECStateRestored = false;
     bool sidStateRestored = false;
+    bool cpuStateRestored = false;
+    bool cpuPortStateRestored = false;
+    bool cia1StateRestored = false;
+    bool cia2StateRestored = false;
+    bool vicStateRestored = false;
+    bool memoryStateRestored = false;
 
-    while (rdr.nextChunk(chunk))
+    while (rdr.cursor() < rdr.size())
     {
+        // A failed chunk read before EOF indicates
+        // a malformed or truncated save state.
+        if (!rdr.nextChunk(chunk))
+            return false;
+
         const bool isCPU = (std::memcmp(chunk.tag, "CPU0", 4) == 0) ||
                            (std::memcmp(chunk.tag, "CPUX", 4) == 0);
 
@@ -489,6 +500,10 @@ bool StateManager::loadInternal(const std::string& path)
         if (isCPU)
         {
             if (!components_.cpu->loadState(chunk, rdr)) return false;
+
+            if (std::memcmp(chunk.tag, "CPU0", 4) == 0)
+                cpuStateRestored = true;
+
             #ifdef Debug
             std::cout << "Loaded processor\n";
             #endif
@@ -498,6 +513,8 @@ bool StateManager::loadInternal(const std::string& path)
             if (!components_.cpu6510Port->loadState(chunk, rdr))
                 return false;
 
+            cpuPortStateRestored = true;
+
             #ifdef Debug
             std::cout << "Loaded CPU 6510 port\n";
             #endif
@@ -505,6 +522,10 @@ bool StateManager::loadInternal(const std::string& path)
         else if (isCIA1)
         {
             if (!components_.cia1->loadState(chunk, rdr)) return false;
+
+            if (std::memcmp(chunk.tag, "CIA1", 4) == 0)
+
+                cia1StateRestored = true;
             #ifdef Debug
             std::cout << "Loaded CIA1\n";
             #endif
@@ -512,6 +533,10 @@ bool StateManager::loadInternal(const std::string& path)
         else if (isCIA2)
         {
             if (!components_.cia2->loadState(chunk, rdr)) return false;
+
+            if (std::memcmp(chunk.tag, "CIA2", 4) == 0)
+                cia2StateRestored = true;
+
             #ifdef Debug
             std::cout << "Loaded CIA2\n";
             #endif
@@ -526,6 +551,10 @@ bool StateManager::loadInternal(const std::string& path)
         else if (isVIC)
         {
             if (!components_.vic->loadState(chunk, rdr)) return false;
+
+            if (std::memcmp(chunk.tag, "VIC0", 4) == 0)
+                vicStateRestored = true;
+
             #ifdef Debug
             std::cout << "Loaded VIC\n";
             #endif
@@ -554,7 +583,11 @@ bool StateManager::loadInternal(const std::string& path)
         }
         else if (std::memcmp(chunk.tag, "MEM0", 4) == 0)
         {
-            if (!components_.mem->loadState(chunk, rdr)) return false;
+            if (!components_.mem->loadState(chunk, rdr))
+                return false;
+
+            memoryStateRestored = true;
+
             #ifdef Debug
             std::cout << "Loaded memory\n";
             #endif
@@ -725,8 +758,12 @@ bool StateManager::loadInternal(const std::string& path)
     if (printerAttached && (!printerStateRestored || !printerIECStateRestored))
         return false;
 
-    if (!sidStateRestored)
+    // Reject incomplete machine states.
+    if (!cpuStateRestored || !cpuPortStateRestored || !cia1StateRestored || !cia2StateRestored || !vicStateRestored ||
+        !memoryStateRestored ||!sidStateRestored)
+    {
         return false;
+    }
 
     components_.cpu->postLoadState();
     components_.userPortRS232Adapter->postLoadState();
