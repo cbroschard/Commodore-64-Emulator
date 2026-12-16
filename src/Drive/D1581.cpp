@@ -38,6 +38,9 @@ D1581::D1581(int deviceNumber, const std::string& romName) :
     d1581Bus.attachMemoryInstance(&d1581mem);
     driveCPU.attachCPUBusInstance(&d1581Bus);
 
+    // Enable cycle-based CPU execution for accurate drive timing.
+    driveCPU.setUseMicroOps(true);
+
     driveCPU.attachExecutionHistoryInstance(&executionHistory);
 
     // Disabled by default to minimize overhead.
