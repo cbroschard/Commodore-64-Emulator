@@ -219,6 +219,22 @@ void Bus::write(uint16_t address, uint8_t value)
 {
     if (!pla) throw std::runtime_error("Error: Missing PLA object!");
 
+    // Complete CPU writes with consistent REU trigger
+    // and debugger watchpoint handling.
+    auto finishWrite = [&]()
+    {
+        if (address == 0xFF00 && reu && reu->isEnabled())
+            reu->triggerFF00();
+
+        if (monitor && monitor->checkWatchWrite(address, value))
+        {
+            if (debugManager)
+                debugManager->onWatchpoint();
+            else
+                monitor->enterMonitor();
+        }
+    };
+
     // Check for trace enabled and write if so
     if (traceMgr && traceMgr->busDetailOn(TraceManager::TraceDetail::BUS_CPU) && traceMgr->memRangeContains(address))
     {
@@ -232,12 +248,14 @@ void Bus::write(uint16_t address, uint8_t value)
     if (address == 0x0000)
     {
         cpu6510Port->writeDDR(value);
+        finishWrite();
         return;
     }
 
     if (address == 0x0001)
     {
         cpu6510Port->writePort(value);
+        finishWrite();
         return;
     }
 
@@ -251,17 +269,7 @@ void Bus::write(uint16_t address, uint8_t value)
 
             if (route == CartridgeWriteRoute::CartridgeOnly)
             {
-                if (address == 0xFF00 && reu && reu->isEnabled())
-                    reu->triggerFF00();
-
-                if (monitor && monitor->checkWatchWrite(address, value))
-                {
-                    if (debugManager)
-                        debugManager->onWatchpoint();
-                    else
-                        monitor->enterMonitor();
-                }
-
+                finishWrite();
                 return;
             }
         }
@@ -344,17 +352,7 @@ void Bus::write(uint16_t address, uint8_t value)
         }
     }
 
-    // Notify the REU of CPU writes to $FF00.
-    if (address == 0xFF00 && reu && reu->isEnabled())
-        reu->triggerFF00();
-
-    if (monitor && monitor->checkWatchWrite(address, value))
-    {
-        if (debugManager)
-            debugManager->onWatchpoint();
-        else
-            monitor->enterMonitor();
-    }
+    finishWrite();
 }
 
 uint8_t Bus::readIO(uint16_t address)
@@ -829,13 +827,10 @@ void Bus::writeForDMA(uint16_t address, uint8_t value)
             break;
 
         case PLA::IO:
-            if (address >= COLOR_MEMORY_START &&
-                address <= COLOR_MEMORY_END)
+            if (address >= COLOR_MEMORY_START && address <= COLOR_MEMORY_END)
             {
-                mem->writeColorRAM(
-                    static_cast<uint16_t>(address - COLOR_MEMORY_START),
-                    value);
-                return;
+                mem->writeColorRAM(address - COLOR_MEMORY_START, value);
+                break;
             }
 
             writeIO(accessInfo.offset, value);
