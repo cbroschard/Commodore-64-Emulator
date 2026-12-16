@@ -263,17 +263,22 @@ void CPU::reset()
     X = 0;
     Y = 0;
 
-    // Set PC to reset vector
-    PC = (bus->read(0xFFFC) | (bus->read(0xFFFD) << 8));
+    // Reset cycle counters before performing reset vector reads.
+    cycles = 0;
+    totalCycles = 0;
+    lastCycleCount = 0;
+
+    // Read the reset vector in hardware-defined order.
+    const uint8_t resetVectorLow = bus->read(0xFFFC);
+    const uint8_t resetVectorHigh = bus->read(0xFFFD);
+
+    PC = static_cast<uint16_t>(static_cast<uint16_t>(resetVectorLow) | (static_cast<uint16_t>(resetVectorHigh) << 8));
 
     // Defaults
     SP                          = 0xFD;
     SR                          = 0x24;
     lastOpcodePC                = PC;
     lastOpcode                  = 0xEA;
-    cycles                      = 0;
-    totalCycles                 = 0;
-    lastCycleCount              = 0;
     currentBusCycle             = {};
     busCycleActive              = false;
     rdyLine                     = true;
