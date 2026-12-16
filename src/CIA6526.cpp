@@ -38,7 +38,7 @@ CIA6526::CIA6526() :
     todLatched(false),
     todAlarmSetMode(false),
     todAlarmTriggered(false),
-    todStopped(false),
+    todStopped(true),
     cntLevel(true),
     lastCNT(true),
     shiftReg(0),
@@ -97,7 +97,7 @@ void CIA6526::reset()
     todLatched          = false;
     todAlarmSetMode     = false;
     todAlarmTriggered   = false;
-    todStopped          = false;
+    todStopped          = true;
 
     cntLevel            = true;
     lastCNT             = true;
@@ -150,10 +150,11 @@ void CIA6526::updateTimers(uint32_t cyclesElapsed)
         todTicks += cyclesElapsed;
 
         while (todTicks >= todIncrementThreshold)
+        {
             incrementTODClock(todTicks, todClock, todIncrementThreshold);
+            checkTODAlarm(todClock, todAlarm, todAlarmTriggered, interruptStatus, interruptEnable);
+        }
     }
-
-    checkTODAlarm(todClock, todAlarm, todAlarmTriggered, interruptStatus, interruptEnable);
 
     // Run chip-specific processing.
     postTimerUpdates(cyclesElapsed);
@@ -286,9 +287,6 @@ uint8_t CIA6526::readRegister(uint16_t address)
             // Bits 0-4 are interrupt sources; bit 7 is the
             // latched interrupt request.
             result = interruptStatus & 0x9F;
-
-            if (result & INTERRUPT_TOD_ALARM)
-                todAlarmTriggered = false;
 
             // Reading ICR acknowledges all pending interrupt state,
             // including the latched master bit.
@@ -502,7 +500,6 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
             if (todAlarmSetMode) // Writing to alarm
             {
                 todAlarm[0] = bcdToBinary(value & 0x0F);
-                todAlarmTriggered = false;
 
                 if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_IRQ))
                 {
@@ -551,7 +548,6 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
             if (todAlarmSetMode)
             {
                 todAlarm[1] = bcdToBinary(value & 0x7F);
-                todAlarmTriggered = false;
 
                 if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_IRQ))
                 {
@@ -592,7 +588,6 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
             if (todAlarmSetMode)
             {
                 todAlarm[2] = bcdToBinary(value & 0x7F);
-                todAlarmTriggered = false;
 
                 if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_IRQ))
                 {
@@ -633,7 +628,6 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
             if (todAlarmSetMode)
             {
                 todAlarm[3] = decodeTODHour(value);
-                todAlarmTriggered = false;
 
                 if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_IRQ))
                 {
@@ -768,6 +762,10 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
         default:
             break;
     }
+
+    // Reevaluate the alarm after TOD clock or alarm writes.
+    if (reg >= 0x08 && reg <= 0x0B)
+        checkTODAlarm(todClock, todAlarm, todAlarmTriggered, interruptStatus, interruptEnable);
 }
 
 CIA6526::TimerBClockSource CIA6526::getTimerBClockSource() const
@@ -961,16 +959,25 @@ void CIA6526::incrementTODClock(uint32_t& todTicks, uint8_t todClock[], uint32_t
     }
 }
 
-void CIA6526::checkTODAlarm(uint8_t todClock[], const uint8_t todAlarm[], bool& todAlarmTriggered, uint8_t& interruptStatus, uint8_t interruptEnable)
+void CIA6526::checkTODAlarm(uint8_t todClock[], const uint8_t todAlarm[], bool& todAlarmTriggered, uint8_t& interruptStatus,
+                             uint8_t interruptEnable)
 {
-    if (todClock[0] == todAlarm[0] && todClock[1] == todAlarm[1] &&
-        todClock[2] == todAlarm[2] && todClock[3] == todAlarm[3])
+    const bool matches =
+        todClock[0] == todAlarm[0] &&
+        todClock[1] == todAlarm[1] &&
+        todClock[2] == todAlarm[2] &&
+        todClock[3] == todAlarm[3];
+
+    // Trigger only when entering a matching state.
+    if (matches && !todAlarmTriggered)
     {
-        if (!todAlarmTriggered)
-        {
-            todAlarmTriggered = true;
-            triggerInterrupt(INTERRUPT_TOD_ALARM);
-        }
+        todAlarmTriggered = true;
+        triggerInterrupt(INTERRUPT_TOD_ALARM);
+    }
+    else if (!matches)
+    {
+        // Rearm once the clock no longer matches.
+        todAlarmTriggered = false;
     }
 }
 
