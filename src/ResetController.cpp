@@ -15,6 +15,7 @@
 #include "DataBusLatch.h"
 #include "Drive/Drive.h"
 #include "IEC/IECBus.h"
+#include "IEEE488/IEEE488Bus.h"
 #include "Input/InputManager.h"
 #include "MediaManager.h"
 #include "Memory.h"
@@ -29,6 +30,7 @@ ResetController::ResetController(
     Bus& bus,
     CPU& cpu,
     DataBusLatch& dataBusLatch,
+    IEEE488Bus& ieee488Bus,
     Memory& mem,
     PLA& pla,
     CIA1& cia1,
@@ -50,6 +52,7 @@ ResetController::ResetController(
     , bus_(bus)
     , cpu_(cpu)
     , dataBusLatch_(dataBusLatch)
+    , ieee488Bus_(ieee488Bus)
     , mem_(mem)
     , pla_(pla)
     , cia1_(cia1)
@@ -229,6 +232,25 @@ void ResetController::coldReset()
     }
 
     iecBus_.reset();
+
+    // Clear IEEE-488 bus signals and pending transitions.
+    ieee488Bus_.reset();
+
+    // Reset attached IEEE-488 disk drives.
+    for (const auto& registration : ieee488Bus_.getRegisteredDrives())
+    {
+        if (registration.drive)
+            registration.drive->reset();
+    }
+
+    // Synchronize bus transitions generated during drive reset.
+    ieee488Bus_.dispatchPendingChanges();
+
+    // Restore the cartridge controller's electrical outputs.
+    if (cartAttachedNow)
+        cart_.reset();
+
+    ieee488Bus_.dispatchPendingChanges();
 
     vic_.reset();
     cia1_.reset();

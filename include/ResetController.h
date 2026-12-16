@@ -20,6 +20,7 @@ class CIA1;
 class CIA2;
 class CPU;
 class DataBusLatch;
+class IEEE488Bus;
 class IECBus;
 class InputManager;
 class MediaManager;
@@ -39,6 +40,7 @@ public:
         Bus& bus,
         CPU& cpu,
         DataBusLatch& dataBusLatch,
+        IEEE488Bus& ieee488Bus,
         Memory& mem,
         PLA& pla,
         CIA1& cia1,
@@ -69,6 +71,7 @@ private:
     Bus& bus_;
     CPU& cpu_;
     DataBusLatch& dataBusLatch_;
+    IEEE488Bus& ieee488Bus_;
     Memory& mem_;
     PLA& pla_;
     CIA1& cia1_;
