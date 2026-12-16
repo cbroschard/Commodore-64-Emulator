@@ -306,21 +306,45 @@ bool StateManager::loadInternal(const std::string& path)
     if (!rdr.readU32(sysVer)) return false;
     if (sysVer != 1 && sysVer != 2) return false;
 
-    // Restore Video Mode
+    // Read and validate video mode.
     uint8_t mode = 0;
-    if (!rdr.readU8(mode)) return false;
-    runtime_.videoMode = static_cast<VideoMode>(mode);
-    components_.sid->setMode(runtime_.videoMode);
 
-    // Restore SID Model
+    if (!rdr.readU8(mode))
+        return false;
+
+    if (mode != static_cast<uint8_t>(VideoMode::NTSC) && mode != static_cast<uint8_t>(VideoMode::PAL))
+        return false;
+
+    // Read and validate SID model.
     uint8_t model = 0;
-    if (!rdr.readU8(model)) return false;
-    runtime_.sidModel = static_cast<SIDModel>(model);
 
-    // Restore CPU timing
+    if (!rdr.readU8(model))
+        return false;
+
+    if (model != static_cast<uint8_t>(SIDModel::MOS6581) && model != static_cast<uint8_t>(SIDModel::MOS8580))
+        return false;
+
+    // Read and validate CPU timing.
     uint8_t cpuTimingID = 0;
-    if (!rdr.readU8(cpuTimingID)) return false;
+
+    if (!rdr.readU8(cpuTimingID))
+        return false;
+
+    if (cpuTimingID > 1)
+        return false;
+
+    // CPU timing must agree with the saved video mode.
+    const uint8_t expectedTimingID = (mode == static_cast<uint8_t>(VideoMode::NTSC)) ? 0 : 1;
+
+    if (cpuTimingID != expectedTimingID)
+        return false;
+
+    // Apply the validated system configuration.
+    runtime_.videoMode = static_cast<VideoMode>(mode);
+    runtime_.sidModel = static_cast<SIDModel>(model);
     runtime_.cpuCfg = cpuTimingID ? &PAL_CPU : &NTSC_CPU;
+
+    components_.sid->setMode(runtime_.videoMode);
 
     // Restore uiPaused
     bool tmpPaused = false;
