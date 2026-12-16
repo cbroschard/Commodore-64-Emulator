@@ -464,6 +464,10 @@ bool StateManager::loadInternal(const std::string& path)
     bool cia2StateRestored = false;
     bool vicStateRestored = false;
     bool memoryStateRestored = false;
+    bool mediaStateRestored = false;
+    bool cartridgeStateRestored = false;
+    bool cassetteStateRestored = false;
+    bool reuStateRestored = false;
 
     while (rdr.cursor() < rdr.size())
     {
@@ -623,7 +627,11 @@ bool StateManager::loadInternal(const std::string& path)
         }
         else if (std::memcmp(chunk.tag, "MED0", 4) == 0)
         {
-            if (!components_.media->loadState(chunk, rdr)) return false;
+            if (!components_.media->loadState(chunk, rdr))
+                return false;
+
+            mediaStateRestored = true;
+
             #ifdef Debug
             std::cout << "Loaded Media Manager\n";
             #endif
@@ -633,7 +641,10 @@ bool StateManager::loadInternal(const std::string& path)
             components_.bus->setCartridgeAttached(true);
             components_.pla->setCartridgeAttached(true);
 
-            if (!components_.cart->loadState(chunk, rdr)) return false;
+            if (!components_.cart->loadState(chunk, rdr))
+                return false;
+
+            cartridgeStateRestored = true;
 
             #ifdef Debug
             std::cout << "Loaded Cartridge\n";
@@ -670,7 +681,10 @@ bool StateManager::loadInternal(const std::string& path)
             if (components_.media->isTapeAttached())
                 components_.media->restoreTapeMountOnlyFromState();
 
-            if (!components_.cass->loadState(chunk, rdr)) return false;
+            if (!components_.cass->loadState(chunk, rdr))
+                return false;
+
+            cassetteStateRestored = true;
 
             #ifdef Debug
             std::cout << "Loaded Cassette\n";
@@ -678,7 +692,10 @@ bool StateManager::loadInternal(const std::string& path)
         }
         else if (std::memcmp(chunk.tag, "REU0", 4) == 0)
         {
-            if (!components_.reu->loadState(chunk, rdr)) return false;
+            if (!components_.reu->loadState(chunk, rdr))
+                return false;
+
+            reuStateRestored = true;
 
             #ifdef Debug
             std::cout << "Loaded REU\n";
@@ -752,6 +769,23 @@ bool StateManager::loadInternal(const std::string& path)
             rdr.skipChunk(chunk);
         }
     }
+
+    // Media configuration is required for every save state.
+    if (!mediaStateRestored)
+        return false;
+
+    // Attached peripherals must have corresponding
+    // hardware state chunks.
+    const auto& mediaState = components_.media->getState();
+
+    if (mediaState.cartAttached && !cartridgeStateRestored)
+        return false;
+
+    if (mediaState.tapeAttached && !cassetteStateRestored)
+        return false;
+
+    if (mediaState.reuEnabled && !reuStateRestored)
+        return false;
 
     // Every reconstructed disk drive must have a
     // corresponding hardware state chunk.
