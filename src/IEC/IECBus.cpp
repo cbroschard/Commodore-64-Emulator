@@ -700,35 +700,25 @@ void IECBus::tick(uint64_t cyclesPassed)
             if (!drive)
                 continue;
 
-            // Independent clock scheduling for the 1581.
-            if (drive->getDriveModel() == DriveModel::D1581 || drive->getDriveModel() == DriveModel::D1541)
+            // Independent clock scheduling for all IEC disk drives.
+            double& accumulator = driveCycleAccumulators[peripheral];
+
+            accumulator += drive->clockHz() / hostCpuHz;
+
+            while (accumulator >= 1.0)
             {
-                double& accumulator = driveCycleAccumulators[peripheral];
-                accumulator += drive->clockHz() / hostCpuHz;
+                if (drive->isBreakpointHit() || drive->isWatchpointHit())
+                    return;
 
-                while (accumulator >= 1.0)
-                {
-                    if (drive->isBreakpointHit() || drive->isWatchpointHit())
-                        return;
+                accumulator -= 1.0;
 
-                    accumulator -= 1.0;
-
-                    drive->tick(1);
-
-                    updateSrqLine();
-                    recalcAndNotify();
-
-                    if (drive->isBreakpointHit() || drive->isWatchpointHit())
-                        return;
-                }
-            }
-            else
-            {
-                // Preserve existing timing for all other drives.
                 drive->tick(1);
 
                 updateSrqLine();
                 recalcAndNotify();
+
+                if (drive->isBreakpointHit() || drive->isWatchpointHit())
+                    return;
             }
         }
     }
