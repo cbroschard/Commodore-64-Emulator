@@ -504,9 +504,6 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
                     todStopped = false;
                 }
 
-                if (todLatched)
-                    todLatch[0] = todClock[0];
-
                 if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_IRQ))
                 {
                     std::ostringstream out;
@@ -544,8 +541,6 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
             else
             {
                 todClock[1] = bcdToBinary(value & 0x7F);
-                if (todLatched)
-                    todLatch[1] = todClock[1];
 
                 if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_IRQ))
                 {
@@ -584,8 +579,6 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
             else
             {
                 todClock[2] = bcdToBinary(value & 0x7F);
-                if (todLatched)
-                    todLatch[2] = todClock[2];
 
                 if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_IRQ))
                 {
@@ -635,9 +628,6 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
                 // Writing hours stops TOD until tenths is written.
                 todStopped = true;
                 todTicks = 0;
-
-                if (todLatched)
-                    todLatch[3] = todClock[3];
 
                 if (traceMgr && traceMgr->ciaDetailOn(getCIANumber(), TraceManager::TraceDetail::CIA_IRQ))
                 {
