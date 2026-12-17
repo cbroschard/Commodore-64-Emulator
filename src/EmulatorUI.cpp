@@ -40,7 +40,6 @@ EmulatorUI::EmulatorUI() :
     pendingDevice_(8),
     pendingDriveType_(UiCommand::DriveType::D1541),
     pendingMechanism_(0),
-    gettingStartedOpen(false),
     keyboardShortcutsOpen(false),
     mediaErrorPending(false),
     printerPreviewOpen(false),
@@ -806,105 +805,8 @@ void EmulatorUI::drawKeyboardShortcutsTable()
     }
 }
 
-void EmulatorUI::drawGettingStarted()
-{
-    ImGui::TextWrapped(
-        "Quick reference for loading software, configuring input, "
-        "and using common emulator features.");
-
-    ImGui::Dummy(ImVec2(0.0f, 14.0f));
-
-    auto helpSection = [](const char* title, const char* description)
-    {
-        ImGui::PushID(title);
-
-        const float width = ImGui::GetContentRegionAvail().x;
-
-        ImGui::BeginChild(
-            "section",
-            ImVec2(width, 0.0f),
-            ImGuiChildFlags_AutoResizeY |
-            ImGuiChildFlags_Borders,
-            ImGuiWindowFlags_NoScrollbar |
-            ImGuiWindowFlags_NoScrollWithMouse);
-
-        ImGui::Dummy(ImVec2(0.0f, 4.0f));
-
-        ImGui::Indent(10.0f);
-
-        ImGui::TextUnformatted(title);
-
-        ImGui::Dummy(ImVec2(0.0f, 4.0f));
-
-        ImGui::PushStyleColor(
-            ImGuiCol_Text,
-            ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width - 35.0f);
-        ImGui::TextWrapped("%s", description);
-        ImGui::PopTextWrapPos();
-
-        ImGui::PopStyleColor();
-
-        ImGui::Unindent(10.0f);
-
-        ImGui::Dummy(ImVec2(0.0f, 6.0f));
-
-        ImGui::EndChild();
-
-        ImGui::Dummy(ImVec2(0.0f, 8.0f));
-
-        ImGui::PopID();
-    };
-
-    helpSection(
-        "Loading Programs",
-        "Load PRG or P00 program files from File > Load Program...");
-
-    helpSection(
-        "Disk Images",
-        "Insert D64, G64, G71, NIB, D71, or D81 disk images from File > Disk > Drive 8-11.");
-
-    helpSection(
-        "Datasette",
-        "Load T64, DMP, or TAP tape images and control playback from File > Datasette.");
-
-    helpSection(
-        "Cartridges",
-        "Insert CRT cartridge images from File > Cartridge.");
-
-    helpSection(
-        "Joystick / Gamepad",
-        "Use the Input menu to enable joystick ports and assign connected "
-        "gamepads to Port 1 or Port 2.");
-
-    helpSection(
-        "Commodore 1351 Mouse",
-        "Use Input > Mouse (1351) to attach a mouse to "
-        "Control Port 1 or Port 2. Select the active mouse "
-        "port and adjust sensitivity as needed. Press Ctrl+M "
-        "to capture or release the host mouse. Mouse capture "
-        "is released automatically when the emulator loses "
-        "focus or the ML Monitor opens.");
-
-    helpSection(
-        "PAL / NTSC",
-        "Use the System menu to select the video standard required by the "
-        "software being emulated.");
-
-    helpSection(
-        "Save States",
-        "Press Ctrl+S to save the current emulator state and Ctrl+L to load it.");
-
-    helpSection(
-        "ML Monitor",
-        "Press F12 to open the ML Monitor. Type help to display the available "
-        "monitor commands.");
-}
-
 void EmulatorUI::installMenu(const MediaViewState& v)
 {
-    static bool gettingStartedRequested = false;
     static bool keyboardShortcutsRequested = false;
     static bool aboutRequested = false;
 
@@ -1759,41 +1661,23 @@ void EmulatorUI::installMenu(const MediaViewState& v)
 
         if (ImGui::BeginMenu("Help"))
         {
-            if (ImGui::MenuItem("Getting Started")) gettingStartedRequested = true;
+            if (ImGui::MenuItem("Help Center"))
+                helpCenter.open();
 
-            if (ImGui::MenuItem("Keyboard Shortcuts")) keyboardShortcutsRequested = true;
+            if (ImGui::MenuItem("Keyboard Shortcuts"))
+                keyboardShortcutsRequested = true;
 
-            if (ImGui::MenuItem("About")) aboutRequested = true;
+            ImGui::Separator();
+
+            if (ImGui::MenuItem("About"))
+                aboutRequested = true;
 
             ImGui::EndMenu();
         }
-
         ImGui::EndMainMenuBar();
     }
 
-    if (gettingStartedRequested)
-    {
-        gettingStartedOpen = true;
-        ImGui::OpenPopup("Getting Started");
-        gettingStartedRequested = false;
-    }
-
-    ImGui::SetNextWindowSizeConstraints(ImVec2(800.0f, 0.0f), ImVec2(800.0f, FLT_MAX));
-
-    if (ImGui::BeginPopupModal("Getting Started", &gettingStartedOpen, ImGuiWindowFlags_AlwaysAutoResize))
-    {
-        drawGettingStarted();
-
-        ImGui::Spacing();
-
-        if (ImGui::Button("Close"))
-        {
-            gettingStartedOpen = false;
-            ImGui::CloseCurrentPopup();
-        }
-
-        ImGui::EndPopup();
-    }
+    helpCenter.draw();
 
     if (keyboardShortcutsRequested)
     {

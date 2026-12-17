@@ -18,6 +18,7 @@
 #include <SDL3/SDL.h>
 #include <string>
 #include <vector>
+#include "UI/HelpCenter.h"
 #include "Drive/IDriveIndicatorView.h"
 #include "imgui/imgui.h"
 #include "imgui/misc/cpp/imgui_stdlib.h"
@@ -253,7 +254,7 @@ class EmulatorUI
         bool paddles1Attached;
         bool paddles2Attached;
 
-        bool gettingStartedOpen;
+        HelpCenter helpCenter;
         bool keyboardShortcutsOpen;
 
         // Media error dialog
@@ -328,7 +329,6 @@ class EmulatorUI
         void drawFileDialog();
 
         void drawKeyboardShortcutsTable();
-        void drawGettingStarted();
 
         void startIDE64LoadImageDialog(uint32_t deviceIndex, bool readOnly);
         void startIDE64CreateImageDialog(uint32_t deviceIndex);
