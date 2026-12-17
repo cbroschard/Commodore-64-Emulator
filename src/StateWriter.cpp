@@ -5,6 +5,7 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <filesystem>
 #include <limits>
 #include "StateWriter.h"
 
@@ -36,35 +37,78 @@ void StateWriter::beginFile()
 
 bool StateWriter::writeToFile(const std::string& path) const
 {
+    namespace fs = std::filesystem;
+
     // Reject incomplete or invalid save-state buffers.
     if (!chunkStack.empty() || buffer.size() < 8)
         return false;
 
     // Ensure the buffer size can be represented by streamsize.
-    if (buffer.size() > static_cast<size_t>(std::numeric_limits<std::streamsize>::max()))
+    if (buffer.size() >  static_cast<size_t>(std::numeric_limits<std::streamsize>::max()))
         return false;
 
-    std::ofstream f(path, std::ios::binary | std::ios::trunc);
+    const fs::path destination(path);
+
+    // Reserve a temporary directory alongside the destination.
+    // Keeping it on the same filesystem allows safe replacement.
+    fs::path tempDirectory = destination;
+    tempDirectory += ".saving";
+
+    std::error_code ec;
+
+    if (!fs::create_directory(tempDirectory, ec) || ec)
+        return false;
+
+    const fs::path tempPath = tempDirectory / "state.tmp";
+
+    auto cleanup = [&]()
+    {
+        std::error_code cleanupError;
+        fs::remove(tempPath, cleanupError);
+
+        cleanupError.clear();
+        fs::remove(tempDirectory, cleanupError);
+    };
+
+    // Write the temporary file without touching the original.
+    std::ofstream f(tempPath, std::ios::binary | std::ios::trunc);
 
     if (!f)
+    {
+        cleanup();
         return false;
+    }
 
-    f.write(reinterpret_cast<const char*>(buffer.data()),
-            static_cast<std::streamsize>(buffer.size()));
+    f.write(
+        reinterpret_cast<const char*>(buffer.data()),
+        static_cast<std::streamsize>(buffer.size()));
 
-    if (!f)
-        return false;
+    if (f)
+        f.flush();
 
-    // Flush buffered data and detect write errors.
-    f.flush();
+    const bool writeSuccessful = f.good();
 
-    if (!f)
-        return false;
-
-    // Explicitly close the stream to detect closure errors.
     f.close();
 
-    return !f.fail();
+    if (!writeSuccessful || f.fail())
+    {
+        cleanup();
+        return false;
+    }
+
+    // Replace the destination only after a successful write.
+    ec.clear();
+    fs::rename(tempPath, destination, ec);
+
+    if (ec)
+    {
+        cleanup();
+        return false;
+    }
+
+    cleanup();
+
+    return true;
 }
 
 void StateWriter::writeU8(uint8_t value)
