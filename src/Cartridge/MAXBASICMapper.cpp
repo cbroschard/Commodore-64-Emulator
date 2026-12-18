@@ -128,6 +128,11 @@ bool MAXBASICMapper::applyMappingAfterLoad()
     return true;
 }
 
+bool MAXBASICMapper::readDrivesBus(uint16_t address) const
+{
+    return cart != nullptr && address >= 0x0800 && address <= 0x0FFF;
+}
+
 bool MAXBASICMapper::cpuReadHandledByMapper(uint16_t address) const
 {
     return address >= 0x0800 && address <= 0x0FFF;

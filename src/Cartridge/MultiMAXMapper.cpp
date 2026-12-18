@@ -140,6 +140,13 @@ bool MultiMAXMapper::applyMappingAfterLoad()
     return true;
 }
 
+bool MultiMAXMapper::readDrivesBus(uint16_t address) const
+{
+    return cart != nullptr &&
+           address >= 0xDE00 &&
+           address <= 0xDEFF;
+}
+
 void MultiMAXMapper::updateLines()
 {
     if (!cart)

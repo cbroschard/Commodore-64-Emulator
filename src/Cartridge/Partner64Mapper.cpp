@@ -178,6 +178,22 @@ void Partner64Mapper::pressButton(uint32_t buttonIndex)
     }
 }
 
+bool Partner64Mapper::readDrivesBus(uint16_t address) const
+{
+    if (!cart)
+        return false;
+
+    // Cartridge RAM is visible when enabled.
+    if (enabled && address >= 0xA000 && address <= 0xBFFF)
+        return true;
+
+    // IO1 exposes cartridge ROM.
+    if (address >= 0xDE00 && address <= 0xDEFF)
+        return true;
+
+    return false;
+}
+
 bool Partner64Mapper::cpuReadHandledByMapper(uint16_t address) const
 {
     return enabled && address >= 0xA000 && address <= 0xBFFF;

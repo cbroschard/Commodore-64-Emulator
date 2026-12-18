@@ -31,6 +31,7 @@ class MAXBASICMapper : public CartridgeMapper
 
         bool applyMappingAfterLoad() override;
 
+        bool readDrivesBus(uint16_t address) const override;
         bool cpuReadHandledByMapper(uint16_t address) const override;
         CartridgeWriteRoute cpuWriteRoute(uint16_t address) const override;
 

@@ -28,6 +28,8 @@ class MultiMAXMapper : public CartridgeMapper
 
         bool applyMappingAfterLoad() override;
 
+        bool readDrivesBus(uint16_t address) const override;
+
     private:
         uint8_t selectedBank;
         uint8_t loadedBank;
