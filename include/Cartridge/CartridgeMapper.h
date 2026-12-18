@@ -10,7 +10,7 @@
 
 #include <cstdint>
 #include <string>
-#include "common/CartridgeTypes.h"
+#include "Common/CartridgeTypes.h"
 #include "StateReader.h"
 #include "StateWriter.h"
 
