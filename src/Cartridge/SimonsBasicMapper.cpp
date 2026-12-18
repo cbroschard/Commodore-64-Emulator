@@ -9,7 +9,7 @@
 #include "Cartridge/SimonsBasicMapper.h"
 
 SimonsBasicMapper::SimonsBasicMapper() :
-    highROMEnabled(true)
+    highROMEnabled(false)
 {
 
 }
@@ -41,10 +41,14 @@ bool SimonsBasicMapper::loadState(const StateReader::Chunk& chunk, StateReader& 
     return true;
 }
 
-bool SimonsBasicMapper::applyMappingAfterLoad()
+void SimonsBasicMapper::reset()
 {
-    // Rebuild memory windows according to restored highROMEnabled
-    return loadIntoMemory(0);
+    highROMEnabled = false;
+
+    if (!cart)
+        return;
+
+    (void)applyMappingAfterLoad();
 }
 
 uint8_t SimonsBasicMapper::read(uint16_t address)
@@ -137,6 +141,20 @@ bool SimonsBasicMapper::loadIntoMemory(uint8_t bank)
         }
     }
     return mapped;
+}
+
+bool SimonsBasicMapper::applyMappingAfterLoad()
+{
+    if (!cart)
+        return false;
+
+    if (!loadIntoMemory(0))
+        return false;
+
+    cart->setGameLine(!highROMEnabled);
+    cart->setExROMLine(false);
+
+    return true;
 }
 
 bool SimonsBasicMapper::readDrivesBus(uint16_t address) const
