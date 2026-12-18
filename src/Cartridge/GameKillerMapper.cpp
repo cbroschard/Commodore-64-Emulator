@@ -121,6 +121,13 @@ bool GameKillerMapper::applyMappingAfterLoad()
     return true;
 }
 
+
+bool GameKillerMapper::readDrivesBus(uint16_t address) const
+{
+    (void)address;
+    return false;
+}
+
 uint32_t GameKillerMapper::getButtonCount() const
 {
     return 1;

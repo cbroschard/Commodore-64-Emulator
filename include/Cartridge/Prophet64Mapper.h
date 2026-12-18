@@ -29,6 +29,8 @@ class Prophet64Mapper : public CartridgeMapper
 
         bool applyMappingAfterLoad() override;
 
+        bool readDrivesBus(uint16_t address) const override;
+
     private:
         uint8_t selectedBank;
         bool enabled;

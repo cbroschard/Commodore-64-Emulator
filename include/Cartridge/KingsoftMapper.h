@@ -29,6 +29,8 @@ class KingsoftMapper : public CartridgeMapper
 
         bool applyMappingAfterLoad() override;
 
+        bool readDrivesBus(uint16_t address) const override;
+
     private:
         enum class KingsoftMode : uint8_t
         {

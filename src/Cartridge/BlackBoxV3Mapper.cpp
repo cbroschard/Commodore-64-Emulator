@@ -119,6 +119,12 @@ bool BlackBoxV3Mapper::applyMappingAfterLoad()
     return true;
 }
 
+bool BlackBoxV3Mapper::readDrivesBus(uint16_t address) const
+{
+    (void)address;
+    return false;
+}
+
 void BlackBoxV3Mapper::updateLines()
 {
     if (!cart)

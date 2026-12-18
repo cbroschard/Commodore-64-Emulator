@@ -29,6 +29,8 @@ class GameKillerMapper : public CartridgeMapper, public IHasButton
 
         bool applyMappingAfterLoad() override;
 
+        bool readDrivesBus(uint16_t address) const override;
+
         uint32_t getButtonCount() const override;
         const char* getButtonName(uint32_t buttonIndex) const override;
         void pressButton(uint32_t index) override;

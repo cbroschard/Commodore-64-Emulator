@@ -112,6 +112,12 @@ bool BMPDataTurbo2000Mapper::applyMappingAfterLoad()
     return true;
 }
 
+bool BMPDataTurbo2000Mapper::readDrivesBus(uint16_t address) const
+{
+    (void)address;
+    return false;
+}
+
 void BMPDataTurbo2000Mapper::updateLines()
 {
     if (!cart)

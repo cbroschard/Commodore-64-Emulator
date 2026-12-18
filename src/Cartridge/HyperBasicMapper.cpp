@@ -131,6 +131,12 @@ bool HyperBasicMapper::applyMappingAfterLoad()
     return loadIntoMemory(selectedBank);
 }
 
+bool HyperBasicMapper::readDrivesBus(uint16_t address) const
+{
+    (void)address;
+    return false;
+}
+
 void HyperBasicMapper::updateLines()
 {
     if (!cart)

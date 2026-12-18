@@ -130,6 +130,12 @@ bool DreanMapper::applyMappingAfterLoad()
     return mapped;
 }
 
+bool DreanMapper::readDrivesBus(uint16_t address) const
+{
+    (void)address;
+    return false;
+}
+
 void DreanMapper::updateLines()
 {
     if (!cart)

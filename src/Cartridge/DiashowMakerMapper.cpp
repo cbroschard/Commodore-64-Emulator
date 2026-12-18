@@ -107,6 +107,12 @@ bool DiashowMakerMapper::loadIntoMemory(uint8_t bank)
     return false;
 }
 
+bool DiashowMakerMapper::readDrivesBus(uint16_t address) const
+{
+    (void)address;
+    return false;
+}
+
 const char* DiashowMakerMapper::getButtonName(uint32_t buttonIndex) const
 {
     switch (buttonIndex)

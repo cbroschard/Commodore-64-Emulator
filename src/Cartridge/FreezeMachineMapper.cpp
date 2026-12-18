@@ -166,6 +166,12 @@ bool FreezeMachineMapper::loadIntoMemory(uint8_t bank)
     return true;
 }
 
+bool FreezeMachineMapper::readDrivesBus(uint16_t address) const
+{
+    (void)address;
+    return false;
+}
+
 const char* FreezeMachineMapper::getButtonName(uint32_t buttonIndex) const
 {
     switch(buttonIndex)

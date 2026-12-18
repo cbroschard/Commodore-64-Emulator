@@ -127,6 +127,13 @@ bool Prophet64Mapper::applyMappingAfterLoad()
     return mapped;
 }
 
+
+bool Prophet64Mapper::readDrivesBus(uint16_t address) const
+{
+    (void)address;
+    return false;
+}
+
 void Prophet64Mapper::updateLines()
 {
     if (!cart)

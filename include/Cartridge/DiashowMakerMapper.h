@@ -30,6 +30,8 @@ class DiashowMakerMapper : public CartridgeMapper, IHasButton
 
         bool applyMappingAfterLoad() override;
 
+        bool readDrivesBus(uint16_t address) const override;
+
         inline uint32_t getButtonCount() const override { return 1; }
         const char* getButtonName(uint32_t buttonIndex) const override;
         void pressButton(uint32_t buttonIndex) override;

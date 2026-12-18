@@ -96,3 +96,9 @@ bool EXOSMapper::applyMappingAfterLoad()
 
     return loadIntoMemory(0);
 }
+
+bool EXOSMapper::readDrivesBus(uint16_t address) const
+{
+    (void)address;
+    return false;
+}

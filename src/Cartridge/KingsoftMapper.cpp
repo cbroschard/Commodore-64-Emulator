@@ -150,6 +150,13 @@ bool KingsoftMapper::applyMappingAfterLoad()
     return loadIntoMemory(0);
 }
 
+
+bool KingsoftMapper::readDrivesBus(uint16_t address) const
+{
+    (void)address;
+    return false;
+}
+
 void KingsoftMapper::updateLines()
 {
     if (!cart)

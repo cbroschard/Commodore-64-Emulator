@@ -28,6 +28,7 @@ class BMPDataTurbo2000Mapper : public CartridgeMapper
 
         bool applyMappingAfterLoad() override;
 
+        bool readDrivesBus(uint16_t address) const override;
 
     private:
         bool enabled;

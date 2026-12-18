@@ -154,6 +154,12 @@ bool BlackBoxV8Mapper::applyMappingAfterLoad()
     return true;
 }
 
+bool BlackBoxV8Mapper::readDrivesBus(uint16_t address) const
+{
+    (void)address;
+    return false;
+}
+
 void BlackBoxV8Mapper::updateLines()
 {
     if (!cart)

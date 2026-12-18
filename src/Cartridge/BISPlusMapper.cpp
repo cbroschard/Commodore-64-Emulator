@@ -121,6 +121,12 @@ bool BISPlusMapper::applyMappingAfterLoad()
     return mapped;
 }
 
+bool BISPlusMapper::readDrivesBus(uint16_t address) const
+{
+    (void)address;
+    return false;
+}
+
 void BISPlusMapper::updateLines()
 {
     if (!cart)
