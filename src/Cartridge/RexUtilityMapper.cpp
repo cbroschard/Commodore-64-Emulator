@@ -64,7 +64,7 @@ uint8_t RexUtilityMapper::read(uint16_t address)
         }
     }
 
-    return 0xFF; // Open Bus
+    return cart ? cart->sampleDataBus() : 0xFF;
 }
 
 void RexUtilityMapper::write(uint16_t address, uint8_t value)
@@ -117,4 +117,8 @@ bool RexUtilityMapper::applyMappingAfterLoad()
     return true;
 }
 
-
+bool RexUtilityMapper::readDrivesBus(uint16_t address) const
+{
+    (void)address;
+    return false;
+}
