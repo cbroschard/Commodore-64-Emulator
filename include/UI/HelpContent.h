@@ -30,14 +30,63 @@ namespace HelpContent
                 "General",
                 "Getting Started",
                 "Run classic Commodore 64 games, applications and BASIC programs.",
-                "1. Wait for the blue READY. screen. The standard BASIC startup screen reports 38911 BASIC BYTES FREE.\n"
-                "2. Choose System > PAL or NTSC according to the software's requirements.\n"
-                "3. Use File > Load Program... for PRG/P00, File > Disk for disk images, File > Datasette for tapes, or File > Cartridge for CRT images.\n"
-                "4. Follow the relevant loading instructions in this guide.\n"
-                "5. Attach the required joystick or other input device using Input.\n"
-                "6. Close the Help Center and return focus to the emulated screen.",
+                "1. Place commodore.cfg in the emulator's working directory and make sure it lists your C64 Kernal, BASIC and character ROM files. See Configuration File.\n"
+                "2. Start the emulator and wait for the blue READY. screen. The standard BASIC startup screen reports 38911 BASIC BYTES FREE.\n"
+                "3. Choose System > PAL or NTSC according to the software's requirements.\n"
+                "4. Use File > Load Program... for PRG/P00, File > Disk for disk images, File > Datasette for tapes, or File > Cartridge for CRT images.\n"
+                "5. Follow the relevant loading instructions in this guide.\n"
+                "6. Attach the required joystick or other input device using Input.\n"
+                "7. Close the Help Center and return focus to the emulated screen.",
                 "PRINT \"HELLO WORLD\"",
-                "Type commands at READY. and press Return. A cartridge may start automatically; not every program is launched with RUN."
+                "Type commands at READY. and press Return. A cartridge may start automatically; not every program is launched with RUN. This emulator is in active alpha development, so some software may not behave correctly; see Reporting a Bug. Help > Keyboard Shortcuts lists every hotkey."
+            },
+            {
+                "General",
+                "Configuration File",
+                "Tell the emulator where your ROM images are and set startup preferences in commodore.cfg.",
+                "The emulator reads commodore.cfg from its working directory at startup. If the file is missing, contains an unknown option, or lacks a required option, the emulator prints an error and exits. Lines beginning with # are comments.\n"
+                "\n"
+                "Required:\n"
+                "c64.Video.MODE - NTSC or PAL.\n"
+                "c64.Kernal.ROM, c64.BASIC.ROM, c64.CHAR.ROM - full path and filename of each C64 ROM.\n"
+                "\n"
+                "Optional drive and printer ROMs. Add the entries for the hardware you plan to use; a model that needs several ROM files is only configured when all of its entries are present:\n"
+                "1541.LO.ROM and 1541.HI.ROM.\n"
+                "1571.ROM.\n"
+                "1581.ROM.\n"
+                "2031.LO.ROM and 2031.HI.ROM.\n"
+                "4040.FDC.ROM, 4040.LO.ROM, 4040.HI.ROM1 and 4040.HI.ROM2.\n"
+                "MPS803.ROM.\n"
+                "\n"
+                "Other optional settings:\n"
+                "c64.SID.Model - 6581 or 8580 for the primary SID.\n"
+                "c64.Joy1, c64.Joy2, c64.Paddles1, c64.Paddles2 - keyboard bindings. See Keyboard Joystick and Paddle Keys.",
+                "c64.Video.MODE=PAL\n"
+                "c64.Kernal.ROM=C:/C64/ROMs/kernal.bin\n"
+                "c64.BASIC.ROM=C:/C64/ROMs/basic.bin\n"
+                "c64.CHAR.ROM=C:/C64/ROMs/characters.bin\n"
+                "1541.LO.ROM=C:/C64/ROMs/1541-c000.bin\n"
+                "1541.HI.ROM=C:/C64/ROMs/1541-e000.bin\n"
+                "c64.SID.Model=6581",
+                "The file is read only at startup, so restart the emulator after editing it. The paths above are placeholders. Use ROM images you are legally entitled to use. SID chips added through Audio > Manage SID Chips are stored separately in sid.cfg."
+            },
+            {
+                "General",
+                "Command-Line Options",
+                "Load media at startup or query the emulator from a terminal.",
+                "Media is normally chosen from the menus, but these options load an image when the emulator starts:\n"
+                "\n"
+                "--cartridge <path> - cartridge image to load on boot.\n"
+                "--tape <path> - TAP or T64 tape image.\n"
+                "--program <path> - PRG or P00 program.\n"
+                "--help - print the option list.\n"
+                "--version - print version information and exit.\n"
+                "\n"
+                "commodore.cfg must still be present in the working directory.",
+                "--program \"C:/C64/Games/demo.prg\"\n"
+                "--cartridge \"C:/C64/Carts/game.crt\"\n"
+                "--version",
+                "Quote paths that contain spaces. Options may change during alpha development; run with --help to confirm what your build supports."
             },
             {
                 "General",
@@ -115,7 +164,7 @@ namespace HelpContent
                 "Storage",
                 "Saving to Disk",
                 "Create a writable disk image and save BASIC programs.",
-                "Use File > Disk > Drive 8-11 > Create Blank Disk to create an image in an available format. Mount it if necessary. If it is not formatted, initialize it using the drive's DOS command before saving.\n"
+                "Use File > Disk > Drive 8-11 > Create Blank Disk to create a blank image: D64 for 1541, 2031 and 4040 drives, D71 for the 1571 and D81 for the 1581. Mount it if necessary. If it is not formatted, initialize it using the drive's DOS command before saving.\n"
                 "\n"
                 "SAVE writes the BASIC program in memory. To verify a saved program, use VERIFY with the same name and device. Wait for drive activity to finish before ejecting.",
                 "SAVE\"MYPROGRAM\",8\n"
@@ -163,11 +212,15 @@ namespace HelpContent
                 "Storage",
                 "Cartridges",
                 "Attach CRT images and operate cartridge-specific controls.",
-                "Select File > Cartridge > Insert Cartridge image... and choose a CRT file. The cartridge can change memory mapping, startup behavior and available BASIC commands.\n"
+                "Select File > Cartridge > Insert Cartridge image... and choose a CRT file. The mapper is selected automatically from the CRT header. The cartridge can change memory mapping, startup behavior and available BASIC commands.\n"
                 "\n"
-                "System > Cartridge exposes buttons and switches when the attached mapper supports them. Use File > Cartridge > Eject Cartridge... to remove it.",
-                "",
-                "Save work before inserting or ejecting a cartridge. Not every CRT hardware type or revision is guaranteed compatible. An IEEE-488 cartridge may be required for attached parallel drives."
+                "System > Cartridge exposes buttons and switches when the attached mapper supports them, such as freezer buttons. Use File > Cartridge > Eject Cartridge... to remove it. To load a PRG while a cartridge stays attached, use File > Load Program with Cartridge....\n"
+                "\n"
+                "Supported mapper families include generic 8K, 16K and Ultimax, Action Replay, Final Cartridge, KCS Power, Ocean, Magic Desk, EasyFlash, Retro Replay, Super Snapshot, Epyx FastLoad, Super Zaxxon, IDE64, GMOD2, C64 Game System, Simons' BASIC, Expert, COMAL 80, Structured BASIC, Warp Speed, Freeze Frame, REX Utility, Dinamic, Ross, Westermann, Mikro Assembler and the IEEE-488 interface. The list is not exhaustive.",
+                "cart info\n"
+                "cart banks\n"
+                "cart map",
+                "The examples are ML Monitor commands for inspecting the attached cartridge. Save work before inserting or ejecting a cartridge. A supported mapper does not guarantee every title or hardware revision works. An IEEE-488 cartridge may be required for attached parallel drives."
             },
             {
                 "Storage",
@@ -198,10 +251,31 @@ namespace HelpContent
                 "Configure joystick input for games.",
                 "Use Input > Joystick 1 Attached or Joystick 2 Attached to enable the appropriate port. Many games use Port 2 by default.\n"
                 "\n"
-                "Connect a host gamepad and select Input > Assign Pad1 -> Port 1/2 or Assign Pad2 -> Port 1/2. Use Swap Port 1/2 Pads to exchange assignments, or Clear Port 1/2 Pad to remove an assignment.",
+                "Connect a host gamepad and select Input > Assign Pad1 -> Port 1/2 or Assign Pad2 -> Port 1/2. Use Swap Port 1/2 Pads to exchange assignments, or Clear Port 1/2 Pad to remove an assignment.\n"
+                "\n"
+                "Without an assigned gamepad, an attached joystick is controlled from the keyboard. See Keyboard Joystick and Paddle Keys.",
                 "Alt+J+1 - Toggle joystick 1\n"
                 "Alt+J+2 - Toggle joystick 2",
                 "Hold Alt and J, then press the port number. If a game does not respond, try the other port and check for conflicting control-port devices."
+            },
+            {
+                "Input",
+                "Keyboard Joystick and Paddle Keys",
+                "Play with the host keyboard and change which keys are used.",
+                "When a joystick or paddles are attached to a port and no gamepad is assigned to it, the keyboard controls the device. Default keys:\n"
+                "\n"
+                "Joystick 1: W, S, A, D for up, down, left, right; Space for fire.\n"
+                "Joystick 2: arrow keys; Return for fire.\n"
+                "Paddles 1: Left and Right (X axis), Up and Down (Y axis), Space (button X), Right Ctrl (button Y).\n"
+                "Paddles 2: A and D (X axis), W and S (Y axis), F (button X), G (button Y).\n"
+                "\n"
+                "To change them, set c64.Joy1, c64.Joy2, c64.Paddles1 or c64.Paddles2 in commodore.cfg using SDL key names separated by commas.\n"
+                "Joystick order: Up,Down,Left,Right,Fire.\n"
+                "Paddle order: DecreaseX,IncreaseX,DecreaseY,IncreaseY,ButtonX,ButtonY.",
+                "c64.Joy1=W,S,A,D,Space\n"
+                "c64.Joy2=Up,Down,Left,Right,Return\n"
+                "c64.Paddles1=Left,Right,Up,Down,Space,Right Ctrl",
+                "While a joystick is attached without a gamepad, its mapped keys act as joystick controls instead of typing on the C64 keyboard. Detach the joystick (Alt+J+1 or Alt+J+2) before typing. A joystick needs exactly 5 keys and paddles exactly 6; an invalid key name stops the emulator at startup. Restart after editing commodore.cfg."
             },
             {
                 "Input",
@@ -217,13 +291,34 @@ namespace HelpContent
             },
             {
                 "Input",
-                "Paddles and Light Pen",
-                "Attach additional control-port peripherals.",
-                "Use Input > Paddles Port 1 Attached or Paddles Port 2 Attached for paddle-compatible software. Select Light Pen Port 1 Attached for light-pen applications.\n"
+                "Paddles",
+                "Attach paddles to a control port.",
+                "Use Input > Paddles Port 1 Attached or Paddles Port 2 Attached for paddle-compatible software.\n"
                 "\n"
-                "Use the compatible application's input settings and verify that the chosen port is not occupied by a conflicting device.",
+                "Paddles are driven from the keyboard using the c64.Paddles1 and c64.Paddles2 mappings. See Keyboard Joystick and Paddle Keys.\n"
+                "\n"
+                "Verify that the chosen port is not occupied by a conflicting device.",
                 "",
-                "Light-pen and paddle behavior depends on the software and screen/input configuration."
+                "Paddle behavior depends on the software and the selected port."
+            },
+            {
+                "Input",
+                "Light Pen",
+                "Use the host mouse as a light pen on Control Port 1.",
+                "1. Select Input > Light Pen Port 1 Attached. The light pen is available on Control Port 1 only.\n"
+                "2. Move the host mouse over the emulated screen to aim the pen.\n"
+                "3. Hold the left mouse button to trigger the pen and release it to lift the pen.\n"
+                "\n"
+                "The pointer position is converted to VIC-II raster coordinates and latched with cycle-level timing. The pen is released automatically when emulation is paused, the ML Monitor is open or the window loses focus.\n"
+                "\n"
+                "For diagnostics, the ML Monitor lightpen command can attach, detach, position and press the pen without using the mouse.",
+                "lightpen attach\n"
+                "lightpen pos 240 150\n"
+                "lightpen press\n"
+                "lightpen status\n"
+                "lightpen release\n"
+                "lightpen detach",
+                "The examples are ML Monitor commands. Only software written for a light pen responds. Light-pen timing is still being refined during alpha development."
             },
             {
                 "Peripherals",
@@ -309,11 +404,19 @@ namespace HelpContent
                 "Audio and Video",
                 "SID Audio",
                 "Configure sound chip models and multi-SID playback.",
-                "Open Audio > Manage SID Chips. Select the desired MOS 6581 or MOS 8580 model using the available chip configuration controls.\n"
+                "Open Audio > Manage SID Chips. The menu lists the installed chips (up to 8). The primary SID (SID 0) is always present at $D400 and cannot be removed or moved.\n"
                 "\n"
-                "For multi-SID music or software, use Add SID Chip and select the appropriate model and address. Match the software's expected SID mapping; adding chips alone does not create stereo audio for ordinary single-SID software.",
-                "",
-                "The two SID models have different analog characteristics. If sound is distorted or absent, check host output, emulator pause state and SID configuration."
+                "For each chip you can set the Model (MOS6581 or MOS8580), Enabled, Volume (0-100%), Panning (-100 left to 100 right) and Muted. Secondary chips also have an Address and a Remove SID button.\n"
+                "\n"
+                "To install another chip, choose Add SID Chip, pick a free address and model, then click Add SID. Secondary addresses are available in steps of $20 from $D420 to $D7E0, $DE00 to $DEE0 and $DF00 to $DFE0. Use the address and model the software expects.\n"
+                "\n"
+                "The SID setup is saved to sid.cfg on normal shutdown and loaded at the next startup. c64.SID.Model in commodore.cfg sets the default primary model.",
+                "sid list\n"
+                "sid add 1 D420 8580\n"
+                "sid volume 1 80\n"
+                "sid pan 1 -50\n"
+                "sid mute 1",
+                "The examples are ML Monitor commands. Extra chips only produce sound when software writes to their addresses; panning and volume change how chips are mixed. Addresses from $DE00 to $DFE0 share the I/O expansion area with cartridges, SwiftLink and Turbo232. The two SID models have different analog characteristics. If sound is distorted or absent, check host output, the pause state, each chip's Enabled, Muted and Volume settings, and the sid audio monitor command."
             },
             {
                 "Audio and Video",
@@ -343,7 +446,9 @@ namespace HelpContent
                 "Warm Reset (Ctrl+W) restarts the emulated system without the full cold-reset initialization.\n"
                 "Cold Reset (Ctrl+Shift+R) performs a more extensive reset and may discard memory contents.\n"
                 "Pause/Resume (Ctrl+Space) suspends or resumes execution.\n"
-                "Reset Drive is available separately in the disk menu.",
+                "Reset Drive is available separately in the disk menu.\n"
+                "\n"
+                "The ML Monitor reset warm and reset cold commands do the same as the warm and cold resets.",
                 "Ctrl+W\n"
                 "Ctrl+Shift+R\n"
                 "Ctrl+Space",
@@ -372,35 +477,103 @@ namespace HelpContent
                 "Inspect the emulated machine using the built-in monitor.",
                 "Press F12 to open the ML Monitor. Use help to list commands or help followed by a command name for detailed syntax.\n"
                 "\n"
-                "The monitor supports memory inspection, disassembly, assembly, breakpoints, watchpoints, stepping, traces and hardware diagnostics. Commands are entered in the monitor, not BASIC.",
+                "Commands are entered in the monitor, not BASIC. They fall into groups:\n"
+                "Memory: m, e, ed, a, d, exportdisasm. See Memory and Disassembly.\n"
+                "Execution: g, t, n, bp, watch, history, trace, reset. See Breakpoints, Watchpoints and Stepping.\n"
+                "Hardware: cpu, vic, cia, sid, pla, openbus, irq, cart, reu, drive, iec, ieee488bus, printer, userport, swiftlink, turbo232, mouse, lightpen, tape. See Hardware Diagnostics.\n"
+                "Performance: perf. See Performance and Audio Diagnostics.\n"
+                "\n"
+                "Use g to start execution again.",
                 "help\n"
                 "help m\n"
-                "help d",
-                "Opening the monitor pauses normal emulation. Editing memory or resuming execution can alter the current machine state; save work first."
+                "help bp\n"
+                "help sid",
+                "Opening the monitor pauses normal emulation. Editing memory or resuming execution can alter the current machine state; save work first. Command names and syntax can change during alpha development, so help is the authoritative reference."
             },
             {
                 "Development",
                 "Memory and Disassembly",
-                "Inspect RAM and machine-language instructions.",
-                "Use m followed by an address and optional count to display memory. Use d followed by an address and optional count to disassemble instructions.\n"
+                "Inspect and edit RAM and machine-language instructions.",
+                "m <addr> [count] displays memory (count is in bytes and defaults to 16). d [addr] [count] disassembles instructions.\n"
+                "\n"
+                "e <addr> <value> edits memory through the normal bus. ed <addr> <byte> writes RAM directly, bypassing the bus and PLA. a <addr> [mnemonic] assembles 6502 instructions into memory. exportdisasm <addr> <count|endaddr> <file> saves a disassembly to a file.\n"
+                "\n"
+                "Write addresses as $C000 or 0xC000. A number without a prefix is read as decimal unless it contains the letters A-F, so use $0400 and not 0400 for screen RAM.\n"
                 "\n"
                 "Common C64 addresses include $0400 (default screen RAM), $D020 (border color), $D021 (background color), $D400 (primary SID), $DC00 (CIA1) and $DD00 (CIA2). Memory mapping can affect the visible values.",
                 "help m\n"
-                "help d\n"
-                "m 0400 16\n"
-                "d C000 8",
-                "Consult command help for number syntax and count units. These examples are intended for the monitor. A disassembly is only meaningful where machine code is present."
+                "m $0400 16\n"
+                "d $C000 8\n"
+                "e $D020 2\n"
+                "exportdisasm $C000 64 c000.txt",
+                "These examples are for the monitor. m $0400 16 shows 16 bytes of screen RAM; m 0400 would read decimal 400 ($0190). A disassembly is only meaningful where machine code is present. Editing memory changes the running machine, and e $D020 2 turns the border red."
+            },
+            {
+                "Development",
+                "Breakpoints, Watchpoints and Stepping",
+                "Control execution and stop on addresses or memory accesses.",
+                "bp <address> sets a breakpoint. bp list shows active breakpoints. bp clear <address> removes one and bp clear all removes every breakpoint.\n"
+                "\n"
+                "watch sets watchpoints: watch [read|write|both] <addr|start-end>. A bare address watches writes. watch list shows them all.\n"
+                "\n"
+                "t steps one CPU instruction, n steps over a subroutine and g [addr] starts execution, optionally from an address.\n"
+                "\n"
+                "history shows recently executed instructions (history on, off, clear, status and a count are also available). trace on or off controls component tracing; trace cats, trace dump and trace file <path> help review the output.\n"
+                "\n"
+                "reset warm or reset cold resets the computer from the monitor.",
+                "bp $E000\n"
+                "bp list\n"
+                "watch write $D020\n"
+                "watch both $0400-$07E7\n"
+                "t\n"
+                "n\n"
+                "g",
+                "Run these in the monitor. Use help followed by the command name for every subcommand. Tracing can produce a large amount of output; write it to a file for long sessions."
             },
             {
                 "Development",
                 "Hardware Diagnostics",
-                "Discover monitor commands for hardware troubleshooting.",
-                "Use help to locate commands for the CPU, CIA, VIC, SID, PLA, REU, drives, IEC, IEEE-488, printer, tape and serial expansions.\n"
+                "Inspect chip, bus and peripheral state from the monitor.",
+                "Type help in the monitor for the full list or help <command> for details. Hardware commands include:\n"
                 "\n"
-                "Use help followed by the displayed command name to find supported subcommands. Capture diagnostic output before resetting a failing session.",
-                "help\n"
-                "help reu",
-                "Some diagnostic commands may change hardware state or run tests. Read their command-specific help first."
+                "cpu - registers, irq, cycles, stack, jam, micro, busarb.\n"
+                "vic - VIC-II state (use vic help).\n"
+                "cia <1|2> - all, regs, ports, timers, tod, icr, serial.\n"
+                "sid - chips, registers and audio statistics.\n"
+                "pla and openbus - memory decoding and the data-bus latch.\n"
+                "irq - interrupt sources and line behavior.\n"
+                "cart, reu, drive, iec, ieee488bus - cartridge, expansion and storage buses.\n"
+                "printer - status, ROM, paper and received data.\n"
+                "userport, swiftlink, turbo232 - user port and RS-232 state. userport rs232 test runs loopback self-tests.\n"
+                "mouse, lightpen, tape - input and media state.\n"
+                "\n"
+                "Capture diagnostic output before resetting a failing session.",
+                "cpu regs\n"
+                "vic all\n"
+                "cia 1 all\n"
+                "cia 2 timers\n"
+                "ieee488bus status\n"
+                "printer paper\n"
+                "userport rs232 test",
+                "Some diagnostic commands change hardware state or run tests. Read their command-specific help first."
+            },
+            {
+                "Development",
+                "Performance and Audio Diagnostics",
+                "Measure emulation speed and diagnose audio underruns.",
+                "perf displays runtime statistics such as emulation time, completed frames, executed cycles and audio buffer information. perf reset clears them.\n"
+                "\n"
+                "perf profile displays component profiling results. perf profile start and perf profile stop turn sampling on and off, and perf profile reset clears the data.\n"
+                "\n"
+                "sid audio [id] shows audio buffer and underrun statistics. sid audio reset [id] clears the counters.\n"
+                "\n"
+                "Reproduce the problem first, then capture the output so it can be included in a bug report.",
+                "perf\n"
+                "perf profile start\n"
+                "perf profile\n"
+                "perf profile stop\n"
+                "sid audio",
+                "Profiling may add overhead, so stop it when you are done. Results depend on the host system and are meant for diagnosing problems, not for benchmarking."
             },
             {
                 "Support",
@@ -416,6 +589,21 @@ namespace HelpContent
                 "LOAD\"$\",8\n"
                 "LIST",
                 "If a program still fails, record its filename, format, drive model, video mode, exact loading commands and the point of failure."
+            },
+            {
+                "Support",
+                "Emulator Will Not Start",
+                "Resolve startup errors caused by the configuration file or ROMs.",
+                "Startup errors are printed to the console or terminal window.\n"
+                "\n"
+                "1. \"Unable to open configuration file commodore.cfg\": start the emulator from the folder that contains the file.\n"
+                "2. \"Unknown option\": remove or correct the misspelled entry in commodore.cfg.\n"
+                "3. A required-option error: add c64.Video.MODE, c64.Kernal.ROM, c64.BASIC.ROM or c64.CHAR.ROM.\n"
+                "4. \"Invalid key name\": check the key names in c64.Joy1, c64.Joy2, c64.Paddles1 or c64.Paddles2. Joysticks need 5 keys and paddles need 6.\n"
+                "5. ROM problems: confirm the paths and filenames point to valid ROM images.\n"
+                "6. A drive model that cannot be used: confirm every ROM entry for that drive is listed.",
+                "",
+                "See Configuration File for every option. If the emulator still fails to start, include the exact console message when reporting the problem."
             },
             {
                 "Support",
@@ -444,11 +632,14 @@ namespace HelpContent
                 "Support",
                 "Audio or Video Issues",
                 "Diagnose missing sound or incorrect graphics.",
-                "Check host audio output and volume. Confirm that emulation is not paused and the expected SID chips are configured. For video issues, use the software's intended PAL or NTSC mode.\n"
+                "Check host audio output and volume. Confirm that emulation is not paused and that each SID chip in Audio > Manage SID Chips is Enabled, not Muted and has a suitable Volume. For video issues, use the software's intended PAL or NTSC mode.\n"
                 "\n"
-                "If the issue only occurs in a particular game or demo, note the exact scene and whether it occurs after a fresh boot.",
-                "",
-                "Do not assume every visual glitch is caused by the host renderer; timing-sensitive software may expose emulation compatibility issues."
+                "If the issue only occurs in a particular game or demo, note the exact scene and whether it occurs after a fresh boot.\n"
+                "\n"
+                "For crackling or dropouts, open the ML Monitor and use sid audio to check for buffer underruns and perf for runtime statistics. See Performance and Audio Diagnostics.",
+                "sid audio\n"
+                "perf",
+                "Do not assume every visual glitch is caused by the host renderer; timing-sensitive software may expose emulation compatibility issues. The examples are ML Monitor commands."
             },
             {
                 "Support",
@@ -456,9 +647,9 @@ namespace HelpContent
                 "Provide enough information for a reproducible GitHub issue.",
                 "Include emulator version (Help > About), operating system, PAL/NTSC mode, attached hardware, image format and drive model. Describe the expected behavior, actual behavior and exact reproduction steps.\n"
                 "\n"
-                "Include relevant monitor output or screenshots, and mention whether the issue occurs after a cold reset. Search existing issues before filing a new report.",
+                "Include relevant monitor output or screenshots, and mention whether the issue occurs after a cold reset. For audio problems add the sid audio and perf output and your SID setup; for input problems add the attached devices and any c64.Joy or c64.Paddles settings. Search existing issues before filing a new report.",
                 "",
-                "Project: github.com/cbroschard/Commodore-64-Emulator . Do not upload copyrighted ROMs, private data or software images without permission."
+                "Project: github.com/cbroschard/Commodore-64-Emulator . Use GitHub Issues for reproducible bugs and GitHub Discussions for questions and compatibility results. Do not upload copyrighted ROMs, private data or software images without permission."
             }
         };
 
