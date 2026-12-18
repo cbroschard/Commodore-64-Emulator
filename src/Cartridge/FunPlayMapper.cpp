@@ -80,15 +80,10 @@ void FunPlayMapper::write(uint16_t address, uint8_t value)
     if ((address & 0xFF00) != 0xDE00)
         return;
 
-    // Decode logical bank.
-    const uint8_t bank = static_cast<uint8_t>(
-        ((value >> 3) & 0x07) |
-        ((value & 0x01) << 3)
-    );
+    const uint8_t bank = static_cast<uint8_t>(((value >> 3) & 0x07) |((value & 0x01) << 3));
 
-    // Bank selection occurs regardless of ROM enable state.
-    if (!loadIntoMemory(bank))
-        return;
+    // Update bank independently of ROM control.
+    (void)loadIntoMemory(bank);
 
     const uint8_t control = value & 0xC6;
 
@@ -96,7 +91,6 @@ void FunPlayMapper::write(uint16_t address, uint8_t value)
     {
         case 0x00:
         {
-            // Enable standard 8K cartridge mapping.
             cart->setGameLine(true);
             cart->setExROMLine(false);
             break;
@@ -104,7 +98,6 @@ void FunPlayMapper::write(uint16_t address, uint8_t value)
 
         case 0x86:
         {
-            // Disable cartridge ROM.
             cart->setGameLine(true);
             cart->setExROMLine(true);
             break;
@@ -112,7 +105,6 @@ void FunPlayMapper::write(uint16_t address, uint8_t value)
 
         default:
         {
-            // Unknown control combination.
             // Preserve existing GAME and EXROM levels.
             break;
         }
