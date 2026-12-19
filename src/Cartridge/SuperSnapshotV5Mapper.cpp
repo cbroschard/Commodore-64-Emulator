@@ -12,7 +12,7 @@
 SuperSnapshotV5Mapper::SuperSnapshotV5Mapper() :
     selectedBank(0xFF)
 {
-
+    ctrl.decode();
 }
 
 SuperSnapshotV5Mapper::~SuperSnapshotV5Mapper() = default;
@@ -30,21 +30,19 @@ bool SuperSnapshotV5Mapper::SS5Control::load(StateReader& rdr)
 
 void SuperSnapshotV5Mapper::SS5Control::decode()
 {
-    // Bit 5: bank bit 2
-    // Bit 4: bank bit 1
-    // Bit 2: bank bit 0
+    // ROM/RAM bank selection.
     bank = 0;
     bank |= static_cast<uint8_t>((raw >> 2) & 0x01);
     bank |= static_cast<uint8_t>(((raw >> 4) & 0x01) << 1);
     bank |= static_cast<uint8_t>(((raw >> 5) & 0x01) << 2);
 
-    // Bit 3: ROM enable
-    enabled = (raw & 0x08) != 0;
+    // Bit 3: active-low ROM enable.
+    enabled = (raw & 0x08) == 0;
 
-    // Bit 1: RAM enable / EXROM control
+    // Bit 1: inverted EXROM.
     exromHigh = (raw & 0x02) == 0;
 
-    // Bit 0: release freeze / inverted GAME
+    // Bit 0: GAME line.
     gameLow = (raw & 0x01) == 0;
 }
 
@@ -79,31 +77,14 @@ bool SuperSnapshotV5Mapper::loadState(const StateReader::Chunk& chunk, StateRead
     return true;
 }
 
-const char* SuperSnapshotV5Mapper::getButtonName(uint32_t buttonIndex) const
+void SuperSnapshotV5Mapper::reset()
 {
-    switch (buttonIndex)
-    {
-        case 0: return "Freeze";
-        case 1: return "Reset";
-        default: return "";
-    }
-}
+    selectedBank = 0xFF;
 
-void SuperSnapshotV5Mapper::pressButton(uint32_t buttonIndex)
-{
-    switch (buttonIndex)
-    {
-        case 0:
-            pressFreeze();
-            break;
+    ctrl.raw = 0x00;
+    ctrl.decode();
 
-        case 1:
-            pressReset();
-            break;
-
-        default:
-            break;
-    }
+    (void)applyMappingAfterLoad();
 }
 
 uint8_t SuperSnapshotV5Mapper::read(uint16_t address)
@@ -139,13 +120,13 @@ uint8_t SuperSnapshotV5Mapper::read(uint16_t address)
 
 void SuperSnapshotV5Mapper::write(uint16_t address, uint8_t value)
 {
-    if (!cart)
+    if (!cart || !ctrl.enabled)
         return;
 
     if (address < 0xDE00 || address > 0xDEFF)
         return;
 
-    ctrl.raw = value;
+    ctrl.raw = value & 0x3F;
     ctrl.decode();
 
     (void)applyMappingAfterLoad();
@@ -296,6 +277,33 @@ bool SuperSnapshotV5Mapper::applyMappingAfterLoad()
     return true;
 }
 
+const char* SuperSnapshotV5Mapper::getButtonName(uint32_t buttonIndex) const
+{
+    switch (buttonIndex)
+    {
+        case 0: return "Freeze";
+        case 1: return "Reset";
+        default: return "";
+    }
+}
+
+void SuperSnapshotV5Mapper::pressButton(uint32_t buttonIndex)
+{
+    switch (buttonIndex)
+    {
+        case 0:
+            pressFreeze();
+            break;
+
+        case 1:
+            pressReset();
+            break;
+
+        default:
+            break;
+    }
+}
+
 void SuperSnapshotV5Mapper::pressFreeze()
 {
     if (!cart)
@@ -314,11 +322,10 @@ void SuperSnapshotV5Mapper::pressFreeze()
 
 void SuperSnapshotV5Mapper::pressReset()
 {
-    if (!cart)
-        return;
+    reset();
 
-    (void)applyMappingAfterLoad();
-    cart->requestWarmReset();
+    if (cart)
+        cart->requestWarmReset();
 }
 
 bool SuperSnapshotV5Mapper::readDrivesBus(uint16_t address) const
