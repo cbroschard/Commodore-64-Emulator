@@ -169,31 +169,17 @@ bool SuperSnapshotV4Mapper::loadState(const StateReader::Chunk& chunk, StateRead
     return true;
 }
 
-const char* SuperSnapshotV4Mapper::getButtonName(uint32_t buttonIndex) const
+void SuperSnapshotV4Mapper::reset()
 {
-    switch (buttonIndex)
-    {
-        case 0: return "Freeze";
-        case 1: return "Reset";
-        default: return "";
-    }
-}
+    freezeActive = false;
+    selectedBank = 0xFF;
 
-void SuperSnapshotV4Mapper::pressButton(uint32_t buttonIndex)
-{
-    switch (buttonIndex)
-    {
-        case 0:
-            pressFreeze();
-            break;
+    // Restore initial control state.
+    ctrl = SS4Control{};
+    preFreezeCtrl = ctrl;
 
-        case 1:
-            pressReset();
-            break;
-
-        default:
-            break;
-    }
+    // Restore ROM mapping and RAM overlay.
+    (void)applyMappingAfterLoad();
 }
 
 uint8_t SuperSnapshotV4Mapper::read(uint16_t address)
@@ -402,62 +388,94 @@ bool SuperSnapshotV4Mapper::loadIntoMemory(uint8_t bank)
 
 bool SuperSnapshotV4Mapper::applyMappingAfterLoad()
 {
-    if (!bus || !cart) return false;
+    if (!bus || !cart)
+        return false;
 
+    // Process release-freeze strobe.
     if (ctrl.releaseFreeze)
     {
-        freezeActive = false;
         ctrl.releaseFreeze = false;
-        ctrl = preFreezeCtrl;
-        ctrl.rebuildFromSavedState();
-        ctrl.releaseFreeze = false;
+
+        if (freezeActive)
+        {
+            freezeActive = false;
+            ctrl = preFreezeCtrl;
+            ctrl.releaseFreeze = false;
+        }
     }
 
-    // If disabled, detach cart completely
+    // Disable cartridge mapping.
     if (ctrl.cartDisabled)
     {
         cart->setExROMLine(true);
         cart->setGameLine(true);
         bus->setROMLOverlayIsRAM(false);
+
         return true;
     }
 
-    // Decide which bank should be loaded
-    const uint8_t wantBank = (ctrl.bank & 0x01);
+    // Preserve bank zero while frozen.
+    const uint8_t wantBank = freezeActive ? 0 : (ctrl.bank & 0x01);
+
+    // Reload ROM only when the bank changes.
     if (selectedBank != wantBank)
     {
         if (!loadIntoMemory(wantBank))
             return false;
     }
 
-    // RAM at ROML overlay
-    bus->setROMLOverlayIsRAM(ctrl.ramAtROML);
+    // Configure RAM overlay.
+    bus->setROMLOverlayIsRAM(
+        freezeActive || ctrl.ramAtROML);
 
-    // Mapping lines
-    if (freezeActive)
+    // Configure cartridge mapping.
+    if (freezeActive || ctrl.ultimax)
     {
+        // Ultimax mode.
         cart->setExROMLine(true);
         cart->setGameLine(false);
-        bus->setROMLOverlayIsRAM(true);
-        return true;
     }
     else if (ctrl.map16k)
     {
-        // 16K: EXROM=0, GAME=0
+        // 16K cartridge mode.
         cart->setExROMLine(false);
         cart->setGameLine(false);
     }
-    else // ctrl.map8k
+    else
     {
-        // 8K: EXROM=0, GAME=1
+        // 8K cartridge mode.
         cart->setExROMLine(false);
         cart->setGameLine(true);
     }
 
-    // Consume release-freeze strobe
-    ctrl.releaseFreeze = false;
-
     return true;
+}
+
+const char* SuperSnapshotV4Mapper::getButtonName(uint32_t buttonIndex) const
+{
+    switch (buttonIndex)
+    {
+        case 0: return "Freeze";
+        case 1: return "Reset";
+        default: return "";
+    }
+}
+
+void SuperSnapshotV4Mapper::pressButton(uint32_t buttonIndex)
+{
+    switch (buttonIndex)
+    {
+        case 0:
+            pressFreeze();
+            break;
+
+        case 1:
+            pressReset();
+            break;
+
+        default:
+            break;
+    }
 }
 
 void SuperSnapshotV4Mapper::pressFreeze()
@@ -483,12 +501,10 @@ void SuperSnapshotV4Mapper::pressFreeze()
 
 void SuperSnapshotV4Mapper::pressReset()
 {
-    freezeActive = false;
-    (void)applyMappingAfterLoad();
+    reset();
 
-    if (!cart) return;
-
-    cart->requestWarmReset();
+    if (cart)
+        cart->requestWarmReset();
 }
 
 bool SuperSnapshotV4Mapper::readDrivesBus(uint16_t address) const
