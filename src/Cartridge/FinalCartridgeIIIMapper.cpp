@@ -85,31 +85,17 @@ bool FinalCartridgeIIIMapper::loadState(const StateReader::Chunk& chunk, StateRe
     return true;
 }
 
-const char* FinalCartridgeIIIMapper::getButtonName(uint32_t buttonIndex) const
+void FinalCartridgeIIIMapper::reset()
 {
-    switch (buttonIndex)
-    {
-        case 0: return "Freeze";
-        case 1: return "Reset";
-        default: return "";
-    }
-}
+    freezeBank   = 0;
+    freezeActive = false;
 
-void FinalCartridgeIIIMapper::pressButton(uint32_t buttonIndex)
-{
-    switch (buttonIndex)
-    {
-        case 0:
-            pressFreeze();
-            break;
+    ctrl.raw = 0x00;
+    ctrl.decode();
 
-        case 1:
-            pressReset();
-            break;
+    preFreezeCtrl = ctrl;
 
-        default:
-            break;
-    }
+    (void)applyMappingAfterLoad();
 }
 
 uint8_t FinalCartridgeIIIMapper::read(uint16_t address)
@@ -141,19 +127,30 @@ uint8_t FinalCartridgeIIIMapper::read(uint16_t address)
 
 void FinalCartridgeIIIMapper::write(uint16_t address, uint8_t value)
 {
-    if (address != 0xDFFF)
+    if (!cart || address != 0xDFFF)
         return;
+
+    // Bit 7 hides the control register.
+    if ((ctrl.raw & 0x80) != 0 && !freezeActive)
+        return;
+
+    const bool previousNMIActive = (ctrl.raw & 0x40) == 0;
 
     ctrl.raw = value;
     ctrl.decode();
 
+    // Release the forced freezer mapping when software
+    // acknowledges the freeze by releasing NMI.
+    if ((value & 0x40) != 0)
+        freezeActive = false;
+
     (void)applyMappingAfterLoad();
 
-    if ((value & 0x40) == 0)
-    {
-        if (cart)
-            cart->requestCartridgeNMI();
-    }
+    const bool nmiActive = (value & 0x40) == 0;
+
+    // Generate NMI on transition to the active state.
+    if (nmiActive && !previousNMIActive)
+        cart->requestCartridgeNMI();
 }
 
 bool FinalCartridgeIIIMapper::loadIntoMemory(uint8_t bank)
@@ -262,6 +259,33 @@ bool FinalCartridgeIIIMapper::applyMappingAfterLoad()
     return loadIntoMemory(ctrl.bank);
 }
 
+const char* FinalCartridgeIIIMapper::getButtonName(uint32_t buttonIndex) const
+{
+    switch (buttonIndex)
+    {
+        case 0: return "Freeze";
+        case 1: return "Reset";
+        default: return "";
+    }
+}
+
+void FinalCartridgeIIIMapper::pressButton(uint32_t buttonIndex)
+{
+    switch (buttonIndex)
+    {
+        case 0:
+            pressFreeze();
+            break;
+
+        case 1:
+            pressReset();
+            break;
+
+        default:
+            break;
+    }
+}
+
 void FinalCartridgeIIIMapper::pressFreeze()
 {
     if (!cart)
@@ -282,8 +306,7 @@ void FinalCartridgeIIIMapper::pressFreeze()
 
 void FinalCartridgeIIIMapper::pressReset()
 {
-    freezeActive = false;
-    (void)applyMappingAfterLoad();
+    reset();
 
     if (cart)
         cart->requestWarmReset();
