@@ -58,7 +58,7 @@ bool OceanMapper::applyMappingAfterLoad()
 
 void OceanMapper::buildBankList()
 {
-    if (builtLists)
+    if (builtLists || !cart)
         return;
 
     std::set<uint16_t> bankSet;
@@ -68,7 +68,10 @@ void OceanMapper::buildBankList()
         if (s.chipType != 0)
             continue;
 
-        if (s.loadAddress == CART_LO_START)
+        if (s.data.size() != 0x2000)
+            continue;
+
+        if (s.loadAddress == CART_LO_START || s.loadAddress == CART_HI_START)
             bankSet.insert(s.bankNumber);
     }
 
@@ -83,50 +86,46 @@ bool OceanMapper::mapSelectedBank()
 
     buildBankList();
 
-    cart->clearCartridge(cartLocation::LO);
-    cart->clearCartridge(cartLocation::HI);
+    const uint16_t logicalBank = sel & 0x3F;
 
-    const uint8_t logicalBank = static_cast<uint8_t>(sel & 0x3F);
-    const uint16_t loBank = logicalBank;
-    const uint16_t hiBank = static_cast<uint16_t>(logicalBank + 16);
+    const Cartridge::chipSection* selectedSection = nullptr;
 
-    bool wroteLo = false;
-    bool wroteHi = false;
-
+    // Locate the selected physical ROM bank.
     for (const auto& s : cart->getChipSections())
     {
         if (s.chipType != 0)
             continue;
 
-        if (s.loadAddress == CART_LO_START)
-        {
-            if (s.bankNumber != loBank)
-                continue;
+        if (s.bankNumber != logicalBank)
+            continue;
 
-            if (s.data.size() != 8192)
-                continue;
+        if (s.data.size() != 0x2000)
+            continue;
 
-            for (size_t i = 0; i < s.data.size(); ++i)
-                cart->writeCartridge(static_cast<uint16_t>(i), s.data[i], cartLocation::LO);
+        if (s.loadAddress != CART_LO_START && s.loadAddress != CART_HI_START)
+            continue;
 
-            wroteLo = true;
-        }
-        else if (s.loadAddress == CART_HI_START)
-        {
-            if (s.bankNumber != hiBank)
-                continue;
-
-            if (s.data.size() != 8192)
-                continue;
-
-            for (size_t i = 0; i < s.data.size(); ++i)
-                cart->writeCartridge(static_cast<uint16_t>(i), s.data[i], cartLocation::HI);
-
-            wroteHi = true;
-        }
+        selectedSection = &s;
+        break;
     }
 
-    return wroteLo || wroteHi;
+    if (!selectedSection)
+        return false;
+
+    cart->clearCartridge(cartLocation::LO);
+    cart->clearCartridge(cartLocation::HI);
+
+    // Map the selected bank into both ROM windows.
+    // GAME/EXROM determine which windows are visible.
+    for (size_t i = 0; i < 0x2000; ++i)
+    {
+        const uint8_t value = selectedSection->data[i];
+
+        cart->writeCartridge(static_cast<uint16_t>(i), value, cartLocation::LO);
+        cart->writeCartridge(static_cast<uint16_t>(i), value, cartLocation::HI);
+    }
+
+    return true;
 }
 
 void OceanMapper::reset()
