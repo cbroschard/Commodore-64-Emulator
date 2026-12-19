@@ -1372,6 +1372,15 @@ bool MediaManager::resetDrive(int deviceNum)
     if (!drive)
         return false;
 
+    if (!drive->tryFlushAndSaveDisk())
+    {
+        std::cerr
+            << "[MediaManager] Drive reset aborted: "
+            << "Unable to save pending disk changes.\n";
+
+        return false;
+    }
+
     // Reset drive CPUs, controllers and hardware.
     // Mounted disk images remain attached.
     drive->reset();

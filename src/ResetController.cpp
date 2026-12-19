@@ -195,9 +195,20 @@ void ResetController::coldReset()
         return;
     }
 
-    // Stop the tape if playing
+    // Preserve pending disk writes before resetting hardware.
     if (media_)
+    {
+        if (!media_->flushAndSaveMedia())
+        {
+            std::cerr
+                << "[ResetController] Cold reset aborted: "
+                << "Unable to save pending disk changes.\n";
+
+            return;
+        }
+
         media_->tapeStop();
+    }
 
     const bool cartAttachedNow = (media_ && media_->getState().cartAttached);
 
