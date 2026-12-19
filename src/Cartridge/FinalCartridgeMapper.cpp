@@ -44,31 +44,11 @@ bool FinalCartridgeMapper::loadState(const StateReader::Chunk& chunk, StateReade
     return true;
 }
 
-const char* FinalCartridgeMapper::getButtonName(uint32_t buttonIndex) const
+void FinalCartridgeMapper::reset()
 {
-    switch (buttonIndex)
-    {
-        case 0: return "Freeze";
-        case 1: return "Reset";
-        default: return "";
-    }
-}
+    cartEnabled = true;
 
-void FinalCartridgeMapper::pressButton(uint32_t buttonIndex)
-{
-    switch (buttonIndex)
-    {
-        case 0:
-            pressFreeze();
-            break;
-
-        case 1:
-            pressReset();
-            break;
-
-        default:
-            break;
-    }
+    (void)applyMappingAfterLoad();
 }
 
 uint8_t FinalCartridgeMapper::read(uint16_t address)
@@ -211,6 +191,33 @@ bool FinalCartridgeMapper::applyMappingAfterLoad()
     return true;
 }
 
+const char* FinalCartridgeMapper::getButtonName(uint32_t buttonIndex) const
+{
+    switch (buttonIndex)
+    {
+        case 0: return "Freeze";
+        case 1: return "Reset";
+        default: return "";
+    }
+}
+
+void FinalCartridgeMapper::pressButton(uint32_t buttonIndex)
+{
+    switch (buttonIndex)
+    {
+        case 0:
+            pressFreeze();
+            break;
+
+        case 1:
+            pressReset();
+            break;
+
+        default:
+            break;
+    }
+}
+
 void FinalCartridgeMapper::pressFreeze()
 {
     if (!cart) return;
@@ -228,10 +235,10 @@ void FinalCartridgeMapper::pressFreeze()
 
 void FinalCartridgeMapper::pressReset()
 {
-    if (!cart) return;
+    reset();
 
-    (void)applyMappingAfterLoad();
-    cart->requestWarmReset();
+    if (cart)
+        cart->requestWarmReset();
 }
 
 bool FinalCartridgeMapper::readDrivesBus(uint16_t address) const
