@@ -97,7 +97,7 @@ uint8_t SuperSnapshotV5Mapper::read(uint16_t address)
         if (!ctrl.enabled)
             return cart->sampleDataBus();
 
-        const uint8_t bank = selectedBank == 0xFF ? static_cast<uint8_t>(ctrl.bank & 0x07) : static_cast<uint8_t>(selectedBank & 0x07);
+        const uint8_t bank = getActiveROMBank();
         const uint16_t offset = static_cast<uint16_t>(0x1E00u + (address & 0x00FF));
 
         for (const auto& section : cart->getChipSections())
@@ -108,7 +108,7 @@ uint8_t SuperSnapshotV5Mapper::read(uint16_t address)
             if (section.loadAddress != 0x8000)
                 continue;
 
-            if (section.data.size() >= 0x0100)
+            if (offset < section.data.size())
                 return section.data[offset];
         }
 
@@ -142,7 +142,7 @@ uint8_t SuperSnapshotV5Mapper::peek(uint16_t address) const
 
     if (address >= 0xDE00 && address <= 0xDEFF)
     {
-        const uint8_t bank = selectedBank == 0xFF ? static_cast<uint8_t>(ctrl.bank & 0x07) : static_cast<uint8_t>(selectedBank & 0x07);
+        const uint8_t bank = getActiveROMBank();
         const uint16_t offset = static_cast<uint16_t>(0x1E00u + (address & 0x00FF));
 
         for (const auto& section : cart->getChipSections())
@@ -165,15 +165,32 @@ uint8_t SuperSnapshotV5Mapper::peek(uint16_t address) const
 
 bool SuperSnapshotV5Mapper::loadIntoMemory(uint8_t bank)
 {
-    if (!cart) return false;
+    if (!cart)
+        return false;
 
-    selectedBank = bank;
+    if (bank > getROMBankMask())
+        return false;
+
+    const auto& sections = cart->getChipSections();
+
+    // Validate the requested bank before clearing ROM.
+    bool bankExists = false;
+
+    for (const auto& s : sections)
+    {
+        if (s.bankNumber == bank && !s.data.empty())
+        {
+            bankExists = true;
+            break;
+        }
+    }
+
+    if (!bankExists)
+        return false;
 
     cart->clearCartridge(cartLocation::LO);
     cart->clearCartridge(cartLocation::HI);
     cart->clearCartridge(cartLocation::HI_E000);
-
-    const auto& sections = cart->getChipSections();
 
     bool any = false;
     for (const auto& s : sections)
@@ -246,6 +263,10 @@ bool SuperSnapshotV5Mapper::loadIntoMemory(uint8_t bank)
             cart->writeCartridge(static_cast<uint16_t>(i), s.data[i], cartLocation::HI_E000);
     }
 
+    // Update the bank only after successful loading.
+    if (any)
+        selectedBank = bank;
+
     return any;
 }
 
@@ -262,7 +283,7 @@ bool SuperSnapshotV5Mapper::applyMappingAfterLoad()
         return true;
     }
 
-    const uint8_t newBank = (ctrl.bank & 0x03); // clamp to 4 banks for stock SSv5
+    const uint8_t newBank = ctrl.bank & getROMBankMask();
 
     if (selectedBank != newBank)
     {
@@ -274,6 +295,7 @@ bool SuperSnapshotV5Mapper::applyMappingAfterLoad()
     cart->setExROMLine(ctrl.exromHigh);
 
     bus->setROMLOverlayIsRAM(false);
+
     return true;
 }
 
@@ -336,7 +358,7 @@ bool SuperSnapshotV5Mapper::readDrivesBus(uint16_t address) const
     if (address < 0xDE00 || address > 0xDEFF)
         return false;
 
-    const uint8_t bank = selectedBank == 0xFF ? static_cast<uint8_t>(ctrl.bank & 0x07) : static_cast<uint8_t>(selectedBank & 0x07);
+    const uint8_t bank = getActiveROMBank();
     const uint16_t offset = static_cast<uint16_t>(0x1E00u + (address & 0x00FF));
 
     for (const auto& section : cart->getChipSections())
@@ -352,4 +374,26 @@ bool SuperSnapshotV5Mapper::readDrivesBus(uint16_t address) const
     }
 
     return false;
+}
+
+uint8_t SuperSnapshotV5Mapper::getROMBankMask() const
+{
+    if (!cart)
+        return 0x03;
+
+    for (const auto& section : cart->getChipSections())
+    {
+        if (section.bankNumber >= 4 && section.bankNumber <= 7 && section.loadAddress == 0x8000 && section.data.size() >= 0x2000)
+            return 0x07;
+    }
+
+    return 0x03;
+}
+
+uint8_t SuperSnapshotV5Mapper::getActiveROMBank() const
+{
+    if (selectedBank != 0xFF)
+        return selectedBank;
+
+    return static_cast<uint8_t>(ctrl.bank & getROMBankMask());
 }

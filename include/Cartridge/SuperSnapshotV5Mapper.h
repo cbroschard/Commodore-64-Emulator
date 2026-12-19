@@ -62,6 +62,9 @@ class SuperSnapshotV5Mapper : public CartridgeMapper, public IHasButton
 
         void pressFreeze();
         void pressReset();
+
+        uint8_t getROMBankMask() const;
+        uint8_t getActiveROMBank() const;
 };
 
 #endif // SUPERSNAPSHOTV5MAPPER_H
