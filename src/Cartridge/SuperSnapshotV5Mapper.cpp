@@ -98,7 +98,7 @@ uint8_t SuperSnapshotV5Mapper::read(uint16_t address)
             return cart->sampleDataBus();
 
         const uint8_t bank = selectedBank == 0xFF ? static_cast<uint8_t>(ctrl.bank & 0x07) : static_cast<uint8_t>(selectedBank & 0x07);
-        const uint16_t offset = static_cast<uint16_t>(address & 0x00FF);
+        const uint16_t offset = static_cast<uint16_t>(0x1E00u + (address & 0x00FF));
 
         for (const auto& section : cart->getChipSections())
         {
@@ -143,7 +143,7 @@ uint8_t SuperSnapshotV5Mapper::peek(uint16_t address) const
     if (address >= 0xDE00 && address <= 0xDEFF)
     {
         const uint8_t bank = selectedBank == 0xFF ? static_cast<uint8_t>(ctrl.bank & 0x07) : static_cast<uint8_t>(selectedBank & 0x07);
-        const uint16_t offset = static_cast<uint16_t>(address & 0x00FF);
+        const uint16_t offset = static_cast<uint16_t>(0x1E00u + (address & 0x00FF));
 
         for (const auto& section : cart->getChipSections())
         {
@@ -192,9 +192,9 @@ bool SuperSnapshotV5Mapper::loadIntoMemory(uint8_t bank)
             for (size_t i = 0x2000; i < 0x4000; ++i)
                 cart->writeCartridge(static_cast<uint16_t>(i - 0x2000), s.data[i], cartLocation::HI);
 
-            // Mirror first 8K into $E000 for Ultimax safety
+            // Map the upper 8K ROMH into the Ultimax window.
             for (size_t i = 0; i < 0x2000; ++i)
-                cart->writeCartridge(static_cast<uint16_t>(i), s.data[i], cartLocation::HI_E000);
+                cart->writeCartridge(static_cast<uint16_t>(i), s.data[0x2000 + i], cartLocation::HI_E000);
 
             continue;
         }
@@ -337,6 +337,7 @@ bool SuperSnapshotV5Mapper::readDrivesBus(uint16_t address) const
         return false;
 
     const uint8_t bank = selectedBank == 0xFF ? static_cast<uint8_t>(ctrl.bank & 0x07) : static_cast<uint8_t>(selectedBank & 0x07);
+    const uint16_t offset = static_cast<uint16_t>(0x1E00u + (address & 0x00FF));
 
     for (const auto& section : cart->getChipSections())
     {
@@ -346,7 +347,7 @@ bool SuperSnapshotV5Mapper::readDrivesBus(uint16_t address) const
         if (section.loadAddress != 0x8000)
             continue;
 
-        if (section.data.size() >= 0x0100)
+        if (offset < section.data.size())
             return true;
     }
 
