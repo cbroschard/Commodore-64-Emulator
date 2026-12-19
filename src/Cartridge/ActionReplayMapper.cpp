@@ -87,6 +87,27 @@ bool ActionReplayMapper::loadState(const StateReader::Chunk& chunk, StateReader&
     return false;
 }
 
+void ActionReplayMapper::reset()
+{
+    freezeActive            = false;
+    preFreezeSelectedBank   = 0;
+    selectedBank            = 0;
+    io1Enabled              = false;
+    io2RoutesToRam          = false;
+
+    ctrl.raw = 0x00;
+    ctrl.decode();
+
+    preFreezeCtrl = ctrl;
+
+    if (!cart)
+        return;
+
+    (void)loadIntoMemory(ctrl.bank);
+
+    applyMappingFromControl();
+}
+
 uint8_t ActionReplayMapper::read(uint16_t address)
 {
     if (!cart)
@@ -413,24 +434,8 @@ void ActionReplayMapper::clearFreezeMode()
 
 void ActionReplayMapper::pressReset()
 {
-    freezeActive            = false;
-    preFreezeSelectedBank   = 0;
-    selectedBank            = 0;
-    io1Enabled              = false;
-    io2RoutesToRam          = false;
+    reset();
 
-    ctrl.raw                = 0x00;
-
-    // Re-decode / re-assert cartridge lines from control state.
-    ctrl.decode();
-    selectedBank            = ctrl.bank;
-    preFreezeCtrl.raw       = 0;
-    preFreezeCtrl.decode();
-
-    loadIntoMemory(ctrl.bank);
-    applyMappingFromControl();
-
-    // Warm Reset
     if (cart)
         cart->requestWarmReset();
 }
