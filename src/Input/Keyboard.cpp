@@ -164,7 +164,7 @@ void Keyboard::initKeyboard()
     keyMap[SDL_SCANCODE_COMMA] = std::make_pair(5,7);       // ,
     keyMap[SDL_SCANCODE_LEFTBRACKET] = std::make_pair(5,5); // :
     keyMap[SDL_SCANCODE_SEMICOLON] = std::make_pair(6,2);   // ;
-    keyMap[SDL_SCANCODE_APOSTROPHE] = std::make_pair(5,6);  // "
+    keyMap[SDL_SCANCODE_APOSTROPHE] = std::make_pair(5,6);  // @
     keyMap[SDL_SCANCODE_RCTRL] = std::make_pair(7,2);       // RIGHT CTRL
 }
 
