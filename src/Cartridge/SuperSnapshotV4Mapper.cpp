@@ -24,14 +24,41 @@ void SuperSnapshotV4Mapper::SS4Control::save(StateWriter& wrtr) const
     wrtr.writeU8(df01);
     wrtr.writeU8(df00Last);
     wrtr.writeU8(df01Last);
+
+    // Preserve effective mapping state.
+    wrtr.writeBool(ultimax);
+    wrtr.writeBool(map16k);
+    wrtr.writeBool(map8k);
+    wrtr.writeBool(ramAtROML);
 }
 
-bool SuperSnapshotV4Mapper::SS4Control::load(StateReader& rdr)
+bool SuperSnapshotV4Mapper::SS4Control::load(StateReader& rdr, uint32_t version)
 {
     if (!rdr.readU8(df00))     return false;
     if (!rdr.readU8(df01))     return false;
     if (!rdr.readU8(df00Last)) return false;
     if (!rdr.readU8(df01Last)) return false;
+
+    if (version >= 2)
+    {
+        if (!rdr.readBool(ultimax))   return false;
+        if (!rdr.readBool(map16k))    return false;
+        if (!rdr.readBool(map8k))     return false;
+        if (!rdr.readBool(ramAtROML)) return false;
+
+        // Reconstruct fields derived directly from DF00.
+        bank = (df00 >> 2) & 0x01;
+        cartDisabled = (df00 & 0x08) != 0;
+
+        // Never generate a synthetic freeze-release strobe.
+        releaseFreeze = false;
+    }
+    else
+    {
+        // Best-effort compatibility with older save states.
+        rebuildFromSavedState();
+    }
+
     return true;
 }
 
@@ -136,10 +163,13 @@ void SuperSnapshotV4Mapper::SS4Control::rebuildFromSavedState()
 void SuperSnapshotV4Mapper::saveState(StateWriter& wrtr) const
 {
     wrtr.beginChunk("SSS4");
-    wrtr.writeU32(1); // version
+    wrtr.writeU32(2); // version
+
     ctrl.save(wrtr);
     preFreezeCtrl.save(wrtr);
+
     wrtr.writeBool(freezeActive);
+
     wrtr.endChunk();
 }
 
@@ -151,18 +181,17 @@ bool SuperSnapshotV4Mapper::loadState(const StateReader::Chunk& chunk, StateRead
     rdr.enterChunkPayload(chunk);
 
     uint32_t ver = 0;
+
     if (!rdr.readU32(ver))              { rdr.exitChunkPayload(chunk); return false; }
-    if (ver != 1)                       { rdr.exitChunkPayload(chunk); return false; }
+    if (ver != 1 && ver != 2)           { rdr.exitChunkPayload(chunk); return false; }
 
-    if (!ctrl.load(rdr))                { rdr.exitChunkPayload(chunk); return false; }
-    if (!preFreezeCtrl.load(rdr))       { rdr.exitChunkPayload(chunk); return false; }
+    if (!ctrl.load(rdr, ver))           { rdr.exitChunkPayload(chunk); return false; }
 
-    if (!rdr.readBool(freezeActive))    { rdr.exitChunkPayload(chunk); return false;}
+    if (!preFreezeCtrl.load(rdr, ver))  { rdr.exitChunkPayload(chunk); return false; }
 
-    // Apply immediately
-    ctrl.rebuildFromSavedState();
-    preFreezeCtrl.rebuildFromSavedState();
+    if (!rdr.readBool(freezeActive))    { rdr.exitChunkPayload(chunk); return false; }
 
+    // Force ROM bank reload.
     selectedBank = 0xFF;
 
     rdr.exitChunkPayload(chunk);

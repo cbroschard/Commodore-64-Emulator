@@ -41,7 +41,7 @@ class SuperSnapshotV4Mapper : public CartridgeMapper, public IHasButton
             bool releaseFreeze = false; // df00 bit1 written as 1 (strobe)
 
             void save(StateWriter& wrtr) const;
-            bool load(StateReader& rdr);
+            bool load(StateReader& rdr, uint32_t version);
 
             // Call this after df00 changes (writes to $DF00)
             void decodeFromDF00();
