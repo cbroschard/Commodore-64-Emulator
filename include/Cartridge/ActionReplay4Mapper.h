@@ -21,6 +21,8 @@ class ActionReplay4Mapper : public CartridgeMapper, public IHasButton
         void saveState(StateWriter& wrtr) const override;
         bool loadState(const StateReader::Chunk& chunk, StateReader& rdr) override;
 
+        void reset() override;
+
         uint8_t read(uint16_t address) override;
         void write(uint16_t address, uint8_t value) override;
 

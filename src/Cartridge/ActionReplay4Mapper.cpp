@@ -87,6 +87,21 @@ bool ActionReplay4Mapper::loadState(const StateReader::Chunk& chunk, StateReader
     return false;
 }
 
+void ActionReplay4Mapper::reset()
+{
+    freezeActive = false;
+    selectedBank = 0;
+    preFreezeSelectedBank = 0;
+
+    // Start in standard 8K cartridge mode.
+    ctrl.raw = 0x0A;
+    ctrl.decode();
+
+    preFreezeCtrl = ctrl;
+
+    applyMappingFromControl();
+}
+
 uint8_t ActionReplay4Mapper::read(uint16_t address)
 {
     if (!cart)
@@ -298,7 +313,9 @@ void ActionReplay4Mapper::pressFreeze()
     }
     freezeActive = true;
 
-    ctrl.raw = 0x03;
+    // Select bank 1 in Ultimax mode.
+    ctrl.raw = 0x01;
+
     ctrl.decode();
 
     applyMappingFromControl();
@@ -308,16 +325,7 @@ void ActionReplay4Mapper::pressFreeze()
 
 void ActionReplay4Mapper::pressReset()
 {
-    freezeActive = false;
-    preFreezeSelectedBank = 0;
-
-    ctrl.raw = 0x00;
-    ctrl.decode();
-
-    preFreezeCtrl.raw = 0;
-    preFreezeCtrl.decode();
-
-    applyMappingFromControl();
+    reset();
 
     if (cart)
         cart->requestWarmReset();
