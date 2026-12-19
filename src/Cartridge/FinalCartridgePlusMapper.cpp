@@ -49,31 +49,14 @@ bool FinalCartridgePlusMapper::loadState(const StateReader::Chunk& chunk, StateR
     return true;
 }
 
-const char* FinalCartridgePlusMapper::getButtonName(uint32_t buttonIndex) const
+void FinalCartridgePlusMapper::reset()
 {
-    switch (buttonIndex)
-    {
-        case 0: return "Freeze";
-        case 1: return "Reset";
-        default: return "";
-    }
-}
+    bit7Latch           = 0;
+    cartDisabled        = false;
+    rom8000BfffDisabled = false;
+    e000Disabled        = false;
 
-void FinalCartridgePlusMapper::pressButton(uint32_t buttonIndex)
-{
-    switch (buttonIndex)
-    {
-        case 0:
-            pressFreeze();
-            break;
-
-        case 1:
-            pressReset();
-            break;
-
-        default:
-            break;
-    }
+    (void)applyMappingAfterLoad();
 }
 
 uint8_t FinalCartridgePlusMapper::read(uint16_t address)
@@ -94,14 +77,16 @@ uint8_t FinalCartridgePlusMapper::read(uint16_t address)
 
 void FinalCartridgePlusMapper::write(uint16_t address, uint8_t value)
 {
+    if (!cart)
+        return;
+
     if (address >= 0xDF00 && address <= 0xDFFF)
     {
-        cartDisabled            = ((value & 0x10) == 0);
-        e000Disabled            = ((value & 0x20) == 0);
-        rom8000BfffDisabled     = ((value & 0x40) != 0);
-        bit7Latch               = (value & 0x80);
+        cartDisabled        = ((value & 0x10) == 0);
+        e000Disabled        = ((value & 0x20) == 0);
+        rom8000BfffDisabled = ((value & 0x40) != 0);
+        bit7Latch           = (value & 0x80);
 
-        // Take effect immediately
         (void)applyMappingAfterLoad();
     }
 }
@@ -176,6 +161,33 @@ bool FinalCartridgePlusMapper::loadIntoMemory(uint8_t /*bank*/)
     return false;
 }
 
+const char* FinalCartridgePlusMapper::getButtonName(uint32_t buttonIndex) const
+{
+    switch (buttonIndex)
+    {
+        case 0: return "Freeze";
+        case 1: return "Reset";
+        default: return "";
+    }
+}
+
+void FinalCartridgePlusMapper::pressButton(uint32_t buttonIndex)
+{
+    switch (buttonIndex)
+    {
+        case 0:
+            pressFreeze();
+            break;
+
+        case 1:
+            pressReset();
+            break;
+
+        default:
+            break;
+    }
+}
+
 bool FinalCartridgePlusMapper::isRegionEnabled(CartRegion region) const
 {
     if (cartDisabled) return false;
@@ -230,10 +242,10 @@ void FinalCartridgePlusMapper::pressFreeze()
 
 void FinalCartridgePlusMapper::pressReset()
 {
-    if (!cart) return;
+    reset();
 
-    (void)applyMappingAfterLoad();
-    cart->requestWarmReset();
+    if (cart)
+        cart->requestWarmReset();
 }
 
 bool FinalCartridgePlusMapper::readDrivesBus(uint16_t address) const

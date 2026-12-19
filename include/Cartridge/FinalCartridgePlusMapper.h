@@ -21,9 +21,7 @@ class FinalCartridgePlusMapper : public CartridgeMapper, public IHasButton
         void saveState(StateWriter& wrtr) const override;
         bool loadState(const StateReader::Chunk& chunk, StateReader& rdr) override;
 
-        inline uint32_t getButtonCount() const override { return 2; }
-        const char* getButtonName(uint32_t buttonIndex) const override;
-        void pressButton(uint32_t buttonIndex) override;
+        void reset() override;
 
         uint8_t read(uint16_t address) override;
         void write(uint16_t address, uint8_t value) override;
@@ -33,6 +31,10 @@ class FinalCartridgePlusMapper : public CartridgeMapper, public IHasButton
         bool isRegionEnabled(CartRegion region) const override;
 
         bool applyMappingAfterLoad() override;
+
+        inline uint32_t getButtonCount() const override { return 2; }
+        const char* getButtonName(uint32_t buttonIndex) const override;
+        void pressButton(uint32_t buttonIndex) override;
 
         bool readDrivesBus(uint16_t address) const override;
 
