@@ -77,6 +77,23 @@ bool ActionReplay3Mapper::loadState(const StateReader::Chunk& chunk, StateReader
     return false;
 }
 
+void ActionReplay3Mapper::reset()
+{
+    selectedBank          = 0;
+    freezeActive          = false;
+    preFreezeSelectedBank = 0;
+
+    // Restore the initial control register.
+    ctrl.raw = 0x00;
+    ctrl.decode();
+
+    // Restore the initial pre-freeze state.
+    preFreezeCtrl = ctrl;
+
+    // Restore ROM mapping and cartridge signals.
+    applyMappingFromControl();
+}
+
 uint8_t ActionReplay3Mapper::read(uint16_t address)
 {
     (void)address;
@@ -85,6 +102,9 @@ uint8_t ActionReplay3Mapper::read(uint16_t address)
 
 void ActionReplay3Mapper::write(uint16_t address, uint8_t value)
 {
+    if (!cart)
+        return;
+
     if ((address & 0xFF00) != 0xDE00)
         return;
 
@@ -93,6 +113,7 @@ void ActionReplay3Mapper::write(uint16_t address, uint8_t value)
 
     ctrl.raw = value;
     ctrl.decode();
+
     applyMappingFromControl();
 }
 
@@ -180,19 +201,11 @@ void ActionReplay3Mapper::pressFreeze()
 
 void ActionReplay3Mapper::pressReset()
 {
-    freezeActive = false;
-    preFreezeSelectedBank = 0;
-
-    ctrl.raw = 0x00;
-    ctrl.decode();
-
-    preFreezeCtrl.raw = 0;
-    preFreezeCtrl.decode();
-
-    applyMappingFromControl();
+    reset();
 
     if (cart)
         cart->requestWarmReset();
+
 }
 
 bool ActionReplay3Mapper::applyMappingAfterLoad()
