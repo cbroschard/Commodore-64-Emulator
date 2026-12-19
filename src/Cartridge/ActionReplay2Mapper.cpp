@@ -72,6 +72,23 @@ bool ActionReplay2Mapper::loadState(const StateReader::Chunk& chunk, StateReader
     return true;
 }
 
+void ActionReplay2Mapper::reset()
+{
+    selectedBank            = 0;
+    freezeActive            = false;
+    preFreezeSelectedBank   = 0;
+
+    // Restore the initial control register.
+    ctrl.raw = 0x00;
+    ctrl.decode();
+
+    // Reset saved pre-freeze control state.
+    preFreezeCtrl = ctrl;
+
+    // Restore ROM mapping and GAME/EXROM signals.
+    applyMappingFromControl();
+}
+
 uint8_t ActionReplay2Mapper::read(uint16_t address)
 {
     if (!cart)
