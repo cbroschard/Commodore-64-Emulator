@@ -8,10 +8,6 @@
 #include "Cartridge.h"
 #include "Cartridge/DinamicMapper.h"
 
-
-#include "Cartridge.h"
-#include "Cartridge/DinamicMapper.h"
-
 DinamicMapper::DinamicMapper() :
     dinamicBank(0)
 {
