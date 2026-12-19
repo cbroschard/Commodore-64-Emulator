@@ -321,46 +321,41 @@ void ActionReplayMapper::applyMappingFromControl()
     if (!bus || !cart)
         return;
 
+    // Bit 6: reset FREEZE-mode (strobe).
+    if (ctrl.freezeReset)
+    {
+        freezeActive = false;
+
+        ctrl.raw &= ~0x40;
+        ctrl.decode();
+    }
+
+    // Cartridge disabled.
     if (ctrl.cartDisabled)
     {
         io1Enabled = false;
         io2RoutesToRam = false;
 
         bus->setROMLOverlayIsRAM(false);
+
         cart->setExROMLine(true);
         cart->setGameLine(true);
+
         return;
     }
 
-    // Bit6: reset FREEZE-mode (strobe)
-    if (ctrl.freezeReset)
-    {
-        ctrl.raw &= ~(1 << 6);  // clear bit6 in the raw control byte
-        ctrl.decode();          // re-sync derived fields
-        clearFreezeMode();
-        return;
-    }
+    io1Enabled = true;
 
-    io1Enabled = !ctrl.cartDisabled;
+    // Apply physical cartridge line levels.
+    cart->setExROMLine(ctrl.exromHigh);
+    cart->setGameLine(!ctrl.gameLow);
 
-    // Apply cartridge lines:
-    // ctrl.exromHigh == true => /EXROM high (inactive)
-    // ctrl.gameLow   == true => /GAME low (active) => gameHigh is inverse
-    const bool exromHigh = ctrl.exromHigh;
-    const bool gameHigh  = !ctrl.gameLow;
-
-    cart->setExROMLine(exromHigh);
-    cart->setGameLine(gameHigh);
-
-    // Bank ROM if needed
+    // Update ROM bank if necessary.
     if (selectedBank != ctrl.bank)
-    {
         (void)loadIntoMemory(ctrl.bank);
-    }
 
-    // Bit5: RAM at ROML ($8000-$9FFF) + IO2 window enabled
-    if (bus)
-        bus->setROMLOverlayIsRAM(ctrl.ramAtROML);
+    // Apply cartridge RAM routing.
+    bus->setROMLOverlayIsRAM(ctrl.ramAtROML);
 
     io2RoutesToRam = ctrl.ramAtROML;
 }
@@ -416,19 +411,11 @@ void ActionReplayMapper::pressButton(uint32_t buttonIndex)
 
 void ActionReplayMapper::clearFreezeMode()
 {
-    if (!freezeActive)
-        return;
-
     freezeActive = false;
 
-    // Ensure freezeReset isn't stuck in raw
-    ctrl.raw &= ~(1 << 6);
+    ctrl.raw &= ~0x40;
     ctrl.decode();
 
-    // Use the bank the software just requested
-    selectedBank = ctrl.bank;
-
-    (void)loadIntoMemory(selectedBank);
     applyMappingFromControl();
 }
 
