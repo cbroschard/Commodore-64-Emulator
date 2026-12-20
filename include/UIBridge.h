@@ -23,6 +23,7 @@ class UIBridge
     public:
         using VoidFn            = std::function<void()>;
         using ResetFn           = std::function<MediaLoadResult()>;
+        using CPURegistersFn    = std::function<EmulatorUI::CPURegisterView()>;
         using StringFn          = std::function<void(const std::string&)>;
         using BoolFn            = std::function<bool()>;
         using UInt32Fn          = std::function<uint32_t()>;
@@ -60,7 +61,8 @@ class UIBridge
          SetSIDModelFn setSIDChipModel,
          SetSIDAddressFn setSIDAddress,
          AddSIDFn addSID,
-         RemoveSIDFn removeSID);
+         RemoveSIDFn removeSID,
+         CPURegistersFn getCPURegisters);
 
         virtual ~UIBridge();
 
@@ -102,6 +104,7 @@ class UIBridge
         SetSIDAddressFn setSIDAddress_;
         AddSIDFn addSID_;
         RemoveSIDFn removeSID_;
+        CPURegistersFn getCPURegisters_;
 
         bool manualPaused_;
         bool dialogPaused_;

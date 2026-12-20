@@ -153,6 +153,23 @@ class EmulatorUI
             bool muted = false;
         };
 
+        struct CPURegisterView
+        {
+            bool available = false;
+
+            uint8_t a = 0;
+            uint8_t x = 0;
+            uint8_t y = 0;
+            uint8_t sp = 0;
+            uint8_t sr = 0;
+
+            uint16_t pc = 0;
+
+            uint32_t totalCycles = 0;
+
+            bool instructionBoundary = false;
+        };
+
         struct MediaViewState
         {
             bool diskAttached                   = false;       std::string diskPath;
@@ -224,6 +241,9 @@ class EmulatorUI
 
             bool ide64Available                 = false;
             std::vector<IDE64DeviceView> ide64Devices;
+
+            // Debugger state
+            CPURegisterView cpuRegisters;
         };
 
         void setMediaViewState(const MediaViewState& s);

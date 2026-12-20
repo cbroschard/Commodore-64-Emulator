@@ -2792,7 +2792,44 @@ void EmulatorUI::drawDebugger(const MediaViewState& v)
         {
             if (ImGui::BeginTabItem("CPU Registers"))
             {
-                ImGui::TextUnformatted("CPU register viewer not yet implemented.");
+                const auto& cpu = v.cpuRegisters;
+
+                if (!cpu.available)
+                    ImGui::TextUnformatted("CPU state unavailable.");
+                else
+                {
+                    ImGui::TextUnformatted("MOS 6510 Processor");
+
+                    ImGui::Separator();
+
+                    ImGui::Text("Program Counter:   $%04X", static_cast<unsigned>(cpu.pc));
+                    ImGui::Text("Accumulator (A):   $%02X", static_cast<unsigned>(cpu.a));
+                    ImGui::Text("X Register:        $%02X", static_cast<unsigned>(cpu.x));
+                    ImGui::Text("Y Register:        $%02X", static_cast<unsigned>(cpu.y));
+                    ImGui::Text("Stack Pointer:     $%02X", static_cast<unsigned>(cpu.sp));
+                    ImGui::Text("Processor Status:  $%02X", static_cast<unsigned>(cpu.sr));
+
+                    ImGui::Separator();
+
+                    ImGui::TextUnformatted("Processor Flags");
+
+                    ImGui::TextUnformatted("N V U B D I Z C");
+
+                    ImGui::Text("%d %d %d %d %d %d %d %d",
+                                (cpu.sr >> 7) & 1,
+                                (cpu.sr >> 6) & 1,
+                                (cpu.sr >> 5) & 1,
+                                (cpu.sr >> 4) & 1,
+                                (cpu.sr >> 3) & 1,
+                                (cpu.sr >> 2) & 1,
+                                (cpu.sr >> 1) & 1,
+                                cpu.sr & 1);
+
+                    ImGui::Separator();
+
+                    ImGui::Text("Total Cycles: %u", static_cast<unsigned>(cpu.totalCycles));
+                    ImGui::Text("Instruction Boundary: %s", cpu.instructionBoundary ? "Yes" : "No");
+                }
 
                 ImGui::EndTabItem();
             }

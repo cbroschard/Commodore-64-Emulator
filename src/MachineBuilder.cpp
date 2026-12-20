@@ -253,7 +253,30 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                           [host](uint8_t id) -> bool
                                                           {
                                                               return host->removeSID(id);
-                                                          });
+                                                          },
+
+                                                          [&components]() -> EmulatorUI::CPURegisterView
+                                                          {
+                                                              EmulatorUI::CPURegisterView view;
+
+                                                              if (!components.cpu)
+                                                                  return view;
+
+                                                              view.available = true;
+
+                                                              view.a = components.cpu->getA();
+                                                              view.x = components.cpu->getX();
+                                                              view.y = components.cpu->getY();
+                                                              view.sp = components.cpu->getSP();
+                                                              view.sr = components.cpu->getSR();
+                                                              view.pc = components.cpu->getPC();
+
+                                                              view.totalCycles = components.cpu->getTotalCycles();
+
+                                                              view.instructionBoundary = components.cpu->isAtInstructionBoundary();
+
+                                                              return view;
+                                                            });
 
     components.stateMgr = std::make_unique<StateManager>(components, runtime);
 }
