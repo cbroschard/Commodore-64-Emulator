@@ -24,8 +24,8 @@ UIBridge::UIBridge(EmulatorUI& ui,
                    std::atomic<bool>& running,
                    UIBridge::StringFn saveState,
                    UIBridge::StringFn loadState,
-                   UIBridge::VoidFn warmReset,
-                   UIBridge::VoidFn coldReset,
+                   UIBridge::ResetFn warmReset,
+                   UIBridge::ResetFn coldReset,
                    UIBridge::StringFn setVideoMode,
                    UIBridge::VoidFn enterMonitor,
                    UIBridge::VoidFn stepInstruction,
@@ -642,21 +642,58 @@ void UIBridge::processCommands()
                     break;
                 }
             case UiCommand::Type::LoadState:
-                {
-                    uiPaused_ = true;
+            {
+                uiPaused_ = true;
 
-                    if (loadState_) loadState_(cmd.path);
+                if (loadState_) loadState_(cmd.path);
 
-                    uiPaused_ = false;
-                    break;
-                }
-            case UiCommand::Type::WarmReset:
-                if (warmReset_) warmReset_();
+                uiPaused_ = false;
                 break;
+            }
+
+            case UiCommand::Type::WarmReset:
+            {
+                const MediaLoadResult result = warmReset_
+                    ? warmReset_()
+                    : MediaLoadResult::fail("Warm reset callback unavailable.");
+
+                if (!result.success)
+                {
+                    std::cerr << "[UIBridge] Warm reset failed: "
+                              << result.error << '\n';
+
+                    ui_.showMediaLoadError({
+                        MediaType::System,
+                        "",
+                        "Warm reset failed: " + result.error,
+                        MediaOperation::Reset
+                    });
+                }
+
+                break;
+            }
 
             case UiCommand::Type::ColdReset:
-                if (coldReset_) coldReset_();
+            {
+                const MediaLoadResult result = coldReset_
+                    ? coldReset_()
+                    : MediaLoadResult::fail("Cold reset callback unavailable.");
+
+                if (!result.success)
+                {
+                    std::cerr << "[UIBridge] Cold reset failed: "
+                              << result.error << '\n';
+
+                    ui_.showMediaLoadError({
+                        MediaType::System,
+                        "",
+                        "Cold reset failed: " + result.error,
+                        MediaOperation::Reset
+                    });
+                }
+
                 break;
+            }
 
             case UiCommand::Type::SetPAL:
                 if (setVideoMode_) setVideoMode_("PAL");

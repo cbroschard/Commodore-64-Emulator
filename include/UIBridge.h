@@ -13,6 +13,7 @@
 #include <string>
 #include "EmulatorUI.h"
 #include "ExpansionManager.h"
+#include "Common/MediaError.h"
 
 class MediaManager;
 class InputManager;
@@ -21,6 +22,7 @@ class UIBridge
 {
     public:
         using VoidFn            = std::function<void()>;
+        using ResetFn           = std::function<MediaLoadResult()>;
         using StringFn          = std::function<void(const std::string&)>;
         using BoolFn            = std::function<bool()>;
         using UInt32Fn          = std::function<uint32_t()>;
@@ -43,8 +45,8 @@ class UIBridge
          std::atomic<bool>& running,
          StringFn saveState,
          StringFn loadState,
-         VoidFn warmReset,
-         VoidFn coldReset,
+         ResetFn warmReset,
+         ResetFn coldReset,
          StringFn setVideoMode,
          VoidFn enterMonitor,
          VoidFn stepInstruction,
@@ -85,8 +87,8 @@ class UIBridge
 
         StringFn saveState_;
         StringFn loadState_;
-        VoidFn warmReset_;
-        VoidFn coldReset_;
+        ResetFn warmReset_;
+        ResetFn coldReset_;
         StringFn setVideoMode_;
         VoidFn enterMonitor_;
         VoidFn stepInstruction_;
