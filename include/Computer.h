@@ -18,6 +18,7 @@
 #include "MachineComponents.h"
 #include "MachineRomConfig.h"
 #include "MachineRunTimeState.h"
+#include "Common/MediaError.h"
 
 // Forward declarations
 class DebugManager;
@@ -60,8 +61,8 @@ class Computer : public ICartridgeHost
         double getTargetFPS() const;
 
         // Reset methods
-        void warmReset();
-        void coldReset();
+        MediaLoadResult warmReset();
+        MediaLoadResult coldReset();
 
         void setVideoMode(const std::string& mode);
 

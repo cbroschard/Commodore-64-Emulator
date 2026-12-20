@@ -10,6 +10,7 @@
 
 #include <string>
 #include "CPUTiming.h"
+#include "Common/MediaError.h"
 #include "Common/SIDModel.h"
 
 // forward declares
@@ -65,8 +66,8 @@ public:
 
     ~ResetController() = default;
 
-    void warmReset();
-    void coldReset();
+    MediaLoadResult warmReset();
+    MediaLoadResult coldReset();
     void setVideoMode(const std::string& mode);
     void setSIDModel(const std::string& model);
 

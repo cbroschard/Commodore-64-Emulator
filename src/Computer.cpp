@@ -894,26 +894,36 @@ double Computer::getTargetFPS() const
     return runtime_.cpuCfg->frameRate;
 }
 
-void Computer::warmReset()
+MediaLoadResult Computer::warmReset()
 {
-    if (components_.resetCtl)
-    {
-        components_.resetCtl->warmReset();
+    if (!components_.resetCtl)
+        return MediaLoadResult::fail("Reset controller unavailable.");
 
-        // Discard any partially executed VIC cycle.
-        resumeAfterVicCycleBreakpoint = false;
-    }
+    const MediaLoadResult result = components_.resetCtl->warmReset();
+
+    if (!result.success)
+        return result;
+
+    // Discard any partially executed VIC cycle.
+    resumeAfterVicCycleBreakpoint = false;
+
+    return MediaLoadResult::ok();
 }
 
-void Computer::coldReset()
+MediaLoadResult Computer::coldReset()
 {
-    if (components_.resetCtl)
-    {
-        components_.resetCtl->coldReset();
+    if (!components_.resetCtl)
+        return MediaLoadResult::fail("Reset controller unavailable.");
 
-        // Discard any partially executed VIC cycle.
-        resumeAfterVicCycleBreakpoint = false;
-    }
+    const MediaLoadResult result = components_.resetCtl->coldReset();
+
+    if (!result.success)
+        return result;
+
+    // Discard any partially executed VIC cycle.
+    resumeAfterVicCycleBreakpoint = false;
+
+    return MediaLoadResult::ok();
 }
 
 void Computer::setVideoMode(const std::string& mode)

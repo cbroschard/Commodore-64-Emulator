@@ -133,21 +133,27 @@ void ResetController::setSIDModel(const std::string& model)
     audioOutput_.clearQueuedAudio();
 }
 
-void ResetController::warmReset()
+MediaLoadResult ResetController::warmReset()
 {
     AudioOutput::AudioLockGuard audioGuard(audioOutput_);
 
     if (!audioGuard.isLocked())
     {
-        std::cerr << "Unable to lock audio stream!" << std::endl;
-        return;
+        std::cerr << "[ResetController] Warm reset aborted: "
+                  << "Unable to lock audio stream!\n";
+
+        return MediaLoadResult::fail(
+            "Unable to lock audio stream."
+        );
     }
 
     // Stop the tape if playing
     if (media_)
-    media_->tapeStop();
+        media_->tapeStop();
 
-    const bool cartAttachedNow = (media_ && media_->getState().cartAttached);
+    const bool cartAttachedNow =
+        (media_ && media_->getState().cartAttached);
+
     if (cartAttachedNow)
     {
         bus_.setCartridgeAttached(true);
@@ -183,16 +189,22 @@ void ResetController::warmReset()
     cpu_.setAEC(vic_.getAEC());
 
     audioOutput_.clearQueuedAudio();
+
+    return MediaLoadResult::ok();
 }
 
-void ResetController::coldReset()
+MediaLoadResult ResetController::coldReset()
 {
     AudioOutput::AudioLockGuard audioGuard(audioOutput_);
 
     if (!audioGuard.isLocked())
     {
-        std::cerr << "Unable to lock audio stream!" << std::endl;
-        return;
+        std::cerr << "[ResetController] Cold reset aborted: "
+                  << "Unable to lock audio stream!\n";
+
+        return MediaLoadResult::fail(
+            "Unable to lock audio stream."
+        );
     }
 
     // Preserve pending disk writes before resetting hardware.
@@ -206,16 +218,19 @@ void ResetController::coldReset()
                 << "[ResetController] Cold reset aborted: "
                 << result.error << '\n';
 
-            return;
+            return result;
         }
 
         media_->tapeStop();
     }
 
-    const bool cartAttachedNow = (media_ && media_->getState().cartAttached);
+    const bool cartAttachedNow =
+        (media_ && media_->getState().cartAttached);
 
     if (!mem_.Initialize(basicRom_, kernalRom_, charRom_))
-        throw std::runtime_error("Error: Problem encountered initializing memory!");
+        throw std::runtime_error(
+            "Error: Problem encountered initializing memory!"
+        );
 
     pla_.reset();
 
@@ -259,7 +274,8 @@ void ResetController::coldReset()
     ieee488Bus_.reset();
 
     // Reset attached IEEE-488 disk drives.
-    for (const auto& registration : ieee488Bus_.getRegisteredDrives())
+    for (const auto& registration :
+         ieee488Bus_.getRegisteredDrives())
     {
         if (registration.drive)
             registration.drive->reset();
@@ -289,4 +305,6 @@ void ResetController::coldReset()
     cpu_.setAEC(vic_.getAEC());
 
     audioOutput_.clearQueuedAudio();
+
+    return MediaLoadResult::ok();
 }
