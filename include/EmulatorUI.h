@@ -323,6 +323,9 @@ class EmulatorUI
         uint16_t newSIDAddress_;
         int newSIDModel_;
 
+        // ML Monitor
+        bool showDebugger_;
+
         void installMenu(const MediaViewState& v);
         void startFileDialog(const char* title, std::initializer_list<const char*> exts, UiCommand::Type type);
         void startSaveFileDialog(const char* title, std::initializer_list<const char*> exts, UiCommand::Type type, bool allowOverwrite = false);
@@ -388,6 +391,9 @@ class EmulatorUI
         // Error Helpers
         const char* mediaTypeName(MediaType type);
         const char* mediaOperationName(MediaOperation operation);
+
+        // Debugger Window
+        void drawDebugger(const MediaViewState& v);
 };
 
 #endif // EMULATORUI_H

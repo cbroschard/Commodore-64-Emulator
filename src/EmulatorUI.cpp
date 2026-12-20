@@ -52,7 +52,8 @@ EmulatorUI::EmulatorUI() :
     printerFollowCurrentPage(true),
     pendingPrinterPageIndex_(0),
     newSIDAddress_(0xD420),
-    newSIDModel_(1)
+    newSIDModel_(1),
+    showDebugger_(false)
 {
     fileDlg.open = false;
     fileDlg.currentDir = std::filesystem::current_path();
@@ -71,6 +72,7 @@ void EmulatorUI::draw(SDL_Renderer* renderer)
     installMenu(snapshot);
     drawDriveStatus(snapshot);
     drawPrinterPreview(snapshot, renderer);
+    drawDebugger(snapshot);
 
     if (mediaErrorPending)
     {
@@ -1659,16 +1661,14 @@ void EmulatorUI::installMenu(const MediaViewState& v)
             if (ImGui::MenuItem("Machine Language Monitor", "F12"))
                 push(UiCommand::Type::EnterMonitor);
 
+            ImGui::MenuItem("Graphical Debugger", nullptr, &showDebugger_);
+
             ImGui::Separator();
 
-            bool paused = v.paused;
+            const bool paused = v.paused;
+
             if (ImGui::MenuItem(paused ? "Resume" : "Pause", "Ctrl+Space"))
                 push(UiCommand::Type::TogglePause);
-
-            ImGui::Separator();
-
-            if (ImGui::MenuItem("Step Instruction", nullptr, false, paused))
-                push(UiCommand::Type::StepInstruction);
 
             ImGui::EndMenu();
         }
@@ -2756,4 +2756,50 @@ const char* EmulatorUI::mediaOperationName(MediaOperation operation)
     }
 
     return "processed";
+}
+
+void EmulatorUI::drawDebugger(const MediaViewState& v)
+{
+    if (!showDebugger_)
+        return;
+
+    ImGui::SetNextWindowSize(ImVec2(600.0f, 400.0f), ImGuiCond_FirstUseEver
+    );
+
+    if (ImGui::Begin("Debugger", &showDebugger_))
+    {
+        ImGui::TextUnformatted("Commodore 64 Debugger");
+
+        ImGui::Separator();
+
+        ImGui::Text("Status: %s", v.paused ? "Paused" : "Running");
+
+        if (ImGui::Button(v.paused ? "Resume" : "Pause"))
+            push(UiCommand::Type::TogglePause);
+
+        ImGui::SameLine();
+
+        ImGui::BeginDisabled(!v.paused);
+
+        if (ImGui::Button("Step Instruction"))
+            push(UiCommand::Type::StepInstruction);
+
+        ImGui::EndDisabled();
+
+        ImGui::Separator();
+
+        if (ImGui::BeginTabBar("DebuggerTabs"))
+        {
+            if (ImGui::BeginTabItem("CPU Registers"))
+            {
+                ImGui::TextUnformatted("CPU register viewer not yet implemented.");
+
+                ImGui::EndTabItem();
+            }
+
+            ImGui::EndTabBar();
+        }
+    }
+
+    ImGui::End();
 }
