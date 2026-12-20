@@ -1597,11 +1597,6 @@ void EmulatorUI::installMenu(const MediaViewState& v)
             if (ImGui::MenuItem("NTSC", nullptr, !isPAL)) push(UiCommand::Type::SetNTSC);
             if (ImGui::MenuItem("PAL",  nullptr,  isPAL)) push(UiCommand::Type::SetPAL);
 
-            ImGui::Separator();
-
-            bool paused = v.paused;
-            if (ImGui::MenuItem(paused ? "Resume" : "Pause", "Ctrl+Space")) push(UiCommand::Type::TogglePause);
-
             ImGui::EndMenu();
         }
 
@@ -1657,6 +1652,20 @@ void EmulatorUI::installMenu(const MediaViewState& v)
 
                 ImGui::EndMenu();
             }
+        }
+
+        if (ImGui::BeginMenu("Debug"))
+        {
+            if (ImGui::MenuItem("Machine Language Monitor", "F12"))
+                push(UiCommand::Type::EnterMonitor);
+
+            ImGui::Separator();
+
+            bool paused = v.paused;
+            if (ImGui::MenuItem(paused ? "Resume" : "Pause", "Ctrl+Space"))
+                push(UiCommand::Type::TogglePause);
+
+            ImGui::EndMenu();
         }
 
         if (ImGui::BeginMenu("Help"))
