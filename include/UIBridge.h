@@ -47,6 +47,7 @@ class UIBridge
          VoidFn coldReset,
          StringFn setVideoMode,
          VoidFn enterMonitor,
+         VoidFn stepInstruction,
          BoolFn isPal,
          BoolFn isMonitorOpen,
          SIDConfigsFn getSIDConfigs,
@@ -86,6 +87,7 @@ class UIBridge
         VoidFn coldReset_;
         StringFn setVideoMode_;
         VoidFn enterMonitor_;
+        VoidFn stepInstruction_;
         BoolFn isPal_;
         SIDConfigsFn getSIDConfigs_;
         SetSIDMutedFn setSIDMuted_;

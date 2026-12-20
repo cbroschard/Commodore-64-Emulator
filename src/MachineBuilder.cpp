@@ -156,7 +156,7 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                       [host](const std::string& p) { host->saveStateToFile(p); },
                                                       [host](const std::string& p) { host->loadStateFromFile(p); }, [host]() { host->warmReset(); },
                                                       [host]() { host->coldReset(); }, [host](const std::string& mode) { host->setVideoMode(mode); },
-                                                      [host]() { host->enterMonitor(); },
+                                                      [host]() { host->enterMonitor(); }, [host]() { host->stepInstruction(); },
                                                       [&videoMode = runtime.videoMode]() -> bool { return videoMode == VideoMode::PAL; },
                                                       [&components]() -> bool
                                                       {

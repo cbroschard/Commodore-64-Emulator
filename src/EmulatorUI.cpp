@@ -1665,6 +1665,11 @@ void EmulatorUI::installMenu(const MediaViewState& v)
             if (ImGui::MenuItem(paused ? "Resume" : "Pause", "Ctrl+Space"))
                 push(UiCommand::Type::TogglePause);
 
+            ImGui::Separator();
+
+            if (ImGui::MenuItem("Step Instruction", nullptr, false, paused))
+                push(UiCommand::Type::StepInstruction);
+
             ImGui::EndMenu();
         }
 

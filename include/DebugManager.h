@@ -55,6 +55,9 @@ class DebugManager
         void toggleMonitor();
         void closeMonitor();
 
+        // Monitor commands
+        void stepInstruction();
+
         void wireBackend(Bus* c64Bus,
                          Computer* host,
                          Cartridge* cart,

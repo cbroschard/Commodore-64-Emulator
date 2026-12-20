@@ -121,6 +121,7 @@ struct UiCommand
         SetREU,
 
         EnterMonitor,
+        StepInstruction,
         Quit
     };
 

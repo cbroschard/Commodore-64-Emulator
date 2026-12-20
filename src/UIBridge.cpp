@@ -28,6 +28,7 @@ UIBridge::UIBridge(EmulatorUI& ui,
                    UIBridge::VoidFn coldReset,
                    UIBridge::StringFn setVideoMode,
                    UIBridge::VoidFn enterMonitor,
+                   UIBridge::VoidFn stepInstruction,
                    UIBridge::BoolFn isPal,
                    UIBridge::BoolFn isMonitorOpen,
                    UIBridge::SIDConfigsFn getSIDConfigs,
@@ -51,6 +52,7 @@ UIBridge::UIBridge(EmulatorUI& ui,
       coldReset_(std::move(coldReset)),
       setVideoMode_(std::move(setVideoMode)),
       enterMonitor_(std::move(enterMonitor)),
+      stepInstruction_(std::move(stepInstruction)),
       isPal_(std::move(isPal)),
       getSIDConfigs_(std::move(getSIDConfigs)),
       setSIDMuted_(std::move(setSIDMuted)),
@@ -870,6 +872,10 @@ void UIBridge::processCommands()
 
             case UiCommand::Type::EnterMonitor:
                 if (enterMonitor_) enterMonitor_();
+                break;
+
+            case UiCommand::Type::StepInstruction:
+                if (stepInstruction_) stepInstruction_();
                 break;
 
             case UiCommand::Type::Quit:

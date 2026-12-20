@@ -569,6 +569,11 @@ void Computer::enterMonitor()
     if (components_.debug) components_.debug->openMonitor();
 }
 
+void Computer::stepInstruction()
+{
+    if (components_.debug) components_.debug->stepInstruction();
+}
+
 void Computer::setJoystickConfig(int port, const JoystickMapping& cfg)
 {
     if (!components_.inputMgr) return;

@@ -162,6 +162,7 @@ class Computer : public ICartridgeHost
 
         // ML Monitor
         void enterMonitor();
+        void stepInstruction();
 
     protected:
 

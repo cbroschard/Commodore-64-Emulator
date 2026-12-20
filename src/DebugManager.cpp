@@ -70,6 +70,12 @@ void DebugManager::closeMonitor()
         monitorCtl_->close();
 }
 
+void DebugManager::stepInstruction()
+{
+    if (backend_)
+        backend_->cpuStepInstruction();
+}
+
 void DebugManager::wireBackend(Bus* c64Bus,
                               Computer* host,
                               Cartridge* cart,
