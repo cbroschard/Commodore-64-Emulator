@@ -2206,9 +2206,9 @@ DiskFormat MediaManager::diskFormatForDriveModel(DriveModel model)
     }
 }
 
-bool MediaManager::flushAndSaveMedia()
+MediaLoadResult MediaManager::flushAndSaveMedia()
 {
-    bool allSaved = true;
+    std::string errors;
 
     for (int dev = 8; dev <= 11; ++dev)
     {
@@ -2221,12 +2221,14 @@ bool MediaManager::flushAndSaveMedia()
         if (!drive->tryFlushAndSaveDisk())
         {
             std::cerr
-                << "[MediaManager] Failed to save disk data "
-                << "for drive " << dev << ".\n";
+                << "[MediaManager] Failed to save disk data " << "for drive " << dev << ".\n";
 
-            allSaved = false;
+            errors += "Failed to save disk data for drive " + std::to_string(dev) + ".\n";
         }
     }
 
-    return allSaved;
+    if (!errors.empty())
+        return MediaLoadResult::fail(errors);
+
+    return MediaLoadResult::ok();
 }

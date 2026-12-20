@@ -198,11 +198,13 @@ void ResetController::coldReset()
     // Preserve pending disk writes before resetting hardware.
     if (media_)
     {
-        if (!media_->flushAndSaveMedia())
+        const MediaLoadResult result = media_->flushAndSaveMedia();
+
+        if (!result.success)
         {
             std::cerr
                 << "[ResetController] Cold reset aborted: "
-                << "Unable to save pending disk changes.\n";
+                << result.error << '\n';
 
             return;
         }

@@ -192,7 +192,7 @@ public:
 
     void fillDriveStatusViews(std::vector<EmulatorUI::DriveStatusView>& out) const;
 
-    bool flushAndSaveMedia();
+    MediaLoadResult flushAndSaveMedia();
 
 private:
     MachineComponents& components_;

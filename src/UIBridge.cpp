@@ -902,13 +902,26 @@ void UIBridge::processCommands()
             case UiCommand::Type::Quit:
             {
                 // Refuse normal shutdown if disk data cannot be saved.
-                if (media_ && !media_->flushAndSaveMedia())
+                if (media_)
                 {
-                    std::cerr
-                        << "[UIBridge] Cannot quit: "
-                           "one or more disk images could not be saved.\n";
+                    const MediaLoadResult result = media_->flushAndSaveMedia();
 
-                    break;
+                    if (!result.success)
+                    {
+                        std::cerr
+                            << "[UIBridge] Cannot quit: "
+                            << result.error << '\n';
+
+                        ui_.showMediaLoadError(
+                        {
+                            MediaType::System,
+                            "",
+                            result.error,
+                            MediaOperation::Shutdown
+                        });
+
+                        break;
+                    }
                 }
 
                 running_ = false;
