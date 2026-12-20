@@ -2715,12 +2715,22 @@ const char* EmulatorUI::mediaTypeName(MediaType type)
 {
     switch(type)
     {
-        case MediaType::Tape:      return "Cassette";
-        case MediaType::Disk:      return "Disk";
-        case MediaType::Cartridge: return "Cartridge";
-        case MediaType::Program:   return "Program";
-        case MediaType::IDE64:     return "IDE64";
-        case MediaType::Printer:   return "Printer";
+        case MediaType::Tape:       return "Cassette";
+        case MediaType::Disk:       return "Disk";
+        case MediaType::Cartridge:  return "Cartridge";
+        case MediaType::Program:    return "Program";
+        case MediaType::IDE64:      return "IDE64";
+        case MediaType::Printer:    return "Printer";
+        case MediaType::Drive:      return "Drive";
+        case MediaType::SaveState:  return "Save State";
+        case MediaType::SID:        return "SID";
+        case MediaType::REU:        return "REU";
+        case MediaType::Modem:      return "Modem";
+        case MediaType::SwiftLink:  return "SwiftLink";
+        case MediaType::Turbo232:   return "Turbo232";
+        case MediaType::Input:      return "Input";
+        case MediaType::System:     return "System";
+        case MediaType::Debugger:   return "Debugger";
     }
 
     return "Media";
@@ -2730,11 +2740,19 @@ const char* EmulatorUI::mediaOperationName(MediaOperation operation)
 {
     switch (operation)
     {
-        case MediaOperation::Load:   return "loaded";
-        case MediaOperation::Create: return "created";
-        case MediaOperation::Save:   return "saved";
-        case MediaOperation::Eject:  return "ejected";
-        case MediaOperation::Attach: return "attached";
+        case MediaOperation::Load:      return "loaded";
+        case MediaOperation::Create:    return "created";
+        case MediaOperation::Save:      return "saved";
+        case MediaOperation::Eject:     return "ejected";
+        case MediaOperation::Attach:    return "attached";
+        case MediaOperation::Detach:    return "detached";
+        case MediaOperation::Reset:     return "reset";
+        case MediaOperation::Configure: return "configured";
+        case MediaOperation::Enable:    return "enabled";
+        case MediaOperation::Disable:   return "disabled";
+        case MediaOperation::Open:      return "opened";
+        case MediaOperation::Execute:   return "executed";
+        case MediaOperation::Shutdown:  return "shut down";
     }
 
     return "processed";

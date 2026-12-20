@@ -17,7 +17,17 @@ enum class MediaType
     Cartridge,
     Program,
     IDE64,
-    Printer
+    Printer,
+    Drive,
+    SaveState,
+    SID,
+    REU,
+    Modem,
+    SwiftLink,
+    Turbo232,
+    Input,
+    System,
+    Debugger
 };
 
 enum class MediaOperation
@@ -26,7 +36,15 @@ enum class MediaOperation
     Create,
     Save,
     Eject,
-    Attach
+    Attach,
+    Detach,
+    Reset,
+    Configure,
+    Enable,
+    Disable,
+    Open,
+    Execute,
+    Shutdown
 };
 
 struct MediaError
