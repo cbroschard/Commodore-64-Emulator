@@ -135,7 +135,7 @@ public:
     // Detachments
     bool ejectDiskImage(int dev, uint32_t mechanism = 0);
     bool detachDiskImage(int dev);
-    bool detachCRTImage();
+    MediaLoadResult detachCRTImage();
     bool detachPrinter();
     void detachREU();
 

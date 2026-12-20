@@ -612,14 +612,11 @@ MediaLoadResult MediaManager::attachPRGImage(PRGLoadMode mode)
             if (mode == PRGLoadMode::Standalone)
             {
                 // Standalone PRGs require the cartridge to be removed.
-                // Abort if attached drives cannot safely save their disks.
-                if (!detachCRTImage())
-                {
-                    return MediaLoadResult::fail(
-                        "Cannot load standalone PRG: cartridge removal "
-                        "was refused because a disk could not be saved."
-                    );
-                }
+                // Abort if the cartridge cannot be safely detached.
+                const MediaLoadResult detachResult = detachCRTImage();
+
+                if (!detachResult.success)
+                    return MediaLoadResult::fail("Cannot load standalone PRG: " + detachResult.error);
             }
         }
         else if (coldReset_)
@@ -1240,10 +1237,10 @@ bool MediaManager::detachDiskImage(int dev)
     return true;
 }
 
-bool MediaManager::detachCRTImage()
+MediaLoadResult MediaManager::detachCRTImage()
 {
     if (!state_.cartAttached)
-        return true;
+        return MediaLoadResult::ok();
 
     // --------------------------------------------------
     // Detach IEEE-488 drives before removing the cartridge.
@@ -1276,7 +1273,7 @@ bool MediaManager::detachCRTImage()
                 << "drive " << dev
                 << " has unsaved disk changes.\n";
 
-            return false;
+            return MediaLoadResult::fail("Unable to save pending disk changes on IEEE-488 drive " + std::to_string(dev) + ".");
         }
     }
 
@@ -1300,7 +1297,7 @@ bool MediaManager::detachCRTImage()
                 << "[MediaManager] Cannot detach IEEE-488 cartridge: "
                 << "failed to detach drive " << dev << ".\n";
 
-            return false;
+            return MediaLoadResult::fail("Unable to save pending disk changes on IEEE-488 drive " + std::to_string(dev) + ".");
         }
     }
 
@@ -1319,7 +1316,7 @@ bool MediaManager::detachCRTImage()
     if (coldReset_)
         coldReset_();
 
-    return true;
+    return MediaLoadResult::ok();
 }
 
 bool MediaManager::detachPrinter()

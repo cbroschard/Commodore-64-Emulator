@@ -497,6 +497,14 @@ void UIBridge::processCommands()
                             << "[UIBridge] Unable to reset drive "
                             << cmd.deviceNum
                             << '\n';
+
+                        ui_.showMediaLoadError(
+                        {
+                            MediaType::Drive,
+                            "",
+                            "Unable to reset drive " + std::to_string(cmd.deviceNum) + ".",
+                            MediaOperation::Reset
+                        });
                     }
                 }
                 break;
@@ -597,11 +605,24 @@ void UIBridge::processCommands()
 
             case UiCommand::Type::EjectCRT:
             {
-                if (media_ && !media_->detachCRTImage())
+                if (media_)
                 {
-                    std::cerr
-                        << "[UIBridge] Cartridge ejection failed: "
-                           "one or more drives could not save their disks.\n";
+                    const MediaLoadResult result = media_->detachCRTImage();
+
+                    if (!result.success)
+                    {
+                        std::cerr
+                            << "[UIBridge] Cartridge ejection failed: "
+                            << result.error << '\n';
+
+                        ui_.showMediaLoadError(
+                        {
+                            MediaType::Cartridge,
+                            "",
+                            result.error,
+                            MediaOperation::Eject
+                        });
+                    }
                 }
                 break;
             }
