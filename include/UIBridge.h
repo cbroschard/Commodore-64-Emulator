@@ -65,12 +65,14 @@ class UIBridge
         EmulatorUI::MediaViewState buildMediaViewState() const;
         void processCommands();
 
-        void setMedia(MediaManager* m) { media_ = m; }
-        void setInput(InputManager* i) { input_ = i; }
+        inline void setMedia(MediaManager* m) { media_ = m; }
+        inline void setInput(InputManager* i) { input_ = i; }
 
+        inline bool isManuallyPaused() const { return manualPaused_; }
         void toggleManualPause();
         void setManualPause(bool paused);
-        bool isManuallyPaused() const { return manualPaused_; }
+
+        bool requestQuit();
 
     private:
         EmulatorUI& ui_;

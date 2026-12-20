@@ -232,16 +232,13 @@ void EmulationSession::processEvents()
         }
 
         // Normal SDL window and ImGui event processing.
-        videoOutput_.handleEvent(e, runtime_.running);
+        videoOutput_.handleEvent(e);
 
         if (inputRouter_.handleEvent(e))
             continue;
 
         if (e.type == SDL_EVENT_QUIT)
-        {
-            runtime_.running = false;
             uiQuit_ = true;
-        }
     }
 
     debug_.tick();
@@ -345,8 +342,8 @@ bool EmulationSession::finalizeFrame()
 {
     if (uiQuit_.exchange(false))
     {
-        runtime_.running = false;
-        return false;
+        if (uiBridge_.requestQuit())
+            return false;
     }
 
     // Process UI commands before frame pacing is calculated.
@@ -461,7 +458,14 @@ void EmulationSession::shutdown()
 
     inputRouter_.setLightPenCoordinateCallback({});
 
-    media_.flushAndSaveMedia();
+    const MediaLoadResult result = media_.flushAndSaveMedia();
+
+    if (!result.success)
+    {
+        std::cerr
+            << "[EmulationSession] Final media save failed: "
+            << result.error << '\n';
+    }
 }
 
 void EmulationSession::syncTimingFromRuntimeMode()

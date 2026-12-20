@@ -431,19 +431,13 @@ void VideoOutput::renderFrame(std::atomic<bool>& runningFlag)
         sdlMon.render();
 }
 
-void VideoOutput::handleEvent(const SDL_Event& event, std::atomic<bool>& running)
+void VideoOutput::handleEvent(const SDL_Event& event)
 {
     sdlMon.handleEvent(event);
 
     const bool monitorOpen = monitorOpenCallback ? monitorOpenCallback() : sdlMon.isOpen();
 
     ImGui_ImplSDL3_ProcessEvent(&event);
-
-    if (event.type == SDL_EVENT_QUIT)
-    {
-        running = false;
-        return;
-    }
 
     // ---------------------------------------------------------
     // Window sizing behavior

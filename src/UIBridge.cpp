@@ -900,33 +900,8 @@ void UIBridge::processCommands()
                 break;
 
             case UiCommand::Type::Quit:
-            {
-                // Refuse normal shutdown if disk data cannot be saved.
-                if (media_)
-                {
-                    const MediaLoadResult result = media_->flushAndSaveMedia();
-
-                    if (!result.success)
-                    {
-                        std::cerr
-                            << "[UIBridge] Cannot quit: "
-                            << result.error << '\n';
-
-                        ui_.showMediaLoadError(
-                        {
-                            MediaType::System,
-                            "",
-                            result.error,
-                            MediaOperation::Shutdown
-                        });
-
-                        break;
-                    }
-                }
-
-                running_ = false;
+                requestQuit();
                 break;
-            }
 
             default:
                 break;
@@ -948,3 +923,31 @@ void UIBridge::setManualPause(bool paused)
     refreshPauseState();
 }
 
+bool UIBridge::requestQuit()
+{
+    // Refuse shutdown if pending disk data cannot be saved.
+    if (media_)
+    {
+        const MediaLoadResult result = media_->flushAndSaveMedia();
+
+        if (!result.success)
+        {
+            std::cerr
+                << "[UIBridge] Cannot quit: "
+                << result.error << '\n';
+
+            ui_.showMediaLoadError(
+            {
+                MediaType::System,
+                "",
+                result.error,
+                MediaOperation::Shutdown
+            });
+
+            return false;
+        }
+    }
+
+    running_ = false;
+    return true;
+}

@@ -46,7 +46,7 @@ class VideoOutput final : public IVideoSink
         void finishFrameAndSignal();
         void renderFrame(std::atomic<bool>& running);
 
-        void handleEvent(const SDL_Event& e, std::atomic<bool>& runningFlag);
+        void handleEvent(const SDL_Event& e);
 
         void setScreenDimensions(int visibleW, int visibleH, int horizontalBorder, int verticalBorder) override;
 
