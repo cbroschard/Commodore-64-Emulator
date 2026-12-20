@@ -38,6 +38,8 @@ class EmulatorUI
         // Computer pulls and clears commands each frame
         std::vector<UiCommand> consumeCommands();
 
+        inline void enqueueCommand(UiCommand::Type type) { push(type); }
+
         // Handle Drive Status if attached
         enum class DriveLightColor
         {

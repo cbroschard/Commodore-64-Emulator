@@ -140,9 +140,32 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
 
     if (components.media) components.media->setVideoMode(runtime.videoMode);
 
-    components.inputRouter = std::make_unique<InputRouter>(runtime.uiPaused, &components.debug->monitorController(), components.inputMgr.get(),
-                                                            components.media.get(), [host]() { host->warmReset(); }, [host]() { host->coldReset(); },
-                                                            [&components]() { if (components.uiBridge) components.uiBridge->toggleManualPause(); });
+    components.inputRouter = std::make_unique<InputRouter>(
+                                                            runtime.uiPaused,
+                                                            &components.debug->monitorController(),
+                                                            components.inputMgr.get(),
+                                                            components.media.get(),
+
+                                                            [&components]()
+                                                            {
+                                                                if (components.ui)
+                                                                    components.ui->enqueueCommand(
+                                                                        UiCommand::Type::WarmReset);
+                                                            },
+
+                                                            [&components]()
+                                                            {
+                                                                if (components.ui)
+                                                                    components.ui->enqueueCommand(
+                                                                        UiCommand::Type::ColdReset);
+                                                            },
+
+                                                            [&components]()
+                                                            {
+                                                                if (components.uiBridge)
+                                                                    components.uiBridge->toggleManualPause();
+                                                            }
+                                                        );
 
     components.resetCtl = std::make_unique<ResetController>(*components.audioOutput, *components.bus, *components.cpu, *components.cpu6510Port,
                                                             *components.dataBus, *components.ieee488Bus, *components.mem, *components.pla,
