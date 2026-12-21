@@ -255,28 +255,83 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                               return host->removeSID(id);
                                                           },
 
-                                                          [&components]() -> EmulatorUI::CPURegisterView
+                                                          [&components]() -> EmulatorUI::DebuggerViewState
                                                           {
-                                                              EmulatorUI::CPURegisterView view;
+                                                              EmulatorUI::DebuggerViewState view;
 
-                                                              if (!components.cpu)
-                                                                  return view;
+                                                              // CPU registers
+                                                              if (components.cpu)
+                                                              {
+                                                                  auto& cpu = view.cpu;
 
-                                                              view.available = true;
+                                                                  cpu.available = true;
 
-                                                              view.a = components.cpu->getA();
-                                                              view.x = components.cpu->getX();
-                                                              view.y = components.cpu->getY();
-                                                              view.sp = components.cpu->getSP();
-                                                              view.sr = components.cpu->getSR();
-                                                              view.pc = components.cpu->getPC();
+                                                                  cpu.a = components.cpu->getA();
+                                                                  cpu.x = components.cpu->getX();
+                                                                  cpu.y = components.cpu->getY();
+                                                                  cpu.sp = components.cpu->getSP();
+                                                                  cpu.sr = components.cpu->getSR();
+                                                                  cpu.pc = components.cpu->getPC();
 
-                                                              view.totalCycles = components.cpu->getTotalCycles();
+                                                                  cpu.totalCycles = components.cpu->getTotalCycles();
 
-                                                              view.instructionBoundary = components.cpu->isAtInstructionBoundary();
+                                                                  cpu.instructionBoundary = components.cpu->isAtInstructionBoundary();
+                                                              }
+
+                                                              // VIC-II registers
+                                                              if (components.vic)
+                                                              {
+                                                                  auto& vic = view.vic;
+
+                                                                  const auto registers = components.vic->getRegisterDebugSnapshot();
+                                                                  const auto badline = components.vic->getBadlineDebugSnapshot();
+
+                                                                  vic.available = true;
+
+                                                                  // Raster timing
+                                                                  vic.rasterLine = registers.currentRaster;
+                                                                  vic.rasterCycle = registers.currentCycle;
+                                                                  vic.rasterCompare = registers.rasterInterruptLine;
+                                                                  vic.badLine = badline.badLine;
+
+                                                                  // Display configuration
+                                                                  vic.displayEnabled = (registers.control & 0x10) != 0;
+                                                                  vic.bitmapMode = (registers.control & 0x20) != 0;
+                                                                  vic.extendedColorMode = (registers.control & 0x40) != 0;
+                                                                  vic.multicolorMode = (registers.control2 & 0x10) != 0;
+
+                                                                  vic.xScroll = registers.control2 & 0x07;
+                                                                  vic.yScroll = registers.control & 0x07;
+
+                                                                  // Memory configuration
+                                                                  vic.vicBank = registers.vicBankBase;
+                                                                  vic.screenAddress = registers.screenBase;
+                                                                  vic.characterAddress = registers.charBase;
+                                                                  vic.bitmapAddress = registers.bitmapBase;
+
+                                                                  // Colors
+                                                                  vic.borderColor = registers.borderColor & 0x0F;
+                                                                  vic.backgroundColor = registers.backgroundColor0 & 0x0F;
+
+                                                                  // Interrupts
+                                                                  vic.irqStatus = registers.interruptStatus;
+                                                                  vic.irqMask = registers.interruptEnable;
+                                                                  vic.irqAsserted = registers.irqLineActive;
+
+                                                                  // Bus arbitration
+                                                                  vic.ba = components.vic->getBA();
+                                                                  vic.aec = components.vic->getAEC();
+
+                                                                  // Raw register values
+                                                                  for (size_t i = 0; i < vic.registers.size(); ++i)
+                                                                  {
+                                                                      vic.registers[i] = components.vic->peekRegister(
+                                                                            static_cast<uint16_t>(0xD000 + i));
+                                                                  }
+                                                              }
 
                                                               return view;
-                                                            });
+                                                          });
 
     components.stateMgr = std::make_unique<StateManager>(components, runtime);
 }

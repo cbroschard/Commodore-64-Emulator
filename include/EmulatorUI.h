@@ -170,6 +170,54 @@ class EmulatorUI
             bool instructionBoundary = false;
         };
 
+        struct VICRegisterView
+        {
+            bool available = false;
+
+            // Raw hardware registers
+            std::array<uint8_t, 0x40> registers{};
+
+            // Raster timing
+            uint16_t rasterLine = 0;
+            uint8_t rasterCycle = 0;
+            uint16_t rasterCompare = 0;
+            bool badLine = false;
+
+            // Display configuration
+            bool displayEnabled = false;
+            bool bitmapMode = false;
+            bool multicolorMode = false;
+            bool extendedColorMode = false;
+
+            uint8_t xScroll = 0;
+            uint8_t yScroll = 0;
+
+            // Memory configuration
+            uint16_t vicBank = 0;
+            uint16_t screenAddress = 0;
+            uint16_t characterAddress = 0;
+            uint16_t bitmapAddress = 0;
+
+            // Colors
+            uint8_t borderColor = 0;
+            uint8_t backgroundColor = 0;
+
+            // Interrupts
+            uint8_t irqStatus = 0;
+            uint8_t irqMask = 0;
+            bool irqAsserted = false;
+
+            // Bus arbitration
+            bool ba = true;
+            bool aec = true;
+        };
+
+        struct DebuggerViewState
+        {
+            CPURegisterView cpu;
+            VICRegisterView vic;
+        };
+
         struct MediaViewState
         {
             bool diskAttached                   = false;       std::string diskPath;
@@ -243,7 +291,7 @@ class EmulatorUI
             std::vector<IDE64DeviceView> ide64Devices;
 
             // Debugger state
-            CPURegisterView cpuRegisters;
+            DebuggerViewState debugger;
         };
 
         void setMediaViewState(const MediaViewState& s);
@@ -412,8 +460,18 @@ class EmulatorUI
         const char* mediaTypeName(MediaType type);
         const char* mediaOperationName(MediaOperation operation);
 
-        // Debugger Window
+        // Graphical Debugger
         void drawDebugger(const MediaViewState& v);
+        void drawCPURegisters(const MediaViewState& v);
+        void drawHardwareRegisters(const MediaViewState& v);
+
+        // Hardware inspectors
+        void drawVICRegisters(const MediaViewState& v);
+        void drawSIDRegisters(const MediaViewState& v);
+        void drawCIA1Registers(const MediaViewState& v);
+        void drawCIA2Registers(const MediaViewState& v);
+        void drawREURegisters(const MediaViewState& v);
+        void drawPLARegisters(const MediaViewState& v);
 };
 
 #endif // EMULATORUI_H

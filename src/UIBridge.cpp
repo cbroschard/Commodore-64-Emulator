@@ -40,7 +40,7 @@ UIBridge::UIBridge(EmulatorUI& ui,
                    UIBridge::SetSIDAddressFn setSIDAddress,
                    UIBridge::AddSIDFn addSID,
                    UIBridge::RemoveSIDFn removeSID,
-                   UIBridge::CPURegistersFn getCPURegisters)
+                   UIBridge::DebuggerStateFn getDebuggerState)
     : ui_(ui),
       expansionManager_(expansionManager),
       media_(media),
@@ -64,7 +64,7 @@ UIBridge::UIBridge(EmulatorUI& ui,
       setSIDAddress_(std::move(setSIDAddress)),
       addSID_(std::move(addSID)),
       removeSID_(std::move(removeSID)),
-      getCPURegisters_(std::move(getCPURegisters)),
+      getDebuggerState_(std::move(getDebuggerState)),
       manualPaused_(false),
       dialogPaused_(false),
       isMonitorOpen_(std::move(isMonitorOpen))
@@ -158,9 +158,9 @@ EmulatorUI::MediaViewState UIBridge::buildMediaViewState() const
     s.paused = uiPaused_.load();
     s.pal    = isPal_ ? isPal_() : false;
 
-    // Capture CPU register state for the graphical debugger.
-    if (getCPURegisters_)
-        s.cpuRegisters = getCPURegisters_();
+    // Capture graphical debugger state.
+    if (getDebuggerState_)
+        s.debugger = getDebuggerState_();
 
     if (getSIDConfigs_)
         s.sidConfigs = getSIDConfigs_();
