@@ -288,10 +288,107 @@ void EmulatorUI::drawVICRegisters(const MediaViewState& v)
 
 void EmulatorUI::drawVICSprites(const MediaViewState& v)
 {
-    (void)v;
+    const auto& vic = v.debugger.vic;
+    const auto& regs = vic.registers;
 
-    ImGui::TextUnformatted(
-        "VIC-II sprite inspector not yet implemented.");
+    if (!vic.available)
+    {
+        ImGui::TextUnformatted("VIC-II state unavailable.");
+        return;
+    }
+
+    ImGui::TextUnformatted("VIC-II Hardware Sprites");
+
+    ImGui::Separator();
+
+    // Shared sprite registers
+    const uint8_t xMSB       = regs[0x10];
+    const uint8_t enabled    = regs[0x15];
+    const uint8_t yExpansion = regs[0x17];
+    const uint8_t priority   = regs[0x1B];
+    const uint8_t multicolor = regs[0x1C];
+    const uint8_t xExpansion = regs[0x1D];
+
+    constexpr ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollX;
+
+    if (ImGui::BeginTable("VICSpriteTable", 9, flags))
+    {
+        ImGui::TableSetupColumn("Sprite");
+        ImGui::TableSetupColumn("Enabled");
+        ImGui::TableSetupColumn("X");
+        ImGui::TableSetupColumn("Y");
+        ImGui::TableSetupColumn("Color");
+        ImGui::TableSetupColumn("Multicolor");
+        ImGui::TableSetupColumn("Expand X");
+        ImGui::TableSetupColumn("Expand Y");
+        ImGui::TableSetupColumn("Priority");
+
+        ImGui::TableHeadersRow();
+
+        for (int i = 0; i < 8; ++i)
+        {
+            const uint8_t mask = static_cast<uint8_t>(1u << i);
+            const uint16_t x = static_cast<uint16_t>(regs[i * 2]) |((xMSB & mask) ? 0x100 : 0x000);
+            const uint8_t y = regs[i * 2 + 1];
+            const uint8_t color = regs[0x27 + i] & 0x0F;
+
+            ImGui::TableNextRow();
+
+            // Sprite number
+            ImGui::TableSetColumnIndex(0);
+            ImGui::Text("%d", i);
+
+            // Enabled
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextUnformatted((enabled & mask) ? "Yes" : "No");
+
+            // X coordinate
+            ImGui::TableSetColumnIndex(2);
+            ImGui::Text("%u", static_cast<unsigned>(x));
+
+            // Y coordinate
+            ImGui::TableSetColumnIndex(3);
+            ImGui::Text("%u", static_cast<unsigned>(y));
+
+            // Sprite color
+            ImGui::TableSetColumnIndex(4);
+            ImGui::Text("$%02X", static_cast<unsigned>(color));
+
+            // Multicolor
+            ImGui::TableSetColumnIndex(5);
+            ImGui::TextUnformatted((multicolor & mask) ? "Yes" : "No");
+
+            // X expansion
+            ImGui::TableSetColumnIndex(6);
+            ImGui::TextUnformatted((xExpansion & mask) ? "Yes" : "No");
+
+            // Y expansion
+            ImGui::TableSetColumnIndex(7);
+            ImGui::TextUnformatted((yExpansion & mask) ? "Yes" : "No");
+
+            // Background priority
+            ImGui::TableSetColumnIndex(8);
+            ImGui::TextUnformatted((priority & mask) ? "Behind" : "Front");
+        }
+
+        ImGui::EndTable();
+    }
+
+    ImGui::Separator();
+
+    // Shared multicolor registers
+    ImGui::TextUnformatted("Shared Sprite Colors");
+
+    ImGui::Text("Multicolor 0: $%02X", static_cast<unsigned>(regs[0x25] & 0x0F));
+    ImGui::Text("Multicolor 1: $%02X", static_cast<unsigned>(regs[0x26] & 0x0F));
+
+    ImGui::Separator();
+
+    // Collision registers
+    ImGui::TextUnformatted("Sprite Collisions");
+
+    ImGui::Text("Sprite-Sprite:     $%02X", static_cast<unsigned>(regs[0x1E]));
+    ImGui::Text("Sprite-Background: $%02X", static_cast<unsigned>(regs[0x1F]));
 }
 
 void EmulatorUI::drawVICOverview(const MediaViewState& v)
