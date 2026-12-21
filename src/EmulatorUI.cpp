@@ -76,7 +76,7 @@ void EmulatorUI::draw(SDL_Renderer* renderer)
 
     if (mediaErrorPending)
     {
-        ImGui::OpenPopup("Media Error");
+        ImGui::OpenPopup("Emulator Error");
         mediaErrorPending = false;
     }
 
@@ -89,7 +89,7 @@ void EmulatorUI::draw(SDL_Renderer* renderer)
 
     ImGui::SetNextWindowSize(ImVec2(dialogWidth, dialogHeight), ImGuiCond_Always);
 
-    if (ImGui::BeginPopupModal("Media Error", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse))
+    if (ImGui::BeginPopupModal("Emulator Error", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse))
     {
         const char* typeName = mediaTypeName(mediaError.type);
 
@@ -101,7 +101,7 @@ void EmulatorUI::draw(SDL_Renderer* renderer)
                 ImGui::Text("Printer could not be %s.", mediaOperationName(mediaError.operation));
         }
         else
-            ImGui::Text("%s image could not be %s.", typeName, mediaOperationName(mediaError.operation));
+            ImGui::Text("%s could not be %s.", typeName, mediaOperationName(mediaError.operation));
 
         ImGui::Spacing();
         ImGui::Separator();
