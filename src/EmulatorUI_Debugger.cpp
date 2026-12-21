@@ -144,7 +144,97 @@ void EmulatorUI::drawHardwareRegisters(const MediaViewState& v)
     }
 }
 
+void EmulatorUI::drawVICRawRegisters(const MediaViewState& v)
+{
+    const auto& vic = v.debugger.vic;
+
+    ImGui::TextUnformatted("VIC-II Registers ($D000-$D02E)");
+
+    ImGui::Separator();
+
+    constexpr ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
+
+    if (ImGui::BeginTable("VICRawRegisterTable", 4, flags, ImVec2(0.0f, 0.0f)))
+    {
+        ImGui::TableSetupColumn("Address");
+        ImGui::TableSetupColumn("Hex");
+        ImGui::TableSetupColumn("Decimal");
+        ImGui::TableSetupColumn("Binary");
+
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableHeadersRow();
+
+        for (size_t i = 0; i <= 0x2E; ++i)
+        {
+            const uint8_t value = vic.registers[i];
+
+            char binary[9];
+
+            for (int bit = 0; bit < 8; ++bit)
+                binary[bit] = ((value >> (7 - bit)) & 1) ? '1' : '0';
+
+            binary[8] = '\0';
+
+            ImGui::TableNextRow();
+
+            ImGui::TableSetColumnIndex(0);
+            ImGui::Text("$%04X", static_cast<unsigned>(0xD000 + i));
+
+            ImGui::TableSetColumnIndex(1);
+            ImGui::Text("$%02X", static_cast<unsigned>(value));
+
+            ImGui::TableSetColumnIndex(2);
+            ImGui::Text("%u", static_cast<unsigned>(value));
+
+            ImGui::TableSetColumnIndex(3);
+            ImGui::TextUnformatted(binary);
+        }
+
+        ImGui::EndTable();
+    }
+}
+
 void EmulatorUI::drawVICRegisters(const MediaViewState& v)
+{
+    if (!v.debugger.vic.available)
+    {
+        ImGui::TextUnformatted("VIC-II state unavailable.");
+        return;
+    }
+
+    if (ImGui::BeginTabBar("VICInspectorTabs"))
+    {
+        if (ImGui::BeginTabItem("Overview"))
+        {
+            drawVICOverview(v);
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Raw Registers"))
+        {
+            drawVICRawRegisters(v);
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Sprites"))
+        {
+            drawVICSprites(v);
+            ImGui::EndTabItem();
+        }
+
+        ImGui::EndTabBar();
+    }
+}
+
+void EmulatorUI::drawVICSprites(const MediaViewState& v)
+{
+    (void)v;
+
+    ImGui::TextUnformatted(
+        "VIC-II sprite inspector not yet implemented.");
+}
+
+void EmulatorUI::drawVICOverview(const MediaViewState& v)
 {
     const auto& vic = v.debugger.vic;
 

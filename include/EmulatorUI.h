@@ -465,8 +465,13 @@ class EmulatorUI
         void drawCPURegisters(const MediaViewState& v);
         void drawHardwareRegisters(const MediaViewState& v);
 
-        // Hardware inspectors
+        // VIC-II inspector tabs
+        void drawVICOverview(const MediaViewState& v);
         void drawVICRegisters(const MediaViewState& v);
+        void drawVICRawRegisters(const MediaViewState& v);
+        void drawVICSprites(const MediaViewState& v);
+
+        // Hardware inspectors
         void drawSIDRegisters(const MediaViewState& v);
         void drawCIA1Registers(const MediaViewState& v);
         void drawCIA2Registers(const MediaViewState& v);
