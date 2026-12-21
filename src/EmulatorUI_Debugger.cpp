@@ -352,7 +352,10 @@ void EmulatorUI::drawVICSprites(const MediaViewState& v)
 
             // Sprite color
             ImGui::TableSetColumnIndex(4);
-            ImGui::Text("$%02X", static_cast<unsigned>(color));
+
+            ImGui::PushID(i);
+            drawC64Color(color);
+            ImGui::PopID();
 
             // Multicolor
             ImGui::TableSetColumnIndex(5);
@@ -376,11 +379,19 @@ void EmulatorUI::drawVICSprites(const MediaViewState& v)
 
     ImGui::Separator();
 
-    // Shared multicolor registers
     ImGui::TextUnformatted("Shared Sprite Colors");
 
-    ImGui::Text("Multicolor 0: $%02X", static_cast<unsigned>(regs[0x25] & 0x0F));
-    ImGui::Text("Multicolor 1: $%02X", static_cast<unsigned>(regs[0x26] & 0x0F));
+    ImGui::PushID("SpriteMulticolor0");
+    ImGui::TextUnformatted("Multicolor 0:");
+    ImGui::SameLine(170.0f);
+    drawC64Color(regs[0x25]);
+    ImGui::PopID();
+
+    ImGui::PushID("SpriteMulticolor1");
+    ImGui::TextUnformatted("Multicolor 1:");
+    ImGui::SameLine(170.0f);
+    drawC64Color(regs[0x26]);
+    ImGui::PopID();
 
     ImGui::Separator();
 
@@ -436,10 +447,30 @@ void EmulatorUI::drawVICOverview(const MediaViewState& v)
 
     ImGui::Separator();
 
+    ImGui::Separator();
+
     ImGui::TextUnformatted("Colors");
 
-    ImGui::Text("Border Color:     $%02X", static_cast<unsigned>(vic.borderColor));
-    ImGui::Text("Background Color: $%02X", static_cast<unsigned>(vic.backgroundColor));
+    static constexpr const char* colorLabels[] =
+    {
+        "Border Color",
+        "Background Color 0",
+        "Background Color 1",
+        "Background Color 2",
+        "Background Color 3"
+    };
+
+    for (int i = 0; i < 5; ++i)
+    {
+        ImGui::PushID(i);
+
+        ImGui::TextUnformatted(colorLabels[i]);
+        ImGui::SameLine(170.0f);
+
+        drawC64Color(vic.registers[0x20 + i]);
+
+        ImGui::PopID();
+    }
 
     ImGui::Separator();
 
@@ -455,6 +486,57 @@ void EmulatorUI::drawVICOverview(const MediaViewState& v)
 
     ImGui::Text("BA:  %s", vic.ba ? "High" : "Low");
     ImGui::Text("AEC: %s", vic.aec ? "High" : "Low");
+}
+
+void EmulatorUI::drawC64Color(uint8_t color)
+{
+    static constexpr const char* colorNames[16] =
+    {
+        "Black",
+        "White",
+        "Red",
+        "Cyan",
+        "Purple",
+        "Green",
+        "Blue",
+        "Yellow",
+        "Orange",
+        "Brown",
+        "Light Red",
+        "Dark Gray",
+        "Gray",
+        "Light Green",
+        "Light Blue",
+        "Light Gray"
+    };
+
+    static const ImVec4 palette[16] =
+    {
+        ImVec4(0.000f, 0.000f, 0.000f, 1.0f),
+        ImVec4(1.000f, 1.000f, 1.000f, 1.0f),
+        ImVec4(0.506f, 0.200f, 0.220f, 1.0f),
+        ImVec4(0.459f, 0.808f, 0.784f, 1.0f),
+        ImVec4(0.557f, 0.235f, 0.592f, 1.0f),
+        ImVec4(0.337f, 0.675f, 0.302f, 1.0f),
+        ImVec4(0.180f, 0.173f, 0.608f, 1.0f),
+        ImVec4(0.929f, 0.945f, 0.443f, 1.0f),
+        ImVec4(0.557f, 0.314f, 0.161f, 1.0f),
+        ImVec4(0.333f, 0.220f, 0.000f, 1.0f),
+        ImVec4(0.769f, 0.424f, 0.443f, 1.0f),
+        ImVec4(0.290f, 0.290f, 0.290f, 1.0f),
+        ImVec4(0.482f, 0.482f, 0.482f, 1.0f),
+        ImVec4(0.663f, 1.000f, 0.624f, 1.0f),
+        ImVec4(0.439f, 0.427f, 0.922f, 1.0f),
+        ImVec4(0.698f, 0.698f, 0.698f, 1.0f)
+    };
+
+    color &= 0x0F;
+
+    ImGui::ColorButton("##C64Color", palette[color], ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_NoDragDrop, ImVec2(16.0f, 16.0f));
+
+    ImGui::SameLine();
+
+    ImGui::Text("$%02X - %s", static_cast<unsigned>(color), colorNames[color]);
 }
 
 void EmulatorUI::drawSIDRegisters(const MediaViewState& v)
