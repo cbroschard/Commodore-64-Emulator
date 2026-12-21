@@ -148,18 +148,75 @@ void EmulatorUI::drawVICRawRegisters(const MediaViewState& v)
 {
     const auto& vic = v.debugger.vic;
 
+    static constexpr const char* registerNames[] =
+    {
+        "Sprite 0 X Position",          // $D000
+        "Sprite 0 Y Position",          // $D001
+        "Sprite 1 X Position",          // $D002
+        "Sprite 1 Y Position",          // $D003
+        "Sprite 2 X Position",          // $D004
+        "Sprite 2 Y Position",          // $D005
+        "Sprite 3 X Position",          // $D006
+        "Sprite 3 Y Position",          // $D007
+        "Sprite 4 X Position",          // $D008
+        "Sprite 4 Y Position",          // $D009
+        "Sprite 5 X Position",          // $D00A
+        "Sprite 5 Y Position",          // $D00B
+        "Sprite 6 X Position",          // $D00C
+        "Sprite 6 Y Position",          // $D00D
+        "Sprite 7 X Position",          // $D00E
+        "Sprite 7 Y Position",          // $D00F
+
+        "Sprite X Position MSB",        // $D010
+        "Control Register 1",           // $D011
+        "Raster Counter / IRQ Target",  // $D012
+        "Light Pen X Position",         // $D013
+        "Light Pen Y Position",         // $D014
+        "Sprite Enable",                // $D015
+        "Control Register 2",           // $D016
+        "Sprite Y Expansion",           // $D017
+        "Memory Pointers",              // $D018
+        "Interrupt Status",             // $D019
+        "Interrupt Enable",             // $D01A
+        "Sprite Priority",              // $D01B
+        "Sprite Multicolor Enable",     // $D01C
+        "Sprite X Expansion",           // $D01D
+        "Sprite-Sprite Collision",      // $D01E
+        "Sprite-Background Collision",  // $D01F
+
+        "Border Color",                 // $D020
+        "Background Color 0",           // $D021
+        "Background Color 1",           // $D022
+        "Background Color 2",           // $D023
+        "Background Color 3",           // $D024
+        "Sprite Multicolor 0",          // $D025
+        "Sprite Multicolor 1",          // $D026
+
+        "Sprite 0 Color",               // $D027
+        "Sprite 1 Color",               // $D028
+        "Sprite 2 Color",               // $D029
+        "Sprite 3 Color",               // $D02A
+        "Sprite 4 Color",               // $D02B
+        "Sprite 5 Color",               // $D02C
+        "Sprite 6 Color",               // $D02D
+        "Sprite 7 Color"                // $D02E
+    };
+
+    static_assert(sizeof(registerNames) / sizeof(registerNames[0]) == 0x2F, "Incorrect VIC-II register description count");
+
     ImGui::TextUnformatted("VIC-II Registers ($D000-$D02E)");
 
     ImGui::Separator();
 
     constexpr ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
 
-    if (ImGui::BeginTable("VICRawRegisterTable", 4, flags, ImVec2(0.0f, 0.0f)))
+    if (ImGui::BeginTable("VICRawRegisterTable", 5, flags, ImVec2(0.0f, 0.0f)))
     {
         ImGui::TableSetupColumn("Address");
         ImGui::TableSetupColumn("Hex");
         ImGui::TableSetupColumn("Decimal");
         ImGui::TableSetupColumn("Binary");
+        ImGui::TableSetupColumn("Description", ImGuiTableColumnFlags_WidthStretch);
 
         ImGui::TableSetupScrollFreeze(0, 1);
         ImGui::TableHeadersRow();
@@ -188,6 +245,9 @@ void EmulatorUI::drawVICRawRegisters(const MediaViewState& v)
 
             ImGui::TableSetColumnIndex(3);
             ImGui::TextUnformatted(binary);
+
+            ImGui::TableSetColumnIndex(4);
+            ImGui::TextUnformatted(registerNames[i]);
         }
 
         ImGui::EndTable();
