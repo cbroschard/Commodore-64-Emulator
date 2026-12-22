@@ -882,14 +882,123 @@ void EmulatorUI::drawSIDRawRegisters(const SIDRegisterView& sid)
     }
 }
 
+void EmulatorUI::drawCIARegisters(const CIARegisterView& cia)
+{
+    if (!cia.available)
+    {
+        ImGui::TextUnformatted("CIA state unavailable.");
+        return;
+    }
+
+    ImGui::PushID(static_cast<int>(cia.id));
+
+    ImGui::Text("MOS 6526 - CIA %u", static_cast<unsigned>(cia.id));
+    ImGui::Text("Base Address: $%04X", static_cast<unsigned>(cia.baseAddress));
+
+    ImGui::Separator();
+
+    if (ImGui::BeginTabBar("CIAInspectorTabs"))
+    {
+        if (ImGui::BeginTabItem("Overview"))
+        {
+            drawCIAOverview(cia);
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Timers"))
+        {
+            drawCIATimers(cia);
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("TOD"))
+        {
+            drawCIATOD(cia);
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Raw Registers"))
+        {
+            drawCIARawRegisters(cia);
+            ImGui::EndTabItem();
+        }
+
+        ImGui::EndTabBar();
+    }
+
+    ImGui::PopID();
+}
+
+void EmulatorUI::drawCIAOverview(const CIARegisterView& cia)
+{
+    const auto& regs = cia.registers;
+
+    ImGui::TextUnformatted("Data Ports");
+
+    ImGui::Text("Port A Latch: $%02X", static_cast<unsigned>(regs[0x00]));
+    ImGui::Text("Port B Latch: $%02X", static_cast<unsigned>(regs[0x01]));
+    ImGui::Text("Data Direction A: $%02X", static_cast<unsigned>(regs[0x02]));
+    ImGui::Text("Data Direction B: $%02X", static_cast<unsigned>(regs[0x03]));
+
+    ImGui::Separator();
+
+    ImGui::TextUnformatted("Interrupt Configuration");
+
+    ImGui::Text("Interrupt Status: $%02X", static_cast<unsigned>(cia.irqStatus));
+    ImGui::Text("Interrupt Mask: $%02X", static_cast<unsigned>(cia.irqMask));
+
+    ImGui::Text("%s Asserted: %s", cia.id == 1 ? "IRQ" : "NMI Output", cia.irqAsserted ? "Yes" : "No");
+
+    ImGui::Separator();
+
+    ImGui::TextUnformatted("Serial Interface");
+
+    ImGui::Text("Serial Data Register: $%02X", static_cast<unsigned>(regs[0x0C]));
+    ImGui::Text("Shift Register: $%02X", static_cast<unsigned>(cia.shiftRegister));
+    ImGui::Text("Shift Count: %u", static_cast<unsigned>(cia.shiftCount));
+
+    ImGui::Text("CNT Line: %s", cia.cntLevel ? "High" : "Low");
+    ImGui::Text("SP Line: %s", cia.spLevel ? "High" : "Low");
+
+    ImGui::Text("Serial Direction: %s", (regs[0x0E] & 0x40) ? "Output" : "Input");
+
+    ImGui::Separator();
+
+    ImGui::TextUnformatted("Control Registers");
+
+    ImGui::Text("Control Register A: $%02X", static_cast<unsigned>(regs[0x0E]));
+    ImGui::Text("Control Register B: $%02X", static_cast<unsigned>(regs[0x0F]));
+}
+
+void EmulatorUI::drawCIATimers(const CIARegisterView& cia)
+{
+    (void)cia;
+
+    ImGui::TextUnformatted("CIA timer inspector not yet implemented.");
+}
+
+void EmulatorUI::drawCIATOD(const CIARegisterView& cia)
+{
+    (void)cia;
+
+    ImGui::TextUnformatted("CIA TOD inspector not yet implemented.");
+}
+
+void EmulatorUI::drawCIARawRegisters(const CIARegisterView& cia)
+{
+    (void)cia;
+
+    ImGui::TextUnformatted("CIA raw register inspector not yet implemented.");
+}
+
 void EmulatorUI::drawCIA1Registers(const MediaViewState& v)
 {
-
+    drawCIARegisters(v.debugger.cia1);
 }
 
 void EmulatorUI::drawCIA2Registers(const MediaViewState& v)
 {
-
+    drawCIARegisters(v.debugger.cia2);
 }
 
 void EmulatorUI::drawREURegisters(const MediaViewState& v)

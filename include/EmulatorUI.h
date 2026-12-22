@@ -227,12 +227,49 @@ class EmulatorUI
             bool aec = true;
         };
 
+        struct CIARegisterView
+        {
+            bool available = false;
+
+            uint8_t id = 0;
+            uint16_t baseAddress = 0;
+
+            std::array<uint8_t, 0x10> registers{};
+
+            // Timer reload values
+            uint16_t timerALatch = 0;
+            uint16_t timerBLatch = 0;
+
+            // Interrupt state
+            uint8_t irqMask = 0;
+            uint8_t irqStatus = 0;
+            bool irqAsserted = false;
+
+            // Time-of-day clock
+            std::array<uint8_t, 4> todClock{};
+            std::array<uint8_t, 4> todAlarm{};
+
+            bool todStopped = false;
+            bool todLatched = false;
+            bool todAlarmSetMode = false;
+
+            // Serial interface
+            bool cntLevel = false;
+            bool spLevel = false;
+
+            uint8_t shiftRegister = 0;
+            uint8_t shiftCount = 0;
+        };
+
         struct DebuggerViewState
         {
             CPURegisterView cpu;
             VICRegisterView vic;
 
             std::vector<SIDRegisterView> sids;
+
+            CIARegisterView cia1;
+            CIARegisterView cia2;
         };
 
         struct MediaViewState
@@ -496,9 +533,16 @@ class EmulatorUI
         void drawSIDFilter(const SIDRegisterView& sid);
         void drawSIDRawRegisters(const SIDRegisterView& sid);
 
-        // Hardware inspectors
+        // Shared CIA inspector
+        void drawCIARegisters(const CIARegisterView& cia);
+        void drawCIAOverview(const CIARegisterView& cia);
+        void drawCIATimers(const CIARegisterView& cia);
+        void drawCIATOD(const CIARegisterView& cia);
+        void drawCIARawRegisters(const CIARegisterView& cia);
         void drawCIA1Registers(const MediaViewState& v);
         void drawCIA2Registers(const MediaViewState& v);
+
+        // Hardware inspectors
         void drawREURegisters(const MediaViewState& v);
         void drawPLARegisters(const MediaViewState& v);
 };
