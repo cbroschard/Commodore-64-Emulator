@@ -9,6 +9,7 @@
 #define EMULATORUI_H
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -24,6 +25,7 @@
 #include "imgui/misc/cpp/imgui_stdlib.h"
 #include "Common/MediaError.h"
 #include "Printer/PrinterOutput.h"
+#include "Common/REUModel.h"
 #include "UiCommand.h"
 #include "Version.h"
 
@@ -261,6 +263,40 @@ class EmulatorUI
             uint8_t shiftCount = 0;
         };
 
+        struct REURegisterView
+        {
+            bool available = false;
+            bool enabled = false;
+
+            REUModel model = REUModel::None;
+            uint32_t ramSize = 0;
+
+            std::array<uint8_t, 0x0B> registers{};
+
+            // Live registers
+            uint16_t c64Address = 0;
+            uint32_t reuAddress = 0;
+            uint16_t transferLength = 0;
+            uint32_t transferLengthBytes = 0;
+
+            // Shadow registers
+            uint16_t shadowC64Address = 0;
+            uint32_t shadowREUAddress = 0;
+            uint16_t shadowTransferLength = 0;
+
+            // DMA state
+            bool dmaInProgress = false;
+            bool dmaRequested = false;
+            bool ownsDMABus = false;
+
+            uint8_t dmaPhase = 0;
+            uint8_t transferType = 0;
+            uint32_t remaining = 0;
+
+            bool verifyFailed = false;
+            bool endOfBlock = false;
+        };
+
         struct DebuggerViewState
         {
             CPURegisterView cpu;
@@ -270,6 +306,8 @@ class EmulatorUI
 
             CIARegisterView cia1;
             CIARegisterView cia2;
+
+            REURegisterView reu;
         };
 
         struct MediaViewState
@@ -542,8 +580,13 @@ class EmulatorUI
         void drawCIA1Registers(const MediaViewState& v);
         void drawCIA2Registers(const MediaViewState& v);
 
-        // Hardware inspectors
+        // REU inspector tabs
         void drawREURegisters(const MediaViewState& v);
+        void drawREUOverview(const REURegisterView& reu);
+        void drawREUDMA(const REURegisterView& reu);
+        void drawREURawRegisters(const REURegisterView& reu);
+
+        // PLA inspector
         void drawPLARegisters(const MediaViewState& v);
 };
 

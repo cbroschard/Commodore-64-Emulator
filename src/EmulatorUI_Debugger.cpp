@@ -1269,7 +1269,264 @@ void EmulatorUI::drawCIA2Registers(const MediaViewState& v)
 
 void EmulatorUI::drawREURegisters(const MediaViewState& v)
 {
+    const auto& reu = v.debugger.reu;
 
+    if (!reu.available)
+    {
+        ImGui::TextUnformatted("REU state unavailable.");
+        return;
+    }
+
+    if (!reu.enabled)
+    {
+        ImGui::TextUnformatted("RAM Expansion Unit is disabled.");
+        return;
+    }
+
+    if (ImGui::BeginTabBar("REUInspectorTabs"))
+    {
+        if (ImGui::BeginTabItem("Overview"))
+        {
+            drawREUOverview(reu);
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("DMA"))
+        {
+            drawREUDMA(reu);
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Raw Registers"))
+        {
+            drawREURawRegisters(reu);
+            ImGui::EndTabItem();
+        }
+
+        ImGui::EndTabBar();
+    }
+}
+
+void EmulatorUI::drawREUDMA(const REURegisterView& reu)
+{
+    static constexpr const char* dmaPhases[] =
+    {
+        "Idle",
+        "Requested",
+        "Transfer",
+        "Swap Write",
+        "Verify Extra Cycle"
+    };
+
+    static constexpr const char* transferTypes[] =
+    {
+        "C64 to REU",
+        "REU to C64",
+        "Swap",
+        "Verify"
+    };
+
+    ImGui::TextUnformatted("REU DMA Engine");
+
+    ImGui::Separator();
+
+    // DMA status
+    ImGui::TextColored(reu.dmaInProgress ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(0.6f, 0.6f, 0.6f, 1.0f), "DMA Status: %s",
+        reu.dmaInProgress ? "Active" : "Inactive");
+
+    ImGui::Text("DMA Requested: %s", reu.dmaRequested ? "Yes" : "No");
+    ImGui::Text("Owns DMA Bus: %s", reu.ownsDMABus ? "Yes" : "No");
+
+    ImGui::Text("DMA Phase: %s", reu.dmaPhase < 5 ? dmaPhases[reu.dmaPhase] : "Unknown");
+
+    ImGui::Text("DMA Transfer Type: %s", transferTypes[reu.transferType & 0x03]);
+
+    ImGui::Text("Bytes Remaining: %u", static_cast<unsigned>(reu.remaining));
+
+    ImGui::Separator();
+
+    // Live registers
+    ImGui::TextUnformatted("Live Transfer Registers");
+
+    ImGui::Text("C64 Address: $%04X", static_cast<unsigned>(reu.c64Address));
+    ImGui::Text("REU Address: $%06X", static_cast<unsigned>(reu.reuAddress));
+    ImGui::Text("Transfer Length: $%04X", static_cast<unsigned>(reu.transferLength));
+
+    ImGui::Separator();
+
+    // Shadow registers
+    ImGui::TextUnformatted("Shadow Registers");
+
+    ImGui::Text("C64 Address: $%04X", static_cast<unsigned>(reu.shadowC64Address));
+    ImGui::Text("REU Address: $%06X", static_cast<unsigned>(reu.shadowREUAddress));
+    ImGui::Text("Transfer Length: $%04X", static_cast<unsigned>(reu.shadowTransferLength));
+
+    ImGui::Text("Autoload: %s", (reu.registers[0x01] & 0x20) ? "Enabled" : "Disabled");
+
+    ImGui::Separator();
+
+    // Internal transfer status
+    ImGui::TextUnformatted("Internal Transfer Status");
+
+    ImGui::TextColored(reu.verifyFailed ? ImVec4(1.0f, 0.4f, 0.4f, 1.0f) : ImVec4(0.6f, 0.6f, 0.6f, 1.0f), "Verify Failed: %s",
+        reu.verifyFailed ? "Yes" : "No");
+
+    ImGui::Text("End of Block: %s", reu.endOfBlock ? "Yes" : "No");
+}
+
+void EmulatorUI::drawREURawRegisters(const REURegisterView& reu)
+{
+    const auto& regs = reu.registers;
+
+    static constexpr const char* registerNames[] =
+    {
+        "Status Register",          // $DF00
+        "Command Register",         // $DF01
+        "C64 Address Low",          // $DF02
+        "C64 Address High",         // $DF03
+        "REU Address Low",          // $DF04
+        "REU Address High",         // $DF05
+        "REU Bank Register",        // $DF06
+        "Transfer Length Low",      // $DF07
+        "Transfer Length High",     // $DF08
+        "Interrupt Mask Register",  // $DF09
+        "Address Control Register"  // $DF0A
+    };
+
+    static_assert(sizeof(registerNames) / sizeof(registerNames[0]) == 0x0B, "Incorrect REU register description count"
+    );
+
+    ImGui::TextUnformatted("REU Registers ($DF00-$DF0A)");
+
+    ImGui::TextWrapped("Register inspection does not acknowledge interrupts " "or clear transfer status flags.");
+
+    ImGui::Separator();
+
+    constexpr ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollX;
+
+    if (ImGui::BeginTable("REURawRegisterTable", 5, flags))
+    {
+        ImGui::TableSetupColumn("Address", ImGuiTableColumnFlags_WidthFixed, 65.0f);
+        ImGui::TableSetupColumn("Hex", ImGuiTableColumnFlags_WidthFixed, 45.0f);
+        ImGui::TableSetupColumn("Decimal", ImGuiTableColumnFlags_WidthFixed, 65.0f);
+        ImGui::TableSetupColumn("Binary", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+        ImGui::TableSetupColumn("Description", ImGuiTableColumnFlags_WidthFixed, 220.0f);
+
+        ImGui::TableHeadersRow();
+
+        for (size_t i = 0; i < regs.size(); ++i)
+        {
+            const uint8_t value = regs[i];
+
+            char binary[9];
+
+            for (int bit = 0; bit < 8; ++bit)
+                binary[bit] = ((value >> (7 - bit)) & 1) ? '1' : '0';
+
+
+            binary[8] = '\0';
+
+            ImGui::TableNextRow();
+
+            // Address
+            ImGui::TableSetColumnIndex(0);
+            ImGui::Text("$%04X", static_cast<unsigned>(0xDF00 + i));
+
+            // Hexadecimal
+            ImGui::TableSetColumnIndex(1);
+            ImGui::Text("$%02X", static_cast<unsigned>(value));
+
+            // Decimal
+            ImGui::TableSetColumnIndex(2);
+            ImGui::Text("%u", static_cast<unsigned>(value));
+
+            // Binary
+            ImGui::TableSetColumnIndex(3);
+            ImGui::TextUnformatted(binary);
+
+            // Description
+            ImGui::TableSetColumnIndex(4);
+            ImGui::TextUnformatted(registerNames[i]);
+        }
+
+        ImGui::EndTable();
+    }
+}
+
+void EmulatorUI::drawREUOverview(const REURegisterView& reu)
+{
+    const auto& regs = reu.registers;
+
+    const uint8_t status = regs[0x00];
+    const uint8_t command = regs[0x01];
+    const uint8_t irqMask = regs[0x09];
+    const uint8_t addressControl = regs[0x0A];
+
+    static constexpr const char* transferTypes[] =
+    {
+        "C64 to REU",
+        "REU to C64",
+        "Swap",
+        "Verify"
+    };
+
+    ImGui::TextUnformatted("RAM Expansion Unit");
+
+    ImGui::Separator();
+
+    // Hardware configuration
+    ImGui::TextUnformatted("Hardware Configuration");
+
+    ImGui::Text("Model: %s", displayNameForREUModel(reu.model).data());
+
+    ImGui::Text("Installed RAM: %u KB", static_cast<unsigned>(reu.ramSize / 1024));
+
+    if (reu.ramSize > 0)
+        ImGui::Text("RAM Range: $000000-$%06X", static_cast<unsigned>(reu.ramSize - 1));
+
+    ImGui::Separator();
+
+    // Transfer configuration
+    ImGui::TextUnformatted("Transfer Configuration");
+
+    ImGui::Text("C64 Address: $%04X", static_cast<unsigned>(reu.c64Address));
+    ImGui::Text("REU Address: $%06X", static_cast<unsigned>(reu.reuAddress));
+    ImGui::Text("Length Register: $%04X", static_cast<unsigned>(reu.transferLength));
+
+    ImGui::Text("Decoded Transfer Length: %u bytes", static_cast<unsigned>(reu.transferLengthBytes));
+
+    ImGui::Text("Transfer Type: %s", transferTypes[command & 0x03]);
+    ImGui::Text("Trigger Mode: %s", (command & 0x10) ? "Immediate" : "$FF00 Write");
+    ImGui::Text("Autoload: %s", (command & 0x20) ? "Enabled" : "Disabled");
+    ImGui::Text("Execute Bit: %s", (command & 0x80) ? "Set" : "Clear");
+
+    ImGui::Separator();
+
+    // Address control
+    ImGui::TextUnformatted("Address Control");
+
+    ImGui::Text("C64 Address: %s", (addressControl & 0x80) ? "Fixed" : "Increment");
+    ImGui::Text("REU Address: %s", (addressControl & 0x40) ? "Fixed" : "Increment");
+
+    ImGui::Separator();
+
+    // Status register
+    ImGui::TextUnformatted("Status");
+
+    ImGui::Text("Status Register: $%02X", static_cast<unsigned>(status));
+
+    ImGui::Text("Verify Error: %s", (status & 0x20) ? "Yes" : "No");
+    ImGui::Text("End of Block: %s", (status & 0x40) ? "Yes" : "No");
+    ImGui::Text("IRQ Pending: %s", (status & 0x80) ? "Yes" : "No");
+
+    ImGui::Separator();
+
+    // Interrupt configuration
+    ImGui::TextUnformatted("Interrupt Configuration");
+
+    ImGui::Text("Global IRQ Enable: %s", (irqMask & 0x80) ? "Yes" : "No");
+    ImGui::Text("End of Block IRQ: %s", (irqMask & 0x40) ? "Enabled" : "Disabled");
+    ImGui::Text("Verify Error IRQ: %s", (irqMask & 0x20) ? "Enabled" : "Disabled");
 }
 
 void EmulatorUI::drawPLARegisters(const MediaViewState& v)
