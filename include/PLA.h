@@ -79,6 +79,26 @@ class PLA
         std::string describeAddress(uint16_t addr);
         std::string describeMode();
 
+        struct PLARegisterDebugSnapshot
+        {
+            uint8_t memoryControl = 0;
+            uint8_t modeIndex = 0;
+
+            bool loram = false;
+            bool hiram = false;
+            bool charen = false;
+
+            bool game = true;
+            bool exrom = true;
+
+            bool cartridgeAttached = false;
+            bool gameKillerOverride = false;
+
+            std::array<const char*, 16> banks{};
+        };
+
+        PLARegisterDebugSnapshot getRegisterDebugSnapshot() const;
+
     private:
         // Non-owning pointers
         Cartridge* cart;
@@ -126,7 +146,9 @@ class PLA
         bool bankCacheValid;
 
         memoryBank resolveBank(uint16_t address) const;
-        const char* bankToString(PLA::memoryBank bank);
+        memoryBank resolveBank(uint16_t address, bool gameLine, bool exROMLine) const;
+
+        static const char* bankToString(PLA::memoryBank bank);
 
         void rebuildBankCache(uint8_t modeIndex, bool gameKillerOverride);
 };

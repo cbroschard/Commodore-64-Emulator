@@ -283,11 +283,15 @@ std::string PLA::describeMode()
 
 PLA::memoryBank PLA::resolveBank(uint16_t addr) const
 {
+    return resolveBank(addr, gameLine, exROMLine);
+}
+
+PLA::memoryBank PLA::resolveBank(uint16_t addr, bool gameLine, bool exROMLine) const
+{
     // Cartridge configuration derived from GAME/EXROM
     enum class CartCfg { None, Cart8K, Cart16K, Ultimax };
 
     CartCfg cfg;
-
     if ( exROMLine &&  gameLine) cfg = CartCfg::None;
     else if (!exROMLine &&  gameLine) cfg = CartCfg::Cart8K;
     else if (!exROMLine && !gameLine) cfg = CartCfg::Cart16K;
@@ -412,4 +416,47 @@ void PLA::rebuildBankCache(uint8_t modeIndex, bool gameKillerOverride)
     cachedModeIndex = modeIndex;
     cachedGameKillerOverride = gameKillerOverride;
     bankCacheValid = true;
+}
+
+PLA::PLARegisterDebugSnapshot PLA::getRegisterDebugSnapshot() const
+{
+    PLARegisterDebugSnapshot view;
+
+    view.memoryControl = memoryControlRegister;
+
+    // CPU memory banking signals
+    view.loram = loram;
+    view.hiram = hiram;
+    view.charen = charen;
+
+    // Current cartridge configuration
+    view.cartridgeAttached = cart && cartridgeAttached;
+
+    if (view.cartridgeAttached)
+    {
+        view.game = cart->getGameLine();
+        view.exrom = cart->getExROMLine();
+    }
+
+    // Current PLA mode index
+    view.modeIndex =
+        ((view.exrom  ? 1 : 0) << 4) |
+        ((view.game   ? 1 : 0) << 3) |
+        ((view.charen ? 1 : 0) << 2) |
+        ((view.hiram  ? 1 : 0) << 1) |
+        (view.loram   ? 1 : 0);
+
+    // Special Game Killer mapping
+    view.gameKillerOverride = view.cartridgeAttached && cart->getType() == Cartridge::CartridgeType::GAME_KILLER && !view.game && view.exrom;
+
+    // Resolve all sixteen 4 KB CPU memory regions
+    for (size_t i = 0; i < view.banks.size(); ++i)
+    {
+        const uint16_t address = static_cast<uint16_t>(i << 12);
+        const auto bank = resolveBank(address, view.game, view.exrom);
+
+        view.banks[i] = bankToString(bank);
+    }
+
+    return view;
 }
