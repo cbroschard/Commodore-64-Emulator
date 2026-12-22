@@ -357,6 +357,45 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
 
                                                                          view.sids.push_back(sid);
                                                                      }
+
+                                                                     // Shared CIA snapshot helper
+                                                                     const auto captureCIA =
+                                                                        [](CIA6526* chip, uint8_t id, uint16_t baseAddress)
+                                                                            -> EmulatorUI::CIARegisterView
+                                                                     {
+                                                                         EmulatorUI::CIARegisterView cia;
+
+                                                                         if (!chip)
+                                                                             return cia;
+
+                                                                         const auto snapshot = chip->getRegisterDebugSnapshot();
+
+                                                                         cia.available = true;
+
+                                                                         cia.id = id;
+                                                                         cia.baseAddress = baseAddress;
+                                                                         cia.registers = snapshot.registers;
+                                                                         cia.timerALatch = snapshot.timerALatch;
+                                                                         cia.timerBLatch = snapshot.timerBLatch;
+                                                                         cia.irqMask = snapshot.irqMask;
+                                                                         cia.irqStatus = snapshot.irqStatus;
+                                                                         cia.irqAsserted = snapshot.irqAsserted;
+                                                                         cia.todClock = snapshot.todClock;
+                                                                         cia.todAlarm = snapshot.todAlarm;
+                                                                         cia.todStopped = snapshot.todStopped;
+                                                                         cia.todLatched = snapshot.todLatched;
+                                                                         cia.todAlarmSetMode = snapshot.todAlarmSetMode;
+                                                                         cia.cntLevel = snapshot.cntLevel;
+                                                                         cia.spLevel = snapshot.spLevel;
+                                                                         cia.shiftRegister = snapshot.shiftRegister;
+                                                                         cia.shiftCount = snapshot.shiftCount;
+
+                                                                         return cia;
+                                                                     };
+
+                                                                     // CIA 1 and CIA 2
+                                                                     view.cia1 = captureCIA(components.cia1.get(), 1, 0xDC00);
+                                                                     view.cia2 = captureCIA(components.cia2.get(), 2, 0xDD00);
                                                                 }                                                                                                                              }
 
                                                               return view;
