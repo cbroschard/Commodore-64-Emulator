@@ -1159,9 +1159,102 @@ void EmulatorUI::drawCIATOD(const CIARegisterView& cia)
 
 void EmulatorUI::drawCIARawRegisters(const CIARegisterView& cia)
 {
-    (void)cia;
+    const auto& regs = cia.registers;
 
-    ImGui::TextUnformatted("CIA raw register inspector not yet implemented.");
+    static constexpr const char* registerNames[] =
+    {
+        "Port A Output Latch",       // $00
+        "Port B Output Latch",       // $01
+        "Data Direction Register A", // $02
+        "Data Direction Register B", // $03
+        "Timer A Low Byte",          // $04
+        "Timer A High Byte",         // $05
+        "Timer B Low Byte",          // $06
+        "Timer B High Byte",         // $07
+        "TOD Tenths of Second",      // $08
+        "TOD Seconds",               // $09
+        "TOD Minutes",               // $0A
+        "TOD Hours / AM-PM",         // $0B
+        "Serial Data Register",      // $0C
+        "Interrupt Control Register",// $0D
+        "Control Register A",        // $0E
+        "Control Register B"         // $0F
+    };
+
+    static_assert(sizeof(registerNames) / sizeof(registerNames[0]) == 0x10, "Incorrect CIA register description count"
+    );
+
+    ImGui::Text("CIA Registers ($%04X-$%04X)", static_cast<unsigned>(cia.baseAddress), static_cast<unsigned>(cia.baseAddress + 0x0F));
+
+    ImGui::TextWrapped("Port values represent internal output latches. " "Register inspection does not acknowledge interrupts.");
+
+    ImGui::Separator();
+
+    constexpr ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable |
+        ImGuiTableFlags_ScrollX;
+
+    if (ImGui::BeginTable("CIARawRegisterTable", 5, flags))
+    {
+        ImGui::TableSetupColumn("Address", ImGuiTableColumnFlags_WidthFixed, 65.0f);
+        ImGui::TableSetupColumn("Hex", ImGuiTableColumnFlags_WidthFixed, 45.0f);
+        ImGui::TableSetupColumn("Decimal", ImGuiTableColumnFlags_WidthFixed, 65.0f);
+
+        ImGui::TableSetupColumn("Binary", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+        ImGui::TableSetupColumn("Description", ImGuiTableColumnFlags_WidthFixed, 220.0f);
+
+        ImGui::TableHeadersRow();
+
+        for (size_t i = 0; i < regs.size(); ++i)
+        {
+            const uint8_t value = regs[i];
+
+            char binary[9];
+
+            for (int bit = 0; bit < 8; ++bit)
+                binary[bit] = ((value >> (7 - bit)) & 1) ? '1' : '0';
+
+            binary[8] = '\0';
+
+            ImGui::TableNextRow();
+
+            // Register address
+            ImGui::TableSetColumnIndex(0);
+
+            ImGui::Text("$%04X", static_cast<unsigned>(cia.baseAddress + i));
+
+            // Hexadecimal value
+            ImGui::TableSetColumnIndex(1);
+
+            ImGui::Text("$%02X", static_cast<unsigned>(value));
+
+            // Decimal value
+            ImGui::TableSetColumnIndex(2);
+
+            ImGui::Text("%u", static_cast<unsigned>(value));
+
+            // Binary value
+            ImGui::TableSetColumnIndex(3);
+            ImGui::TextUnformatted(binary);
+
+            // Register description
+            ImGui::TableSetColumnIndex(4);
+            ImGui::TextUnformatted(registerNames[i]);
+        }
+
+        ImGui::EndTable();
+    }
+
+    ImGui::Separator();
+
+    // Additional internal registers
+    ImGui::TextUnformatted("Internal Register State");
+
+    ImGui::Text("Timer A Reload Latch: $%04X", static_cast<unsigned>(cia.timerALatch));
+    ImGui::Text("Timer B Reload Latch: $%04X", static_cast<unsigned>(cia.timerBLatch));
+    ImGui::Text("Interrupt Mask: $%02X", static_cast<unsigned>(cia.irqMask));
+    ImGui::Text("Interrupt Flags: $%02X", static_cast<unsigned>(cia.irqStatus));
+    ImGui::Text("Serial Shift Register: $%02X", static_cast<unsigned>(cia.shiftRegister));
+    ImGui::Text("Serial Shift Count: %u", static_cast<unsigned>(cia.shiftCount));
 }
 
 void EmulatorUI::drawCIA1Registers(const MediaViewState& v)
