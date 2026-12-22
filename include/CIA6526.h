@@ -11,6 +11,7 @@
 class CPU;
 class DataBusLatch;
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include "Common/BCD.h"
@@ -53,6 +54,33 @@ class CIA6526
         inline bool irqLineActive() const {  return (interruptStatus & 0x80) != 0; }
         inline CIAIRQSnapshot snapshotIRQs() const { return CIAIRQSnapshot{getIER()}; }
         inline void restoreIRQs(const CIAIRQSnapshot& snapshot) { setIERExact(snapshot.ier & 0x1F); }
+
+        struct CIARegisterDebugSnapshot
+        {
+            std::array<uint8_t, 0x10> registers{};
+
+            uint16_t timerALatch = 0;
+            uint16_t timerBLatch = 0;
+
+            uint8_t irqMask = 0;
+            uint8_t irqStatus = 0;
+            bool irqAsserted = false;
+
+            std::array<uint8_t, 4> todClock{};
+            std::array<uint8_t, 4> todAlarm{};
+
+            bool todStopped = false;
+            bool todLatched = false;
+            bool todAlarmSetMode = false;
+
+            bool cntLevel = false;
+            bool spLevel = false;
+
+            uint8_t shiftRegister = 0;
+            uint8_t shiftCount = 0;
+        };
+
+        CIARegisterDebugSnapshot getRegisterDebugSnapshot() const;
 
     protected:
         enum InterruptBit : uint8_t

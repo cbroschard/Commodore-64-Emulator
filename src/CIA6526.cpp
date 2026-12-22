@@ -1553,3 +1553,70 @@ void CIA6526::setIERExact(uint8_t mask)
 
     updateIRQLine();
 }
+
+CIA6526::CIARegisterDebugSnapshot CIA6526::getRegisterDebugSnapshot() const
+{
+    CIARegisterDebugSnapshot view;
+
+    // Port output latches
+    view.registers[0x00] = portA;
+    view.registers[0x01] = portB;
+
+    // Data direction registers
+    view.registers[0x02] = ddrA;
+    view.registers[0x03] = ddrB;
+
+    // Live timer counters
+    view.registers[0x04] = timerA & 0xFF;
+    view.registers[0x05] = (timerA >> 8) & 0xFF;
+
+    view.registers[0x06] = timerB & 0xFF;
+    view.registers[0x07] = (timerB >> 8) & 0xFF;
+
+    // TOD registers
+    const auto* tod = todLatched ? todLatch : todClock;
+
+    view.registers[0x08] = binaryToBCD(tod[0]);
+    view.registers[0x09] = binaryToBCD(tod[1]);
+    view.registers[0x0A] = binaryToBCD(tod[2]);
+    view.registers[0x0B] = encodeTODHour(tod[3]);
+
+    // Serial data register
+    view.registers[0x0C] = serialDataRegister;
+
+    // Interrupt control register
+    view.registers[0x0D] = interruptStatus & 0x9F;
+
+    // Control registers
+    view.registers[0x0E] = timerAControl & 0xEF;
+    view.registers[0x0F] = (timerBControl & 0x6F) | (todAlarmSetMode ? 0x80 : 0x00);
+
+    // Timer reload latches
+    view.timerALatch = (static_cast<uint16_t>(timerAHighByte) << 8) | timerALowByte;
+    view.timerBLatch = (static_cast<uint16_t>(timerBHighByte) << 8) | timerBLowByte;
+
+    // Interrupt state
+    view.irqMask = getIER();
+    view.irqStatus = getIFR();
+    view.irqAsserted = irqLineActive();
+
+    // Internal TOD state
+    for (int i = 0; i < 4; ++i)
+    {
+        view.todClock[i] = todClock[i];
+        view.todAlarm[i] = todAlarm[i];
+    }
+
+    view.todStopped = todStopped;
+    view.todLatched = todLatched;
+    view.todAlarmSetMode = todAlarmSetMode;
+
+    // Serial interface
+    view.cntLevel = cntLevel;
+    view.spLevel = spLevel;
+
+    view.shiftRegister = shiftReg;
+    view.shiftCount = shiftCount;
+
+    return view;
+}
