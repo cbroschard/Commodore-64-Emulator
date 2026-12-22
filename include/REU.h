@@ -66,6 +66,41 @@ class REU
         std::string pokeRAM(uint32_t address, uint8_t value);
         std::string selfTest();
 
+        struct REURegisterDebugSnapshot
+        {
+            bool enabled = false;
+
+            REUModel model = REUModel::None;
+            uint32_t ramSize = 0;
+
+            std::array<uint8_t, 0x0B> registers{};
+
+            // Live transfer registers
+            uint16_t c64Address = 0;
+            uint32_t reuAddress = 0;
+            uint16_t transferLength = 0;
+            uint32_t transferLengthBytes = 0;
+
+            // Shadow registers
+            uint16_t shadowC64Address = 0;
+            uint32_t shadowREUAddress = 0;
+            uint16_t shadowTransferLength = 0;
+
+            // DMA state
+            bool dmaInProgress = false;
+            bool dmaRequested = false;
+            bool ownsDMABus = false;
+
+            uint8_t dmaPhase = 0;
+            uint8_t transferType = 0;
+            uint32_t remaining = 0;
+
+            bool verifyFailed = false;
+            bool endOfBlock = false;
+        };
+
+        REURegisterDebugSnapshot getRegisterDebugSnapshot() const;
+
     private:
         // Non-owning pointers
         Bus* bus;

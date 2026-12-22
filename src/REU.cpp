@@ -1264,6 +1264,46 @@ std::string REU::selfTest()
     return out.str();
 }
 
+REU::REURegisterDebugSnapshot REU::getRegisterDebugSnapshot() const
+{
+    REURegisterDebugSnapshot view;
+
+    view.enabled = isEnabled();
+    view.model = model;
+    view.ramSize = static_cast<uint32_t>(ram.size());
+
+    // Hardware-visible registers without side effects
+    for (size_t i = 0; i < view.registers.size(); ++i)
+        view.registers[i] = peekIO(static_cast<uint16_t>(0xDF00 + i));
+
+    // Live registers
+    view.c64Address = regs.c64Address;
+    view.reuAddress = reuAddress();
+    view.transferLength = regs.transferLen;
+    view.transferLengthBytes = transferLengthBytes();
+
+    // Shadow registers
+    view.shadowC64Address = shadowRegs.c64Address;
+
+    view.shadowREUAddress = (static_cast<uint32_t>(shadowRegs.reuBank) << 16) | shadowRegs.reuAddressLo;
+
+    view.shadowTransferLength = shadowRegs.transferLen;
+
+    // Internal DMA state
+    view.dmaInProgress = isDMAInProgress();
+    view.dmaRequested = isDMARequested();
+    view.ownsDMABus = ownsDMABus();
+
+    view.dmaPhase = static_cast<uint8_t>(dmaState.phase);
+    view.transferType = dmaState.transferType;
+    view.remaining = dmaState.remaining;
+
+    view.verifyFailed = dmaState.verifyFailed;
+    view.endOfBlock = dmaState.endOfBlock;
+
+    return view;
+}
+
 const char* REU::transferTypeName(uint8_t command)
 {
     switch (command & CR_TRANSFER_MASK)
