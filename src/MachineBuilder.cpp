@@ -7,6 +7,7 @@
 // strictly prohibited without the prior written consent of the author.
 #include "Computer.h"
 #include "DebugManager.h"
+#include "6502/Disassembler.h"
 #include "MachineBuilder.h"
 #include "MachineRomConfig.h"
 #include "MachineComponents.h"
@@ -473,6 +474,76 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                                              pla.cpuPort = components.cpu6510Port->readPort();
                                                                              pla.effectivePort = components.cpu6510Port->getEffectivePort();
                                                                          }
+                                                                     }
+
+                                                                     // CPU disassembly
+                                                                     if (components.cpu && components.bus)
+                                                                     {
+                                                                         auto& disassembly = view.disassembly;
+
+                                                                         disassembly.currentPC = components.cpu->getPC();
+
+                                                                         uint16_t address = disassembly.currentPC;
+
+                                                                         constexpr size_t instructionCount = 20;
+
+                                                                         disassembly.lines.reserve(instructionCount);
+
+                                                                         for (size_t i = 0; i < instructionCount; ++i)
+                                                                         {
+                                                                             // Avoid inspecting mapped I/O until all device
+                                                                             // peek methods have been verified as non-destructive.
+                                                                             if (components.pla)
+                                                                             {
+                                                                                 bool ioMapped = false;
+
+                                                                                 // Conservatively check all three possible
+                                                                                 // instruction bytes before reading memory.
+                                                                                 for (uint16_t offset = 0; offset < 3; ++offset)
+                                                                                 {
+                                                                                     const auto access =
+                                                                                         components.pla->peekMemoryAccess(
+                                                                                             static_cast<uint16_t>(address + offset));
+
+                                                                                     if (access.bank == PLA::IO)
+                                                                                     {
+                                                                                         ioMapped = true;
+                                                                                         break;
+                                                                                     }
+                                                                                 }
+
+                                                                                 if (ioMapped)
+                                                                                     break;
+                                                                             }
+
+                                                                             const uint8_t opcode = components.bus->peek(address);
+                                                                             const auto& info = OPCODES[opcode];
+
+                                                                             EmulatorUI::DisassemblyLineView line;
+
+                                                                             line.address = address;
+                                                                             line.opcode = opcode;
+                                                                             line.length = info.length;
+
+                                                                             line.currentInstruction =
+                                                                                 components.cpu->isAtInstructionBoundary() &&
+                                                                                 address == disassembly.currentPC;
+
+                                                                             line.text = Disassembler::disassembleAt(address, *components.bus);
+
+                                                                             disassembly.lines.push_back(line);
+
+                                                                             // Advance to the next instruction
+                                                                             const uint16_t nextAddress = static_cast<uint16_t>(
+                                                                                     address + (info.length > 0 ? info.length : 1));
+
+                                                                             if (nextAddress <= address)
+                                                                                 break;
+
+                                                                             address = nextAddress;
+                                                                         }
+
+                                                                         disassembly.available = !disassembly.lines.empty();
                                                                      }
 
                                                                      return view;
