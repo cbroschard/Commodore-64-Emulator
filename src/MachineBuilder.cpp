@@ -326,11 +326,12 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                                   // Raw register values
                                                                   for (size_t i = 0; i < vic.registers.size(); ++i)
                                                                   {
-                                                                      vic.registers[i] = components.vic->peekRegister(
-                                                                            static_cast<uint16_t>(0xD000 + i));
+                                                                          vic.registers[i] = components.vic->peekRegister(
+                                                                              static_cast<uint16_t>(0xD000 + i));
                                                                   }
+                                                                }
 
-                                                                  // SID registers
+                                                                // SID registers
                                                                  if (components.sid)
                                                                  {
                                                                      const auto configs = components.sid->getSIDConfigs();
@@ -356,8 +357,9 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                                          sid.registers = chip->getRegisterDebugSnapshot();
 
                                                                          view.sids.push_back(sid);
-                                                                     }
+                                                                       }
 
+                                                                     }
                                                                      // Shared CIA snapshot helper
                                                                      const auto captureCIA =
                                                                         [](CIA6526* chip, uint8_t id, uint16_t baseAddress)
@@ -396,10 +398,46 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                                      // CIA 1 and CIA 2
                                                                      view.cia1 = captureCIA(components.cia1.get(), 1, 0xDC00);
                                                                      view.cia2 = captureCIA(components.cia2.get(), 2, 0xDD00);
-                                                                }                                                                                                                              }
 
-                                                              return view;
-                                                          });
+                                                                     // REU registers
+                                                                     if (components.reu)
+                                                                     {
+                                                                         auto& reu = view.reu;
+
+                                                                         const auto snapshot = components.reu->getRegisterDebugSnapshot();
+
+                                                                         reu.available = true;
+                                                                         reu.enabled = snapshot.enabled;
+                                                                         reu.model = snapshot.model;
+                                                                         reu.ramSize = snapshot.ramSize;
+                                                                         reu.registers = snapshot.registers;
+
+                                                                         // Live registers
+                                                                         reu.c64Address = snapshot.c64Address;
+                                                                         reu.reuAddress = snapshot.reuAddress;
+                                                                         reu.transferLength = snapshot.transferLength;
+                                                                         reu.transferLengthBytes = snapshot.transferLengthBytes;
+
+                                                                         // Shadow registers
+                                                                         reu.shadowC64Address = snapshot.shadowC64Address;
+                                                                         reu.shadowREUAddress = snapshot.shadowREUAddress;
+                                                                         reu.shadowTransferLength = snapshot.shadowTransferLength;
+
+                                                                         // DMA state
+                                                                         reu.dmaInProgress = snapshot.dmaInProgress;
+                                                                         reu.dmaRequested = snapshot.dmaRequested;
+                                                                         reu.ownsDMABus = snapshot.ownsDMABus;
+
+                                                                         reu.dmaPhase = snapshot.dmaPhase;
+                                                                         reu.transferType = snapshot.transferType;
+                                                                         reu.remaining = snapshot.remaining;
+
+                                                                         reu.verifyFailed = snapshot.verifyFailed;
+                                                                         reu.endOfBlock = snapshot.endOfBlock;
+                                                                     }
+
+                                                                     return view;
+                                                                     });
 
     components.stateMgr = std::make_unique<StateManager>(components, runtime);
 }
