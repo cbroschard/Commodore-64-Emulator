@@ -1064,9 +1064,97 @@ void EmulatorUI::drawCIATimers(const CIARegisterView& cia)
 
 void EmulatorUI::drawCIATOD(const CIARegisterView& cia)
 {
-    (void)cia;
+    const auto& regs = cia.registers;
 
-    ImGui::TextUnformatted("CIA TOD inspector not yet implemented.");
+    // Shared time rendering helper.
+    // Internal TOD values are stored in binary, not BCD.
+    const auto drawTime = [](const char* label, const std::array<uint8_t, 4>& time)
+    {
+        const unsigned hour24 = time[3];
+        const unsigned hour12 = (hour24 % 12 == 0) ? 12 : hour24 % 12;
+
+        ImGui::TextUnformatted(label);
+
+        ImGui::Text("%02u:%02u:%02u.%u %s",
+                    hour12,
+                    static_cast<unsigned>(time[2]),
+                    static_cast<unsigned>(time[1]),
+                    static_cast<unsigned>(time[0]),
+                    hour24 >= 12 ? "PM" : "AM");
+    };
+
+    ImGui::TextUnformatted("Time-of-Day Clock");
+
+    ImGui::Separator();
+
+    // Live clock
+    drawTime("Current Time", cia.todClock);
+
+    ImGui::TextColored(cia.todStopped ? ImVec4(1.0f, 0.4f, 0.4f, 1.0f) : ImVec4(0.4f, 1.0f, 0.4f, 1.0f), "Clock Status: %s",
+        cia.todStopped ? "Stopped" : "Running");
+
+    ImGui::Separator();
+
+    // Alarm configuration
+    drawTime("Alarm Time", cia.todAlarm);
+
+    const bool alarmEnabled = (cia.irqMask & 0x04) != 0;
+    const bool alarmPending = (cia.irqStatus & 0x04) != 0;
+
+    ImGui::Text("Alarm Interrupt Enabled: %s", alarmEnabled ? "Yes" : "No");
+    ImGui::TextColored(alarmPending ? ImVec4(1.0f, 0.4f, 0.4f, 1.0f) : ImVec4(0.6f, 0.6f, 0.6f, 1.0f), "Alarm Interrupt Pending: %s",
+        alarmPending ? "Yes" : "No");
+
+    ImGui::Separator();
+
+    // TOD configuration
+    ImGui::TextUnformatted("Clock Configuration");
+
+    ImGui::Text("TOD Input Frequency: %s", (regs[0x0E] & 0x80) ? "50 Hz" : "60 Hz");
+    ImGui::Text("TOD Write Target: %s", cia.todAlarmSetMode ? "Alarm" : "Clock");
+    ImGui::Text("TOD Read Latch: %s", cia.todLatched ? "Active" : "Inactive");
+
+    ImGui::Separator();
+
+    // Hardware-visible register values
+    ImGui::TextUnformatted("TOD Register Values (BCD)");
+
+    constexpr ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable;
+
+    if (ImGui::BeginTable("CIATODRegisters", 3, flags))
+    {
+        ImGui::TableSetupColumn("Address");
+        ImGui::TableSetupColumn("Register");
+        ImGui::TableSetupColumn("Value");
+
+        ImGui::TableHeadersRow();
+
+        static constexpr const char* names[] =
+        {
+            "Tenths of Second",
+            "Seconds",
+            "Minutes",
+            "Hours / AM-PM"
+        };
+
+        for (int i = 0; i < 4; ++i)
+        {
+            ImGui::TableNextRow();
+
+            ImGui::TableSetColumnIndex(0);
+
+            ImGui::Text("$%04X", static_cast<unsigned>(cia.baseAddress + 0x08 + i));
+
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextUnformatted(names[i]);
+
+            ImGui::TableSetColumnIndex(2);
+
+            ImGui::Text("$%02X", static_cast<unsigned>(regs[0x08 + i]));
+        }
+
+        ImGui::EndTable();
+    }
 }
 
 void EmulatorUI::drawCIARawRegisters(const CIARegisterView& cia)
