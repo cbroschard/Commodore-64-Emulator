@@ -327,6 +327,26 @@ class EmulatorUI
             std::array<const char*, 16> banks{};
         };
 
+        struct DisassemblyLineView
+        {
+            uint16_t address = 0;
+            uint8_t opcode = 0;
+            uint8_t length = 0;
+
+            std::string text;
+
+            bool currentInstruction = false;
+        };
+
+        struct DisassemblyView
+        {
+            bool available = false;
+
+            uint16_t currentPC = 0;
+
+            std::vector<DisassemblyLineView> lines;
+        };
+
         struct DebuggerViewState
         {
             CPURegisterView cpu;
@@ -339,6 +359,8 @@ class EmulatorUI
 
             REURegisterView reu;
             PLARegisterView pla;
+
+            DisassemblyView disassembly;
         };
 
         struct MediaViewState
