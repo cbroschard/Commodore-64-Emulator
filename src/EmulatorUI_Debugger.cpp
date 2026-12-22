@@ -541,7 +541,39 @@ void EmulatorUI::drawC64Color(uint8_t color)
 
 void EmulatorUI::drawSIDRegisters(const MediaViewState& v)
 {
+    const auto& sids = v.debugger.sids;
 
+    if (sids.empty())
+    {
+        ImGui::TextUnformatted("No SID chips available.");
+        return;
+    }
+
+    ImGui::Text("Installed SID Chips: %u", static_cast<unsigned>(sids.size()));
+
+    ImGui::Separator();
+
+    for (const auto& sid : sids)
+    {
+        ImGui::PushID(static_cast<int>(sid.id));
+
+        if (ImGui::CollapsingHeader(sid.sid8580 ? "MOS 8580" : "MOS 6581", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            ImGui::Text("SID ID: %u", static_cast<unsigned>(sid.id));
+            ImGui::Text("Base Address: $%04X", static_cast<unsigned>(sid.baseAddress));
+
+            ImGui::Text("Enabled: %s", sid.enabled ? "Yes" : "No");
+            ImGui::Text("Muted: %s", sid.muted ? "Yes" : "No");
+
+            ImGui::Text("Mixer Volume: %u%%", static_cast<unsigned>(sid.volume));
+            ImGui::Text("Panning: %d", static_cast<int>(sid.panning));
+            ImGui::Text("Master Volume: %u / 15", static_cast<unsigned>(sid.registers[0x18] & 0x0F));
+
+            ImGui::Separator();
+        }
+
+        ImGui::PopID();
+    }
 }
 
 void EmulatorUI::drawCIA1Registers(const MediaViewState& v)

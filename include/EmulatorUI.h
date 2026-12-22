@@ -170,6 +170,21 @@ class EmulatorUI
             bool instructionBoundary = false;
         };
 
+        struct SIDRegisterView
+        {
+            uint8_t id = 0;
+            uint16_t baseAddress = 0xD400;
+
+            bool sid8580 = false;
+            bool enabled = false;
+            bool muted = false;
+
+            uint8_t volume = 100;
+            int8_t panning = 0;
+
+            std::array<uint8_t, 0x20> registers{};
+        };
+
         struct VICRegisterView
         {
             bool available = false;
@@ -216,6 +231,8 @@ class EmulatorUI
         {
             CPURegisterView cpu;
             VICRegisterView vic;
+
+            std::vector<SIDRegisterView> sids;
         };
 
         struct MediaViewState
