@@ -297,6 +297,36 @@ class EmulatorUI
             bool endOfBlock = false;
         };
 
+        struct PLARegisterView
+        {
+            bool available = false;
+
+            // CPU port registers
+            bool cpuPortAvailable = false;
+
+            uint8_t cpuDDR = 0;
+            uint8_t cpuPort = 0;
+            uint8_t effectivePort = 0;
+
+            // PLA configuration
+            uint8_t memoryControl = 0;
+            uint8_t modeIndex = 0;
+
+            bool loram = false;
+            bool hiram = false;
+            bool charen = false;
+
+            // Cartridge signals
+            bool game = true;
+            bool exrom = true;
+
+            bool cartridgeAttached = false;
+            bool gameKillerOverride = false;
+
+            // CPU memory mapping
+            std::array<const char*, 16> banks{};
+        };
+
         struct DebuggerViewState
         {
             CPURegisterView cpu;
@@ -308,6 +338,7 @@ class EmulatorUI
             CIARegisterView cia2;
 
             REURegisterView reu;
+            PLARegisterView pla;
         };
 
         struct MediaViewState
@@ -586,8 +617,10 @@ class EmulatorUI
         void drawREUDMA(const REURegisterView& reu);
         void drawREURawRegisters(const REURegisterView& reu);
 
-        // PLA inspector
+        // PLA inspector tabs
         void drawPLARegisters(const MediaViewState& v);
+        void drawPLAOverview(const PLARegisterView& pla);
+        void drawPLAMemoryMap(const PLARegisterView& pla);
 };
 
 #endif // EMULATORUI_H

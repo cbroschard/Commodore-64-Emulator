@@ -6,6 +6,7 @@
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
 #include <cstdio>
+#include <cstring>
 #include "EmulatorUI.h"
 
 void EmulatorUI::drawDebugger(const MediaViewState& v)
@@ -1531,5 +1532,164 @@ void EmulatorUI::drawREUOverview(const REURegisterView& reu)
 
 void EmulatorUI::drawPLARegisters(const MediaViewState& v)
 {
+    const auto& pla = v.debugger.pla;
 
+    if (!pla.available)
+    {
+        ImGui::TextUnformatted("PLA state unavailable.");
+        return;
+    }
+
+    ImGui::TextUnformatted("Programmable Logic Array");
+
+    ImGui::Separator();
+
+    if (ImGui::BeginTabBar("PLAInspectorTabs"))
+    {
+        if (ImGui::BeginTabItem("Overview"))
+        {
+            drawPLAOverview(pla);
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Memory Map"))
+        {
+            drawPLAMemoryMap(pla);
+            ImGui::EndTabItem();
+        }
+
+        ImGui::EndTabBar();
+    }
+}
+
+void EmulatorUI::drawPLAOverview(const PLARegisterView& pla)
+{
+    // CPU port configuration
+    ImGui::TextUnformatted("6510 CPU Port");
+
+    if (pla.cpuPortAvailable)
+    {
+        ImGui::Text("Data Direction ($0000): $%02X", static_cast<unsigned>(pla.cpuDDR));
+        ImGui::Text("CPU Port ($0001): $%02X", static_cast<unsigned>(pla.cpuPort));
+        ImGui::Text("Effective Port: $%02X", static_cast<unsigned>(pla.effectivePort));
+    }
+    else
+        ImGui::TextUnformatted("CPU port unavailable.");
+
+    ImGui::Separator();
+
+    // PLA configuration
+    ImGui::TextUnformatted("Memory Control");
+
+    ImGui::Text("Memory Control Register: $%02X", static_cast<unsigned>(pla.memoryControl));
+    ImGui::Text("PLA Mode Index: %u / 31", static_cast<unsigned>(pla.modeIndex));
+
+    ImGui::Text("LORAM:  %d", pla.loram ? 1 : 0);
+    ImGui::Text("HIRAM:  %d", pla.hiram ? 1 : 0);
+    ImGui::Text("CHAREN: %d", pla.charen ? 1 : 0);
+
+    ImGui::Separator();
+
+    // Cartridge configuration
+    ImGui::TextUnformatted("Cartridge Configuration");
+
+    ImGui::Text("Cartridge Attached: %s", pla.cartridgeAttached ? "Yes" : "No");
+    ImGui::Text("GAME: %s", pla.game ? "High (Inactive)" : "Low (Asserted)");
+    ImGui::Text("EXROM: %s", pla.exrom ? "High (Inactive)" : "Low (Asserted)");
+
+    const char* cartridgeMode = "None";
+
+    if (pla.game && !pla.exrom)
+        cartridgeMode = "8 KB";
+    else if (!pla.game && !pla.exrom)
+        cartridgeMode = "16 KB";
+    else if (!pla.game && pla.exrom)
+        cartridgeMode = "Ultimax";
+
+    ImGui::Text("Cartridge Mapping Mode: %s", cartridgeMode);
+    ImGui::Text("Game Killer Override: %s", pla.gameKillerOverride ? "Active" : "Inactive");
+
+    ImGui::Separator();
+
+    // Memory visibility
+    ImGui::TextUnformatted("Memory Visibility");
+
+    ImGui::Text("$8000-$9FFF: %s", pla.banks[0x08]);
+    ImGui::Text("$A000-$BFFF: %s", pla.banks[0x0A]);
+    ImGui::Text("$C000-$CFFF: %s", pla.banks[0x0C]);
+    ImGui::Text("$D000-$DFFF: %s", pla.banks[0x0D]);
+    ImGui::Text("$E000-$FFFF: %s", pla.banks[0x0E]);
+}
+
+void EmulatorUI::drawPLAMemoryMap(const PLARegisterView& pla)
+{
+    ImGui::TextUnformatted("CPU Memory Map");
+
+    ImGui::TextWrapped("Current PLA bank selection for each 4 KB region.");
+
+    ImGui::Separator();
+
+    constexpr ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable;
+
+    if (ImGui::BeginTable("PLAMemoryMap", 4, flags))
+    {
+        ImGui::TableSetupColumn("Start");
+        ImGui::TableSetupColumn("End");
+        ImGui::TableSetupColumn("Size");
+        ImGui::TableSetupColumn("Mapped Bank");
+
+        ImGui::TableHeadersRow();
+
+        for (size_t i = 0; i < pla.banks.size(); ++i)
+        {
+            const uint16_t start = static_cast<uint16_t>(i << 12);
+            const uint16_t end = static_cast<uint16_t>(start | 0x0FFF);
+
+            const char* bank = pla.banks[i] ? pla.banks[i] : "Unknown";
+
+            ImVec4 color = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+
+            // RAM - Green
+            if (std::strcmp(bank, "RAM") == 0)
+                color = ImVec4(0.4f, 1.0f, 0.4f, 1.0f);
+
+            // I/O - Yellow
+            else if (std::strcmp(bank, "I/O") == 0)
+                color = ImVec4(1.0f, 0.8f, 0.3f, 1.0f);
+
+            // Unmapped - Red
+            else if (std::strcmp(bank, "Unmapped") == 0)
+                color = ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
+
+            // Cartridge - Purple
+            else if (std::strncmp(bank, "Cartridge", 9) == 0)
+                color = ImVec4(0.8f, 0.5f, 1.0f, 1.0f);
+
+            // ROM - Blue
+            else if (std::strstr(bank, "ROM"))
+                color = ImVec4(0.4f, 0.7f, 1.0f, 1.0f);
+
+            ImGui::TableNextRow();
+
+            ImGui::TableSetColumnIndex(0);
+            ImGui::Text("$%04X", static_cast<unsigned>(start));
+
+            ImGui::TableSetColumnIndex(1);
+            ImGui::Text("$%04X", static_cast<unsigned>(end));
+
+            ImGui::TableSetColumnIndex(2);
+            ImGui::TextUnformatted("4 KB");
+
+            ImGui::TableSetColumnIndex(3);
+            ImGui::TextColored(color, "%s", bank);
+        }
+
+        ImGui::EndTable();
+    }
+
+    ImGui::Separator();
+
+    ImGui::TextWrapped("This map shows PLA bank selection, not individual " "device registers or write destinations beneath ROM.");
+
+    ImGui::TextWrapped("$0000 and $0001 are handled separately " "by the 6510 CPU port.");
 }
