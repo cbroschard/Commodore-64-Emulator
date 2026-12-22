@@ -720,16 +720,166 @@ void EmulatorUI::drawSIDVoices(const SIDRegisterView& sid)
 
 void EmulatorUI::drawSIDFilter(const SIDRegisterView& sid)
 {
-    (void)sid;
+    const auto& regs = sid.registers;
 
-    ImGui::TextUnformatted("SID filter inspector not yet implemented.");
+    // Decode filter registers
+    const uint16_t cutoff = static_cast<uint16_t>(regs[0x15] & 0x07) | (static_cast<uint16_t>(regs[0x16]) << 3);
+
+    const uint8_t resonance = (regs[0x17] >> 4) & 0x0F;
+    const uint8_t routing = regs[0x17] & 0x0F;
+
+    const uint8_t mode = regs[0x18];
+    const uint8_t volume = mode & 0x0F;
+
+    ImGui::TextUnformatted("SID Filter Configuration");
+
+    ImGui::Separator();
+
+    // Filter parameters
+    ImGui::TextUnformatted("Filter Parameters");
+
+    ImGui::Text("Cutoff: $%03X (%u / 2047)", static_cast<unsigned>(cutoff), static_cast<unsigned>(cutoff));
+
+    ImGui::ProgressBar(cutoff / 2047.0f, ImVec2(-1.0f, 0.0f));
+
+    ImGui::Text("Resonance: %u / 15", static_cast<unsigned>(resonance));
+    ImGui::ProgressBar(resonance / 15.0f, ImVec2(-1.0f, 0.0f));
+
+    ImGui::Separator();
+
+    // Filter routing
+    ImGui::TextUnformatted("Filter Routing");
+
+    ImGui::Text("Voice 1: %s", (routing & 0x01) ? "Filtered" : "Direct");
+    ImGui::Text("Voice 2: %s", (routing & 0x02) ? "Filtered" : "Direct");
+    ImGui::Text("Voice 3: %s", (routing & 0x04) ? "Filtered" : "Direct");
+    ImGui::Text("External Input: %s", (routing & 0x08) ? "Filtered" : "Direct");
+
+    ImGui::Separator();
+
+    // Filter modes
+    ImGui::TextUnformatted("Filter Modes");
+
+    ImGui::Text("Low Pass: %s", (mode & 0x10) ? "On" : "Off");
+    ImGui::Text("Band Pass: %s", (mode & 0x20) ? "On" : "Off");
+    ImGui::Text("High Pass: %s", (mode & 0x40) ? "On" : "Off");
+    ImGui::Text("Voice 3 Direct Output Disabled: %s", (mode & 0x80) ? "Yes" : "No");
+
+    ImGui::Separator();
+
+    // Master volume
+    ImGui::TextUnformatted("Master Volume");
+
+    ImGui::Text("Volume: %u / 15", static_cast<unsigned>(volume));
+
+    ImGui::ProgressBar(volume / 15.0f, ImVec2(-1.0f, 0.0f));
 }
 
 void EmulatorUI::drawSIDRawRegisters(const SIDRegisterView& sid)
 {
-    (void)sid;
+    const auto& regs = sid.registers;
 
-    ImGui::TextUnformatted("SID raw register inspector not yet implemented.");
+    static constexpr const char* registerNames[] =
+    {
+        "Voice 1 Frequency Low",      // $00
+        "Voice 1 Frequency High",     // $01
+        "Voice 1 Pulse Width Low",    // $02
+        "Voice 1 Pulse Width High",   // $03
+        "Voice 1 Control",            // $04
+        "Voice 1 Attack / Decay",     // $05
+        "Voice 1 Sustain / Release",  // $06
+
+        "Voice 2 Frequency Low",      // $07
+        "Voice 2 Frequency High",     // $08
+        "Voice 2 Pulse Width Low",    // $09
+        "Voice 2 Pulse Width High",   // $0A
+        "Voice 2 Control",            // $0B
+        "Voice 2 Attack / Decay",     // $0C
+        "Voice 2 Sustain / Release",  // $0D
+
+        "Voice 3 Frequency Low",      // $0E
+        "Voice 3 Frequency High",     // $0F
+        "Voice 3 Pulse Width Low",    // $10
+        "Voice 3 Pulse Width High",   // $11
+        "Voice 3 Control",            // $12
+        "Voice 3 Attack / Decay",     // $13
+        "Voice 3 Sustain / Release",  // $14
+
+        "Filter Cutoff Low",          // $15
+        "Filter Cutoff High",         // $16
+        "Filter Resonance / Routing", // $17
+        "Filter Mode / Volume",       // $18
+
+        "Potentiometer X",            // $19
+        "Potentiometer Y",            // $1A
+        "Voice 3 Oscillator Output",  // $1B
+        "Voice 3 Envelope Output"     // $1C
+    };
+
+    static_assert(sizeof(registerNames) / sizeof(registerNames[0]) == 0x1D, "Incorrect SID register description count"
+    );
+
+    ImGui::Text("SID Registers ($%04X-$%04X)", static_cast<unsigned>(sid.baseAddress), static_cast<unsigned>(sid.baseAddress + 0x1C));
+
+    ImGui::TextUnformatted("Write-only registers display internal stored values.");
+
+    ImGui::Separator();
+
+    constexpr ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable |
+        ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollX;
+
+    if (ImGui::BeginTable("SIDRawRegisterTable", 6, flags, ImVec2(0.0f, 0.0f)))
+    {
+        ImGui::TableSetupColumn("Address", ImGuiTableColumnFlags_WidthFixed, 65.0f);
+        ImGui::TableSetupColumn("Hex", ImGuiTableColumnFlags_WidthFixed, 45.0f);
+        ImGui::TableSetupColumn("Decimal", ImGuiTableColumnFlags_WidthFixed, 65.0f);
+        ImGui::TableSetupColumn("Binary", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+        ImGui::TableSetupColumn("Access", ImGuiTableColumnFlags_WidthFixed, 75.0f);
+        ImGui::TableSetupColumn("Description", ImGuiTableColumnFlags_WidthFixed, 220.0f);
+
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableHeadersRow();
+
+        for (size_t i = 0; i < 0x1D; ++i)
+        {
+            const uint8_t value = regs[i];
+
+            char binary[9];
+
+            for (int bit = 0; bit < 8; ++bit)
+                binary[bit] = ((value >> (7 - bit)) & 1) ? '1' : '0';
+
+            binary[8] = '\0';
+
+            ImGui::TableNextRow();
+
+            // Register address
+            ImGui::TableSetColumnIndex(0);
+            ImGui::Text("$%04X", static_cast<unsigned>(sid.baseAddress + i));
+
+            // Hexadecimal value
+            ImGui::TableSetColumnIndex(1);
+            ImGui::Text("$%02X", static_cast<unsigned>(value));
+
+            // Decimal value
+            ImGui::TableSetColumnIndex(2);
+            ImGui::Text("%u", static_cast<unsigned>(value));
+
+            // Binary value
+            ImGui::TableSetColumnIndex(3);
+            ImGui::TextUnformatted(binary);
+
+            // Hardware access type
+            ImGui::TableSetColumnIndex(4);
+            ImGui::TextUnformatted(i < 0x19 ? "Write Only" : "Read Only");
+
+            // Register description
+            ImGui::TableSetColumnIndex(5);
+            ImGui::TextUnformatted(registerNames[i]);
+        }
+
+        ImGui::EndTable();
+    }
 }
 
 void EmulatorUI::drawCIA1Registers(const MediaViewState& v)
