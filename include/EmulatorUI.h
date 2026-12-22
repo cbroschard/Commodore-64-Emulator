@@ -608,6 +608,7 @@ class EmulatorUI
         // Graphical Debugger
         void drawDebugger(const MediaViewState& v);
         void drawCPURegisters(const MediaViewState& v);
+        void drawDisassembly(const MediaViewState& v);
         void drawHardwareRegisters(const MediaViewState& v);
 
         // VIC-II inspector tabs

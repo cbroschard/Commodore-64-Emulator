@@ -47,6 +47,12 @@ void EmulatorUI::drawDebugger(const MediaViewState& v)
                 ImGui::EndTabItem();
             }
 
+            if (ImGui::BeginTabItem("Disassembly"))
+            {
+                drawDisassembly(v);
+                ImGui::EndTabItem();
+            }
+
             if (ImGui::BeginTabItem("Hardware"))
             {
                 drawHardwareRegisters(v);
@@ -99,6 +105,75 @@ void EmulatorUI::drawCPURegisters(const MediaViewState& v)
 
         ImGui::Text("Total Cycles: %u", static_cast<unsigned>(cpu.totalCycles));
         ImGui::Text("Instruction Boundary: %s", cpu.instructionBoundary ? "Yes" : "No");
+    }
+}
+
+void EmulatorUI::drawDisassembly(const MediaViewState& v)
+{
+    const auto& disassembly = v.debugger.disassembly;
+
+    ImGui::TextUnformatted("MOS 6510 Disassembly");
+
+    ImGui::Separator();
+
+    if (!v.debugger.cpu.available)
+    {
+        ImGui::TextUnformatted("CPU state unavailable.");
+        return;
+    }
+
+    ImGui::Text("Program Counter: $%04X", static_cast<unsigned>(disassembly.currentPC));
+
+    ImGui::Text("Instruction Boundary: %s", v.debugger.cpu.instructionBoundary ? "Yes" : "No");
+
+    if (!v.debugger.cpu.instructionBoundary)
+    {
+        ImGui::TextWrapped("CPU is between instruction boundaries. " "The displayed instructions may not be aligned.");
+    }
+
+    ImGui::Separator();
+
+    if (!disassembly.available)
+    {
+        ImGui::TextWrapped("Disassembly unavailable for the current memory region.");
+        return;
+    }
+
+    constexpr ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY |
+        ImGuiTableFlags_ScrollX;
+
+    if (ImGui::BeginTable("CPUDisassemblyTable", 2, flags, ImVec2(0.0f, 0.0f)))
+    {
+        ImGui::TableSetupColumn("PC", ImGuiTableColumnFlags_WidthFixed, 30.0f);
+        ImGui::TableSetupColumn("Disassembly", ImGuiTableColumnFlags_WidthStretch);
+
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableHeadersRow();
+
+        for (const auto& line : disassembly.lines)
+        {
+            ImGui::TableNextRow();
+
+            // Highlight the next instruction
+            if (line.currentInstruction)
+                ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, IM_COL32(40, 100, 50, 150));
+
+            // Program counter indicator
+            ImGui::TableSetColumnIndex(0);
+
+            if (line.currentInstruction)
+                ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.4f, 1.0f), ">");
+
+            // Disassembled instruction
+            ImGui::TableSetColumnIndex(1);
+
+            if (line.currentInstruction)
+                ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.4f, 1.0f), "%s", line.text.c_str());
+            else
+                ImGui::TextUnformatted(line.text.c_str());
+        }
+
+        ImGui::EndTable();
     }
 }
 
