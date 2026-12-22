@@ -13,6 +13,7 @@
 #include "MachineRunTimeState.h"
 #include "MonitorController.h"
 #include "ResetController.h"
+#include "SID/SID.h"
 #include "SID/SIDManager.h"
 #include "StateManager.h"
 #include "UIBridge.h"
@@ -328,7 +329,35 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                                       vic.registers[i] = components.vic->peekRegister(
                                                                             static_cast<uint16_t>(0xD000 + i));
                                                                   }
-                                                              }
+
+                                                                  // SID registers
+                                                                 if (components.sid)
+                                                                 {
+                                                                     const auto configs = components.sid->getSIDConfigs();
+
+                                                                     view.sids.reserve(configs.size());
+
+                                                                     for (const auto& config : configs)
+                                                                     {
+                                                                         const auto* chip = components.sid->getSID(config.id);
+
+                                                                         if (!chip)
+                                                                             continue;
+
+                                                                         EmulatorUI::SIDRegisterView sid;
+
+                                                                         sid.id = config.id;
+                                                                         sid.baseAddress = config.baseAddress;
+                                                                         sid.sid8580 = (config.model == SIDModel::MOS8580);
+                                                                         sid.enabled = config.enabled;
+                                                                         sid.muted = config.muted;
+                                                                         sid.volume = config.volume;
+                                                                         sid.panning = config.panning;
+                                                                         sid.registers = chip->getRegisterDebugSnapshot();
+
+                                                                         view.sids.push_back(sid);
+                                                                     }
+                                                                }                                                                                                                              }
 
                                                               return view;
                                                           });
