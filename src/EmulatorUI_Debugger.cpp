@@ -972,9 +972,94 @@ void EmulatorUI::drawCIAOverview(const CIARegisterView& cia)
 
 void EmulatorUI::drawCIATimers(const CIARegisterView& cia)
 {
-    (void)cia;
+    const auto& regs = cia.registers;
 
-    ImGui::TextUnformatted("CIA timer inspector not yet implemented.");
+    const uint16_t timerA = static_cast<uint16_t>(regs[0x04]) | (static_cast<uint16_t>(regs[0x05]) << 8);
+    const uint16_t timerB = static_cast<uint16_t>(regs[0x06]) | (static_cast<uint16_t>(regs[0x07]) << 8);
+
+    const uint8_t cra = regs[0x0E];
+    const uint8_t crb = regs[0x0F];
+
+    static constexpr const char* timerBClockSources[] =
+    {
+        "System Clock (PHI2)",
+        "CNT Rising Edge",
+        "Timer A Underflow",
+        "Timer A Underflow while CNT High"
+    };
+
+    ImGui::TextUnformatted("CIA Timer Configuration");
+
+    ImGui::Separator();
+
+    // Display both timers using shared rendering logic
+    for (int i = 0; i < 2; ++i)
+    {
+        ImGui::PushID(i);
+
+        const bool isTimerA = (i == 0);
+
+        const uint16_t counter = isTimerA ? timerA : timerB;
+        const uint16_t latch = isTimerA ? cia.timerALatch : cia.timerBLatch;
+        const uint8_t control = isTimerA ? cra : crb;
+        const uint8_t irqBit = isTimerA ? 0x01 : 0x02;
+
+        const bool running = (control & 0x01) != 0;
+        const bool portOutput = (control & 0x02) != 0;
+        const bool toggleMode = (control & 0x04) != 0;
+        const bool oneShot = (control & 0x08) != 0;
+
+        if (ImGui::CollapsingHeader(isTimerA ? "Timer A" : "Timer B", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            ImGui::TextColored(running ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(0.6f, 0.6f, 0.6f, 1.0f), "Status: %s",
+                running ? "Running" : "Stopped");
+
+            ImGui::Separator();
+
+            // Timer values
+            ImGui::Text("Counter: $%04X (%u)", static_cast<unsigned>(counter), static_cast<unsigned>(counter));
+            ImGui::Text("Reload Latch: $%04X (%u)", static_cast<unsigned>(latch), static_cast<unsigned>(latch));
+
+            // Remaining counter relative to full 16-bit range
+            ImGui::ProgressBar(counter / 65535.0f, ImVec2(-1.0f, 0.0f), "16-bit Counter");
+
+            ImGui::Separator();
+
+            // Timer operating mode
+            ImGui::Text("Control Register: $%02X", static_cast<unsigned>(control));
+            ImGui::Text("Operating Mode: %s", oneShot ? "One-Shot" : "Continuous");
+
+            // Timer clock source
+            if (isTimerA)
+                ImGui::Text("Clock Source: %s", (control & 0x20) ? "CNT Rising Edge" : "System Clock (PHI2)");
+            else
+            {
+                const uint8_t source = (control >> 5) & 0x03;
+                ImGui::Text("Clock Source: %s", timerBClockSources[source]);
+            }
+
+            ImGui::Separator();
+
+            // Timer port output configuration
+            ImGui::Text("%s Output: %s", isTimerA ? "PB6" : "PB7", portOutput ? "Enabled" : "Disabled");
+            ImGui::Text("Output Mode: %s", toggleMode ? "Toggle" : "Pulse");
+
+            ImGui::Separator();
+
+            // Interrupt information
+            const bool pending = (cia.irqStatus & irqBit) != 0;
+            const bool enabled = (cia.irqMask & irqBit) != 0;
+
+            ImGui::Text("Interrupt Enabled: %s", enabled ? "Yes" : "No");
+
+            ImGui::TextColored(pending ? ImVec4(1.0f, 0.4f, 0.4f, 1.0f) : ImVec4(0.6f, 0.6f, 0.6f, 1.0f), "Interrupt Pending: %s",
+                pending ? "Yes" : "No");
+
+            ImGui::Spacing();
+        }
+
+        ImGui::PopID();
+    }
 }
 
 void EmulatorUI::drawCIATOD(const CIARegisterView& cia)
