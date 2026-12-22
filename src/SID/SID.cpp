@@ -1046,6 +1046,41 @@ double SID::handleAudioUnderrun()
     return underrunOutputSample;
 }
 
+std::array<uint8_t, 0x20> SID::getRegisterDebugSnapshot() const
+{
+    std::array<uint8_t, 0x20> registers{};
+
+    const auto copyVoice = [&registers](const voiceRegisters& voice, size_t offset)
+    {
+        registers[offset + 0] = voice.frequencyLow;
+        registers[offset + 1] = voice.frequencyHigh;
+        registers[offset + 2] = voice.pulseWidthLow;
+        registers[offset + 3] = voice.pulseWidthHigh;
+        registers[offset + 4] = voice.control;
+        registers[offset + 5] = voice.attackDecay;
+        registers[offset + 6] = voice.sustainRelease;
+    };
+
+    // Voice registers
+    copyVoice(sidRegisters.voice1, 0x00);
+    copyVoice(sidRegisters.voice2, 0x07);
+    copyVoice(sidRegisters.voice3, 0x0E);
+
+    // Filter registers
+    registers[0x15] = sidRegisters.filter.cutoffLow;
+    registers[0x16] = sidRegisters.filter.cutoffHigh;
+    registers[0x17] = sidRegisters.filter.resonanceControl;
+    registers[0x18] = sidRegisters.filter.volume;
+
+    // Readable registers
+    registers[0x19] = readPotX();
+    registers[0x1A] = readPotY();
+    registers[0x1B] = voice3.getOscillator().readOutput8();
+    registers[0x1C] = voice3.getEnvelope().readOutput8();
+
+    return registers;
+}
+
 std::string SID::dumpRegisters(const std::string& group) const
 {
     std::stringstream out;

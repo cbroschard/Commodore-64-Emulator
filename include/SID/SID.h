@@ -87,8 +87,9 @@ class SID
         inline SIDModel getSIDModel() const { return sidModel_; }
 
         // ML Monitor access
-        std::string dumpRegisters(const std::string& group) const;
         inline int getAudioBufferedSamples() const { return static_cast<int>(audioBuf.size()); }
+        std::array<uint8_t, 0x20> getRegisterDebugSnapshot() const;
+        std::string dumpRegisters(const std::string& group) const;
         std::string dumpAudioStats() const;
         std::string dumpCutoffTable() const;
         void resetAudioStats();
