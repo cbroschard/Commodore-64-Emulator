@@ -436,6 +436,45 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                                          reu.endOfBlock = snapshot.endOfBlock;
                                                                      }
 
+                                                                     // PLA memory mapping
+                                                                     if (components.pla)
+                                                                     {
+                                                                         auto& pla = view.pla;
+
+                                                                         const auto snapshot = components.pla->getRegisterDebugSnapshot();
+
+                                                                         pla.available = true;
+
+                                                                         // Memory configuration
+                                                                         pla.memoryControl = snapshot.memoryControl;
+                                                                         pla.modeIndex = snapshot.modeIndex;
+
+                                                                         // Memory banking signals
+                                                                         pla.loram = snapshot.loram;
+                                                                         pla.hiram = snapshot.hiram;
+                                                                         pla.charen = snapshot.charen;
+
+                                                                         // Cartridge signals
+                                                                         pla.game = snapshot.game;
+                                                                         pla.exrom = snapshot.exrom;
+
+                                                                         pla.cartridgeAttached = snapshot.cartridgeAttached;
+                                                                         pla.gameKillerOverride = snapshot.gameKillerOverride;
+
+                                                                         // Memory mapping
+                                                                         pla.banks = snapshot.banks;
+
+                                                                         // 6510 CPU port registers
+                                                                         if (components.cpu6510Port)
+                                                                         {
+                                                                             pla.cpuPortAvailable = true;
+
+                                                                             pla.cpuDDR = components.cpu6510Port->readDDR();
+                                                                             pla.cpuPort = components.cpu6510Port->readPort();
+                                                                             pla.effectivePort = components.cpu6510Port->getEffectivePort();
+                                                                         }
+                                                                     }
+
                                                                      return view;
                                                                      });
 
