@@ -489,8 +489,14 @@ class EmulatorUI
         void drawVICSprites(const MediaViewState& v);
         void drawC64Color(uint8_t color);
 
-        // Hardware inspectors
+        // SID inspector tabs
         void drawSIDRegisters(const MediaViewState& v);
+        void drawSIDOverview(const SIDRegisterView& sid);
+        void drawSIDVoices(const SIDRegisterView& sid);
+        void drawSIDFilter(const SIDRegisterView& sid);
+        void drawSIDRawRegisters(const SIDRegisterView& sid);
+
+        // Hardware inspectors
         void drawCIA1Registers(const MediaViewState& v);
         void drawCIA2Registers(const MediaViewState& v);
         void drawREURegisters(const MediaViewState& v);

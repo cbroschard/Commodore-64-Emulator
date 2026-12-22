@@ -5,6 +5,7 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <cstdio>
 #include "EmulatorUI.h"
 
 void EmulatorUI::drawDebugger(const MediaViewState& v)
@@ -553,27 +554,182 @@ void EmulatorUI::drawSIDRegisters(const MediaViewState& v)
 
     ImGui::Separator();
 
-    for (const auto& sid : sids)
+    if (ImGui::BeginTabBar("SIDChipTabs"))
     {
-        ImGui::PushID(static_cast<int>(sid.id));
-
-        if (ImGui::CollapsingHeader(sid.sid8580 ? "MOS 8580" : "MOS 6581", ImGuiTreeNodeFlags_DefaultOpen))
+        for (const auto& sid : sids)
         {
-            ImGui::Text("SID ID: %u", static_cast<unsigned>(sid.id));
-            ImGui::Text("Base Address: $%04X", static_cast<unsigned>(sid.baseAddress));
+            char label[64];
 
-            ImGui::Text("Enabled: %s", sid.enabled ? "Yes" : "No");
-            ImGui::Text("Muted: %s", sid.muted ? "Yes" : "No");
+            std::snprintf(label, sizeof(label), "SID %u ($%04X)###SID%u", static_cast<unsigned>(sid.id),
+                           static_cast<unsigned>(sid.baseAddress), static_cast<unsigned>(sid.id));
 
-            ImGui::Text("Mixer Volume: %u%%", static_cast<unsigned>(sid.volume));
-            ImGui::Text("Panning: %d", static_cast<int>(sid.panning));
-            ImGui::Text("Master Volume: %u / 15", static_cast<unsigned>(sid.registers[0x18] & 0x0F));
+            if (ImGui::BeginTabItem(label))
+            {
+                ImGui::PushID(static_cast<int>(sid.id));
+
+                if (ImGui::BeginTabBar("SIDInspectorTabs"))
+                {
+                    if (ImGui::BeginTabItem("Overview"))
+                    {
+                        drawSIDOverview(sid);
+                        ImGui::EndTabItem();
+                    }
+
+                    if (ImGui::BeginTabItem("Voices"))
+                    {
+                        drawSIDVoices(sid);
+                        ImGui::EndTabItem();
+                    }
+
+                    if (ImGui::BeginTabItem("Filter"))
+                    {
+                        drawSIDFilter(sid);
+                        ImGui::EndTabItem();
+                    }
+
+                    if (ImGui::BeginTabItem("Raw Registers"))
+                    {
+                        drawSIDRawRegisters(sid);
+                        ImGui::EndTabItem();
+                    }
+
+                    ImGui::EndTabBar();
+                }
+
+                ImGui::PopID();
+
+                ImGui::EndTabItem();
+            }
+        }
+
+        ImGui::EndTabBar();
+    }
+}
+
+void EmulatorUI::drawSIDOverview(const SIDRegisterView& sid)
+{
+    ImGui::TextUnformatted("SID Configuration");
+
+    ImGui::Separator();
+
+    ImGui::Text("Model: MOS %s", sid.sid8580 ? "8580" : "6581");
+
+    ImGui::Text("SID ID: %u", static_cast<unsigned>(sid.id));
+    ImGui::Text("Base Address: $%04X", static_cast<unsigned>(sid.baseAddress));
+
+    ImGui::Text("Enabled: %s", sid.enabled ? "Yes" : "No");
+    ImGui::Text("Muted: %s", sid.muted ? "Yes" : "No");
+
+    ImGui::Separator();
+
+    ImGui::TextUnformatted("Audio Configuration");
+
+    ImGui::Text("Mixer Volume: %u%%", static_cast<unsigned>(sid.volume));
+    ImGui::Text("Panning: %d", static_cast<int>(sid.panning));
+    ImGui::Text("Master Volume: %u / 15", static_cast<unsigned>(sid.registers[0x18] & 0x0F));
+
+    ImGui::Separator();
+
+    ImGui::TextUnformatted("Readable Registers");
+
+    ImGui::Text("POT X: $%02X", static_cast<unsigned>(sid.registers[0x19]));
+    ImGui::Text("POT Y: $%02X", static_cast<unsigned>(sid.registers[0x1A]));
+    ImGui::Text("OSC 3: $%02X", static_cast<unsigned>(sid.registers[0x1B]));
+    ImGui::Text("ENV 3: $%02X", static_cast<unsigned>(sid.registers[0x1C]));
+}
+
+void EmulatorUI::drawSIDVoices(const SIDRegisterView& sid)
+{
+    const auto& regs = sid.registers;
+
+    ImGui::TextUnformatted("SID Voice Configuration");
+
+    ImGui::Separator();
+
+    for (int i = 0; i < 3; ++i)
+    {
+        ImGui::PushID(i);
+
+        char label[32];
+
+        std::snprintf(label, sizeof(label), "Voice %d", i + 1);
+
+        if (ImGui::CollapsingHeader(label, ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            const size_t offset = i * 7;
+
+            const uint16_t frequency = static_cast<uint16_t>(regs[offset]) |(static_cast<uint16_t>(regs[offset + 1]) << 8);
+            const uint16_t pulseWidth = static_cast<uint16_t>(regs[offset + 2]) | (static_cast<uint16_t>(regs[offset + 3] & 0x0F) << 8);
+
+            const uint8_t control = regs[offset + 4];
+
+            const uint8_t attackDecay = regs[offset + 5];
+            const uint8_t sustainRelease = regs[offset + 6];
+
+            const uint8_t attack = (attackDecay >> 4) & 0x0F;
+            const uint8_t decay = attackDecay & 0x0F;
+
+            const uint8_t sustain = (sustainRelease >> 4) & 0x0F;
+            const uint8_t release = sustainRelease & 0x0F;
+
+            // Oscillator configuration
+            ImGui::TextUnformatted("Oscillator");
+
+            ImGui::Text("Frequency Register: $%04X (%u)", static_cast<unsigned>(frequency), static_cast<unsigned>(frequency));
+
+            ImGui::Text("Pulse Width: $%03X (%u)", static_cast<unsigned>(pulseWidth), static_cast<unsigned>(pulseWidth));
+
+            ImGui::Text("Pulse Duty Cycle: %.1f%%", (pulseWidth / 4096.0) * 100.0);
 
             ImGui::Separator();
+
+            // Waveform selection
+            ImGui::TextUnformatted("Waveforms");
+
+            ImGui::Text("Triangle: %s", (control & 0x10) ? "On" : "Off");
+            ImGui::Text("Sawtooth: %s", (control & 0x20) ? "On" : "Off");
+            ImGui::Text("Pulse: %s", (control & 0x40) ? "On" : "Off");
+            ImGui::Text("Noise: %s", (control & 0x80) ? "On" : "Off");
+
+            ImGui::Separator();
+
+            // Control register flags
+            ImGui::TextUnformatted("Control Flags");
+
+            ImGui::Text("Gate: %s", (control & 0x01) ? "On" : "Off");
+            ImGui::Text("Sync: %s", (control & 0x02) ? "On" : "Off");
+            ImGui::Text("Ring Modulation: %s", (control & 0x04) ? "On" : "Off");
+            ImGui::Text("Test: %s", (control & 0x08) ? "On" : "Off");
+
+            ImGui::Separator();
+
+            // Envelope configuration
+            ImGui::TextUnformatted("ADSR Envelope");
+
+            ImGui::Text("Attack:  %u", static_cast<unsigned>(attack));
+            ImGui::Text("Decay:   %u", static_cast<unsigned>(decay));
+            ImGui::Text("Sustain: %u", static_cast<unsigned>(sustain));
+            ImGui::Text("Release: %u", static_cast<unsigned>(release));
+
+            ImGui::Spacing();
         }
 
         ImGui::PopID();
     }
+}
+
+void EmulatorUI::drawSIDFilter(const SIDRegisterView& sid)
+{
+    (void)sid;
+
+    ImGui::TextUnformatted("SID filter inspector not yet implemented.");
+}
+
+void EmulatorUI::drawSIDRawRegisters(const SIDRegisterView& sid)
+{
+    (void)sid;
+
+    ImGui::TextUnformatted("SID raw register inspector not yet implemented.");
 }
 
 void EmulatorUI::drawCIA1Registers(const MediaViewState& v)
