@@ -817,8 +817,7 @@ void Bus::writeForDMA(uint16_t address, uint8_t value)
     if (!pla || !mem)
         return;
 
-    const PLA::memoryAccessInfo accessInfo =
-        pla->getMemoryAccess(address);
+    const PLA::memoryAccessInfo accessInfo = pla->peekMemoryAccess(address);
 
     switch (accessInfo.bank)
     {

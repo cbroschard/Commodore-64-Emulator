@@ -54,6 +54,8 @@ class PLA
         // Allow memory class to query PLA for current status
         memoryAccessInfo getMemoryAccess(uint16_t address);
 
+        memoryAccessInfo peekMemoryAccess(uint16_t address) const;
+
         // Memory control register getters
         bool getLORAM() const { return loram; }
         bool getHIRAM() const { return hiram; }

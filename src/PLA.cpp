@@ -196,6 +196,58 @@ PLA::memoryAccessInfo PLA::getMemoryAccess(uint16_t address)
     return info;
 }
 
+PLA::memoryAccessInfo PLA::peekMemoryAccess(uint16_t address) const
+{
+    bool game = true;
+    bool exrom = true;
+
+    // Read current cartridge signals without modifying PLA state
+    if (cart && cartridgeAttached)
+    {
+        game = cart->getGameLine();
+        exrom = cart->getExROMLine();
+    }
+
+    memoryAccessInfo info{};
+
+    // Reuse the existing memory bank resolver
+    info.bank = resolveBank(address, game, exrom);
+
+    // Calculate offset within the selected bank
+    switch (info.bank)
+    {
+        case BASIC_ROM:
+            info.offset = address - 0xA000;
+            break;
+
+        case KERNAL_ROM:
+            info.offset = address - 0xE000;
+            break;
+
+        case CHARACTER_ROM:
+            info.offset = address - 0xD000;
+            break;
+
+        case CARTRIDGE_LO:
+            info.offset = address - 0x8000;
+            break;
+
+        case CARTRIDGE_HI:
+            info.offset = address - 0xA000;
+            break;
+
+        case CARTRIDGE_HI_E000:
+            info.offset = address - 0xE000;
+            break;
+
+        default:
+            info.offset = address;
+            break;
+    }
+
+    return info;
+}
+
 std::string PLA::describeAddress(uint16_t addr)
 {
     memoryAccessInfo info = getMemoryAccess(addr);
