@@ -26,13 +26,17 @@ bool ApplicationPaths::initialize()
         if (!initializePaths())
             return false;
 
-        return createDirectories();
+        if (!createDirectories())
+            return false;
+
+        if (!initializeConfiguration())
+            return false;
+
+        return true;
     }
     catch (const std::exception& e)
     {
-        std::cerr << "[ApplicationPaths] "
-                  << e.what() << std::endl;
-
+        std::cerr << "[ApplicationPaths] " << e.what() << std::endl;
         return false;
     }
 }
@@ -178,6 +182,41 @@ bool ApplicationPaths::createDirectories()
     fs::create_directories(dataDirectory);
     fs::create_directories(stateDirectory);
 
+    return true;
+}
+
+bool ApplicationPaths::initializeConfiguration()
+{
+    const fs::path userConfig = getConfigFile();
+    const fs::path defaultConfig = getDefaultConfigFile();
+
+    // Preserve an existing user configuration.
+    if (fs::is_regular_file(userConfig))
+        return true;
+
+    // Verify that a default configuration is available.
+    if (!fs::is_regular_file(defaultConfig))
+    {
+        std::cerr << "[ApplicationPaths] " << "Default configuration not found: " << defaultConfig << std::endl;
+        return false;
+    }
+
+    // Development and portable configurations may
+    // already use the same file.
+    if (userConfig == defaultConfig)
+        return true;
+
+    // Copy the default configuration without
+    // overwriting existing user settings.
+    fs::copy_file(defaultConfig, userConfig, fs::copy_options::skip_existing);
+
+    if (!fs::is_regular_file(userConfig))
+    {
+        std::cerr << "[ApplicationPaths] " << "Unable to initialize configuration: " << userConfig << std::endl;
+        return false;
+    }
+
+    std::cout << "[ApplicationPaths] " << "User configuration initialized: " << userConfig << std::endl;
     return true;
 }
 

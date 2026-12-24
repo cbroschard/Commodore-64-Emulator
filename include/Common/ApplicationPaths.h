@@ -53,6 +53,7 @@ class ApplicationPaths
         bool initializePaths();
         bool initializeDevelopmentPaths();
         bool createDirectories();
+        bool initializeConfiguration();
 
         static std::filesystem::path getEnvironmentPath(const char* variable);
 };
