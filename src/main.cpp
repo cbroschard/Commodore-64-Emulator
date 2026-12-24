@@ -115,45 +115,58 @@ int main(int argc, char* argv[])
             return 1;
         }
 
+        // Resolve configured ROM paths.
+        const auto resolveROM = [&](const char* option)
+        {
+            return paths.resolveROMPath(vmConfig[option].as<std::string>()).string();
+        };
+
         // Update the video mode
         c64.setVideoMode(vmConfig["c64.Video.MODE"].as<std::string>());
 
-        // Update the C64 object with the locations for memory initialization
-        c64.setBASIC_ROM(vmConfig["c64.BASIC.ROM"].as<std::string>());
-        c64.setKernalROM(vmConfig["c64.Kernal.ROM"].as<std::string>());
-        c64.setCHAR_ROM(vmConfig["c64.CHAR.ROM"].as<std::string>());
+        // Update the C64 object with the locations for
+        // memory initialization.
+        c64.setBASIC_ROM(resolveROM("c64.BASIC.ROM"));
+        c64.setKernalROM(resolveROM("c64.Kernal.ROM"));
+        c64.setCHAR_ROM(resolveROM("c64.CHAR.ROM"));
 
-        // Update the C64 object with locations for 1541 ROMs if present
+        // 1541 ROMs
         if (vmConfig.count("1541.LO.ROM") && vmConfig.count("1541.HI.ROM"))
         {
-            c64.set1541LoROM(vmConfig["1541.LO.ROM"].as<std::string>());
-            c64.set1541HiROM(vmConfig["1541.HI.ROM"].as<std::string>());
+            c64.set1541LoROM(resolveROM("1541.LO.ROM"));
+            c64.set1541HiROM(resolveROM("1541.HI.ROM"));
         }
 
-        // Update the C64 object with locations for 1571 ROM if present
+        // 1571 ROM
         if (vmConfig.count("1571.ROM"))
-            c64.set1571ROM(vmConfig["1571.ROM"].as<std::string>());
+            c64.set1571ROM(resolveROM("1571.ROM"));
 
+        // 1581 ROM
         if (vmConfig.count("1581.ROM"))
-            c64.set1581ROM(vmConfig["1581.ROM"].as<std::string>());
+            c64.set1581ROM(resolveROM("1581.ROM"));
 
+        // 2031 ROMs
         if (vmConfig.count("2031.LO.ROM") && vmConfig.count("2031.HI.ROM"))
         {
-            c64.set2031LoROM(vmConfig["2031.LO.ROM"].as<std::string>());
-            c64.set2031HiROM(vmConfig["2031.HI.ROM"].as<std::string>());
+            c64.set2031LoROM(resolveROM("2031.LO.ROM"));
+            c64.set2031HiROM(resolveROM("2031.HI.ROM"));
         }
 
-        if (vmConfig.count("4040.FDC.ROM") && vmConfig.count("4040.LO.ROM") && vmConfig.count("4040.HI.ROM1")
-             && vmConfig.count("4040.HI.ROM2"))
+        // 4040 ROMs
+        if (vmConfig.count("4040.FDC.ROM") &&
+            vmConfig.count("4040.LO.ROM") &&
+            vmConfig.count("4040.HI.ROM1") &&
+            vmConfig.count("4040.HI.ROM2"))
         {
-            c64.set4040FDCROM(vmConfig["4040.FDC.ROM"].as<std::string>());
-            c64.set4040LoROM(vmConfig["4040.LO.ROM"].as<std::string>());
-            c64.set4040HiROM1(vmConfig["4040.HI.ROM1"].as<std::string>());
-            c64.set4040HiROM2(vmConfig["4040.HI.ROM2"].as<std::string>());
+            c64.set4040FDCROM(resolveROM("4040.FDC.ROM"));
+            c64.set4040LoROM(resolveROM("4040.LO.ROM"));
+            c64.set4040HiROM1(resolveROM("4040.HI.ROM1"));
+            c64.set4040HiROM2(resolveROM("4040.HI.ROM2"));
         }
 
+        // MPS-803 printer ROM
         if (vmConfig.count("MPS803.ROM"))
-            c64.setMPS803ROM(vmConfig["MPS803.ROM"].as<std::string>());
+            c64.setMPS803ROM(resolveROM("MPS803.ROM"));
 
         if (vmConfig.count("c64.Joy1"))
         {

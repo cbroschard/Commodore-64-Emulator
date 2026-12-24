@@ -239,3 +239,22 @@ fs::path ApplicationPaths::getImGuiConfigFile() const
 {
     return configDirectory / "imgui.ini";
 }
+
+fs::path ApplicationPaths::resolveROMPath(const fs::path& path) const
+{
+    if (path.empty())
+        return {};
+
+    // Preserve explicitly configured absolute paths.
+    if (path.is_absolute())
+        return path.lexically_normal();
+
+    // Support existing resource-relative paths.
+    const fs::path resourcePath = resourceDirectory / path;
+
+    if (fs::is_regular_file(resourcePath))
+        return resourcePath.lexically_normal();
+
+    // Resolve filenames relative to the ROM directory.
+    return (romDirectory / path).lexically_normal();
+}
