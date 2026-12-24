@@ -16,6 +16,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "Common/ApplicationPaths.h"
 #include "Common/JoystickMapping.h"
 #include "Common/PaddlesMapping.h"
 #include "Computer.h"
@@ -74,14 +75,23 @@ int main(int argc, char* argv[])
 {
     try
     {
+        // Initialize application paths
+        ApplicationPaths paths;
+
+        if (!paths.initialize())
+        {
+            std::cerr << "Error: Unable to initialize " << "application paths." << std::endl;
+            return 1;
+        }
+
         // Make our c64
         Computer c64;
 
-        // Process configuration file, exit if there are any errors as we won't know how to boot the system
-        std::ifstream configFile("commodore.cfg");
+        std::ifstream configFile(paths.getConfigFile());
+
         if (!configFile)
         {
-            std::cerr << "Error: Unable to open configuration file commodore.cfg exiting!" << std::endl;
+            std::cerr << "Error: Unable to open configuration file: " << paths.getConfigFile() << std::endl;
             return 1;
         }
 
@@ -281,15 +291,17 @@ int main(int argc, char* argv[])
         }
 
         // Restore saved SID configuration if available.
+        const auto sidConfigFile = paths.getSIDConfigFile();
+
         std::error_code sidConfigError;
 
-        const bool sidConfigExists = std::filesystem::exists("sid.cfg", sidConfigError);
+        const bool sidConfigExists = std::filesystem::exists(sidConfigFile, sidConfigError);
 
         if (sidConfigError)
             std::cerr << "[SID] Unable to check configuration file: " << sidConfigError.message() << '\n';
         else if (sidConfigExists)
         {
-            if (c64.loadSIDConfiguration("sid.cfg"))
+            if (c64.loadSIDConfiguration(sidConfigFile.string()))
                 std::cout << "[SID] Configuration loaded successfully.\n";
             else
                 std::cerr << "[SID] Failed to load configuration. " << "Using default SID configuration.\n";
@@ -305,7 +317,7 @@ int main(int argc, char* argv[])
         }
 
         // Save SID configuration following normal shutdown.
-        if (c64.saveSIDConfiguration("sid.cfg"))
+        if (c64.saveSIDConfiguration(sidConfigFile.string()))
             std::cout << "[SID] Configuration saved successfully.\n";
         else
             std::cerr << "[SID] Failed to save configuration.\n";
