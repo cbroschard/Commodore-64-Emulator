@@ -15,7 +15,7 @@
 #include "DataBusLatch.h"
 #include "DebugManager.h"
 #include "Memory.h"
-#include "MLMonitor.h"
+#include "Debug/MLMonitor.h"
 #include "PLA.h"
 #include "REU.h"
 #include "SID/SIDManager.h"

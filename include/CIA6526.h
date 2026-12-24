@@ -18,7 +18,7 @@ class DataBusLatch;
 #include "Common/VideoMode.h"
 #include "StateReader.h"
 #include "StateWriter.h"
-#include "TraceManager.h"
+#include "Debug/TraceManager.h"
 
 class CIA6526
 {

@@ -6,7 +6,7 @@
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
 #include "Debug/CommandUtils.h"
-#include "MonitorCommand.h"
+#include "Debug/MonitorCommand.h"
 
 MonitorCommand::MonitorCommand() = default;
 

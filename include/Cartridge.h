@@ -21,7 +21,7 @@
 #include "Common/Endian.h"
 #include "StateReader.h"
 #include "StateWriter.h"
-#include "TraceManager.h"
+#include "Debug/TraceManager.h"
 
 // Forward declarations
 class CPU;
