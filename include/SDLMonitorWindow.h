@@ -9,7 +9,7 @@
 #include <functional>
 #include <string>
 #include <vector>
-#include "SDL3/sdl.h"
+#include "SDL3/SDL.h"
 
 struct ConsoleLine
 {

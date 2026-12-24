@@ -9,7 +9,7 @@
 #define RETROREPLAYMAPPER_H
 
 #include "Cartridge/CartridgeMapper.h"
-#include "Cartridge/IHasbutton.h"
+#include "Cartridge/IHasButton.h"
 
 class RetroReplayMapper : public CartridgeMapper, public IHasButton
 {

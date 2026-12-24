@@ -11,7 +11,7 @@
 #include <memory>
 #include <vector>
 #include "Common/DriveTypes.h"
-#include "cpu.h"
+#include "CPU.h"
 #include "Drive/DriveChips.h"
 #include "Drive/IDriveHardwareProvider.h"
 #include "Floppy/DiskFactory.h"

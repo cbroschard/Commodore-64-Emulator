@@ -11,7 +11,7 @@
 #include <array>
 #include <bitset>
 #include <iostream>
-#include <SDL3/sdl.h>
+#include <SDL3/SDL.h>
 #include <unordered_map>
 #include <vector>
 
