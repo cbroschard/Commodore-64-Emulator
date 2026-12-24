@@ -29,7 +29,7 @@
 #include "Tape/TapeImageFactory.h"
 #include "UIBridge.h"
 
-Computer::Computer() :
+Computer::Computer(const std::string& imguiConfigPath) :
     videoMode_(VideoMode::NTSC),
     cpuCfg_(&NTSC_CPU),
     running(true),
@@ -54,7 +54,7 @@ Computer::Computer() :
 {
     components_.sdlContext = std::make_unique<SDLContext>();
     components_.audioOutput = std::make_unique<AudioOutput>();
-    components_.videoOutput = std::make_unique<VideoOutput>();
+    components_.videoOutput = std::make_unique<VideoOutput>(imguiConfigPath);
     components_.bus = std::make_unique<Bus>();
     components_.cart = std::make_unique<Cartridge>();
     components_.cass = std::make_unique<Cassette>();

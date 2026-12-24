@@ -14,6 +14,7 @@
 #include <functional>
 #include <mutex>
 #include <SDL3/SDL.h>
+#include <string>
 #include <utility>
 #include <vector>
 #include "Common/VideoMode.h"
@@ -26,7 +27,7 @@
 class VideoOutput final : public IVideoSink
 {
     public:
-        VideoOutput();
+        explicit VideoOutput(const std::string& imguiConfigPath = "imgui.ini");
         ~VideoOutput() override;
 
         VideoOutput(const VideoOutput&) = delete;
@@ -70,6 +71,8 @@ class VideoOutput final : public IVideoSink
         SDLMonitorWindow sdlMon;
 
         VideoMode mode_;
+
+        std::string imguiConfigPath_;
 
         static constexpr int SCALE = 3;
 

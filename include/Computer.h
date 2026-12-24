@@ -30,7 +30,7 @@ class UIBridge;
 class Computer : public ICartridgeHost
 {
     public:
-        Computer();
+        explicit Computer(const std::string& imguiConfigPath = "imgui.ini");
         ~Computer() noexcept;
 
         // State Management

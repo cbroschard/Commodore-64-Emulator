@@ -64,11 +64,12 @@ namespace
     }};
 }
 
-VideoOutput::VideoOutput() :
+VideoOutput::VideoOutput(const std::string& imguiConfigPath) :
     window(nullptr),
     renderer(nullptr),
     screenTexture(nullptr),
     mode_(VideoMode::NTSC),
+    imguiConfigPath_(imguiConfigPath),
     visibleScreenWidth(320),
     visibleScreenHeight(200),
     horizontalBorder(32),
@@ -104,6 +105,9 @@ VideoOutput::VideoOutput() :
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+
+    // Configure persistent ImGui settings location.
+    ImGui::GetIO().IniFilename = imguiConfigPath_.c_str();
 
     ImGuiStyle& style = ImGui::GetStyle();
 

@@ -85,7 +85,7 @@ int main(int argc, char* argv[])
         }
 
         // Make our c64
-        Computer c64;
+        Computer c64(paths.getImGuiConfigFile().string());
 
         std::ifstream configFile(paths.getConfigFile());
 
