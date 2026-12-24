@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <set>
 #include <stdexcept>
-#include "CBMImage.h"
+#include "Floppy/CBMImage.h"
 
 CBMImage::CBMImage() = default;
 

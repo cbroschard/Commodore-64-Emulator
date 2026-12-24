@@ -6,7 +6,7 @@
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
 #include <algorithm>
-#include "DiskFactory.h"
+#include "Floppy/DiskFactory.h"
 
 DiskFactory::DiskFactory() = default;
 
