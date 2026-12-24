@@ -35,6 +35,7 @@ class ApplicationPaths
         std::filesystem::path getImGuiConfigFile() const;
 
         inline bool isPortable() const { return portableMode; }
+        inline bool isDevelopment() const { return developmentMode; }
 
     private:
         std::filesystem::path executableDirectory;
@@ -47,8 +48,10 @@ class ApplicationPaths
         std::filesystem::path stateDirectory;
 
         bool portableMode;
+        bool developmentMode;
 
         bool initializePaths();
+        bool initializeDevelopmentPaths();
         bool createDirectories();
 
         static std::filesystem::path getEnvironmentPath(const char* variable);

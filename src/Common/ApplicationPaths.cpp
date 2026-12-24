@@ -13,7 +13,8 @@
 namespace fs = std::filesystem;
 
 ApplicationPaths::ApplicationPaths() :
-    portableMode(false)
+    portableMode(false),
+    developmentMode(false)
 {
 
 }
@@ -64,6 +65,13 @@ bool ApplicationPaths::initializePaths()
 
     // Check for explicit portable mode.
     portableMode = fs::exists(executableDirectory / "portable.flag");
+
+    #if defined(COMMODORE_DEVELOPMENT_BUILD)
+
+        if (!portableMode)
+            return initializeDevelopmentPaths();
+
+    #endif
 
     if (portableMode)
     {
@@ -141,6 +149,25 @@ bool ApplicationPaths::initializePaths()
     }
 
     romDirectory = resourceDirectory / "roms";
+
+    return true;
+}
+
+bool ApplicationPaths::initializeDevelopmentPaths()
+{
+    const fs::path workingDirectory = fs::current_path();
+
+    // Preserve the existing development behavior.
+    resourceDirectory = workingDirectory;
+    defaultConfigDirectory = workingDirectory;
+    configDirectory = workingDirectory;
+
+    dataDirectory = workingDirectory / "data";
+    stateDirectory = workingDirectory / "state";
+
+    romDirectory = resourceDirectory / "roms";
+
+    developmentMode = true;
 
     return true;
 }
