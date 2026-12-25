@@ -2006,8 +2006,19 @@ std::optional<MediaError> MediaManager::tick()
 {
     if (state_.prgAttached && !state_.prgLoaded && state_.prgDelay <= 0)
     {
-        loadPrgIntoMem();
-        state_.prgLoaded = true;
+        try
+        {
+            loadPrgIntoMem();
+            state_.prgLoaded = true;
+        }
+        catch (const std::exception& e)
+        {
+            state_.prgAttached = false;
+            state_.prgLoaded = false;
+            state_.prgDelay = 0;
+
+            return MediaError{MediaType::Program, state_.prgPath, e.what(), MediaOperation::Load};
+        }
     }
     else if (state_.prgAttached && !state_.prgLoaded && state_.prgDelay > 0)
         --state_.prgDelay;
@@ -2210,8 +2221,7 @@ void MediaManager::loadPrgIntoMem()
 
     for (size_t i = 0; i < programData; ++i)
     {
-        const uint16_t address =
-            loadAddr + static_cast<uint16_t>(i);
+        const uint16_t address = loadAddr + static_cast<uint16_t>(i);
 
         if (prgLoadMode_ == PRGLoadMode::KeepCartridge)
             components_.bus->write(address, prgImage_[pos + i]);
@@ -2221,16 +2231,31 @@ void MediaManager::loadPrgIntoMem()
 
     if (loadAddr == BASIC_PRG_START)
     {
-        uint16_t scan = loadAddr;
-        uint16_t nextLine;
-        do
-        {
-            nextLine = components_.bus->readRAM(scan) | (components_.bus->readRAM(scan + 1) << 8);
-            if (nextLine == 0) break;
-            scan = nextLine;
-        } while (true);
+        uint32_t scan = loadAddr;
 
-        const uint16_t basicEnd = scan + 2;
+        while (true)
+        {
+            // Ensure the next-line pointer is inside the loaded program.
+            if (scan + 2 > endProgramData)
+                throw std::runtime_error("BASIC program has an invalid end address.");
+
+            const uint16_t nextLine = components_.bus->readRAM(static_cast<uint16_t>(scan)) |(components_.bus->readRAM(
+                    static_cast<uint16_t>(scan + 1)) << 8);
+
+            if (nextLine == 0)
+                break;
+
+            // BASIC line pointers must advance through memory.
+            if (nextLine <= scan || static_cast<uint32_t>(nextLine) + 2 > endProgramData)
+                throw std::runtime_error("BASIC program contains an invalid line pointer.");
+
+            scan = nextLine;
+        }
+
+        if (endProgramData > 0xFFFFu)
+            throw std::runtime_error("BASIC program end address exceeds memory.");
+
+        const uint16_t basicEnd = static_cast<uint16_t>(endProgramData);
 
         components_.bus->writeDirect(TXTAB,     loadAddr & 0xFF);
         components_.bus->writeDirect(TXTAB + 1, (loadAddr >> 8));
