@@ -81,7 +81,7 @@ int main(int argc, char* argv[])
 
         if (!paths.initialize())
         {
-            ErrorReporter::showFatalError("Unable to initialize application paths.");
+            ErrorReporter::showFatalError("Unable to initialize application paths:\n\n" + paths.getLastError());
             return 1;
         }
 

@@ -9,6 +9,7 @@
 #define APPLICATIONPATHS_H
 
 #include <filesystem>
+#include <string>
 
 class ApplicationPaths
 {
@@ -17,6 +18,8 @@ class ApplicationPaths
         ~ApplicationPaths() = default;
 
         bool initialize();
+
+        inline const std::string& getLastError() const { return lastError; }
 
         // Application directories
         inline const std::filesystem::path& getExecutableDirectory() const { return executableDirectory; }
@@ -50,6 +53,10 @@ class ApplicationPaths
 
         bool portableMode;
         bool developmentMode;
+
+        std::string lastError;
+
+        bool fail(const std::string& message);
 
         bool initializePaths();
         bool initializeDevelopmentPaths();

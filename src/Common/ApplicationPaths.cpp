@@ -21,6 +21,8 @@ ApplicationPaths::ApplicationPaths() :
 
 bool ApplicationPaths::initialize()
 {
+    lastError.clear();
+
     try
     {
         if (!initializePaths())
@@ -36,8 +38,7 @@ bool ApplicationPaths::initialize()
     }
     catch (const std::exception& e)
     {
-        std::cerr << "[ApplicationPaths] " << e.what() << std::endl;
-        return false;
+        return fail(e.what());
     }
 }
 
@@ -51,6 +52,12 @@ fs::path ApplicationPaths::getEnvironmentPath(const char* variable)
     return {};
 }
 
+bool ApplicationPaths::fail(const std::string& message)
+{
+    lastError = message;
+    return false;
+}
+
 bool ApplicationPaths::initializePaths()
 {
     // Locate the executable independently of the
@@ -58,12 +65,7 @@ bool ApplicationPaths::initializePaths()
     const char* basePath = SDL_GetBasePath();
 
     if (!basePath)
-    {
-        std::cerr << "[ApplicationPaths] "
-                  << SDL_GetError() << std::endl;
-
-        return false;
-    }
+        return fail(std::string("Unable to locate executable directory:\n\n") + SDL_GetError());
 
     executableDirectory = fs::path(basePath);
 
@@ -94,14 +96,14 @@ bool ApplicationPaths::initializePaths()
         resourceDirectory = executableDirectory;
         defaultConfigDirectory = executableDirectory;
 
-        const fs::path appData =
-            getEnvironmentPath("APPDATA");
+        const fs::path appData = getEnvironmentPath("APPDATA");
+        const fs::path localAppData = getEnvironmentPath("LOCALAPPDATA");
 
-        const fs::path localAppData =
-            getEnvironmentPath("LOCALAPPDATA");
+        if (appData.empty())
+            return fail("The APPDATA environment variable is missing.");
 
-        if (appData.empty() || localAppData.empty())
-            return false;
+        if (localAppData.empty())
+            return fail("The LOCALAPPDATA environment variable is missing.");
 
         configDirectory = appData / "Commodore";
         dataDirectory = localAppData / "Commodore";
@@ -116,17 +118,15 @@ bool ApplicationPaths::initializePaths()
         const fs::path home =
             getEnvironmentPath("HOME");
 
-        if (home.empty() || !home.is_absolute())
-            return false;
+        if (home.empty())
+            return fail("The HOME environment variable is missing.");
 
-        fs::path configHome =
-            getEnvironmentPath("XDG_CONFIG_HOME");
+        if (!home.is_absolute())
+            return fail("The HOME environment variable is not an absolute path.");
 
-        fs::path dataHome =
-            getEnvironmentPath("XDG_DATA_HOME");
-
-        fs::path stateHome =
-            getEnvironmentPath("XDG_STATE_HOME");
+        fs::path configHome = getEnvironmentPath("XDG_CONFIG_HOME");
+        fs::path dataHome = getEnvironmentPath("XDG_DATA_HOME");
+        fs::path stateHome = getEnvironmentPath("XDG_STATE_HOME");
 
         if (!configHome.is_absolute())
             configHome = home / ".config";
@@ -143,11 +143,7 @@ bool ApplicationPaths::initializePaths()
 
 #else
 
-        std::cerr << "[ApplicationPaths] "
-                  << "Unsupported operating system."
-                  << std::endl;
-
-        return false;
+        return fail("Unsupported operating system.");
 
 #endif
     }
@@ -196,10 +192,7 @@ bool ApplicationPaths::initializeConfiguration()
 
     // Verify that a default configuration is available.
     if (!fs::is_regular_file(defaultConfig))
-    {
-        std::cerr << "[ApplicationPaths] " << "Default configuration not found: " << defaultConfig << std::endl;
-        return false;
-    }
+        return fail("Default configuration file not found:\n\n" + defaultConfig.string());
 
     // Development and portable configurations may
     // already use the same file.
@@ -211,10 +204,7 @@ bool ApplicationPaths::initializeConfiguration()
     fs::copy_file(defaultConfig, userConfig, fs::copy_options::skip_existing);
 
     if (!fs::is_regular_file(userConfig))
-    {
-        std::cerr << "[ApplicationPaths] " << "Unable to initialize configuration: " << userConfig << std::endl;
-        return false;
-    }
+        return fail("Unable to initialize user configuration:\n\n" + userConfig.string());
 
     std::cout << "[ApplicationPaths] " << "User configuration initialized: " << userConfig << std::endl;
     return true;
