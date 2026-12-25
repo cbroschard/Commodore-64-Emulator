@@ -312,13 +312,19 @@ int main(int argc, char* argv[])
         const bool sidConfigExists = std::filesystem::exists(sidConfigFile, sidConfigError);
 
         if (sidConfigError)
-            std::cerr << "[SID] Unable to check configuration file: " << sidConfigError.message() << '\n';
+        {
+            ErrorReporter::showWarning("SID Configuration", "Unable to check SID configuration file:\n\n" + sidConfigFile.string() +
+                "\n\nReason: " + sidConfigError.message());
+        }
         else if (sidConfigExists)
         {
             if (c64.loadSIDConfiguration(sidConfigFile.string()))
                 std::cout << "[SID] Configuration loaded successfully.\n";
             else
-                std::cerr << "[SID] Failed to load configuration. " << "Using default SID configuration.\n";
+            {
+                ErrorReporter::showWarning("SID Configuration", "Unable to load SID configuration:\n\n" + sidConfigFile.string() +
+                    "\n\nUsing default SID configuration.");
+            }
         }
 
         // Startup the system
@@ -334,7 +340,10 @@ int main(int argc, char* argv[])
         if (c64.saveSIDConfiguration(sidConfigFile.string()))
             std::cout << "[SID] Configuration saved successfully.\n";
         else
-            std::cerr << "[SID] Failed to save configuration.\n";
+        {
+            ErrorReporter::showWarning("SID Configuration", "Unable to save SID configuration:\n\n" + sidConfigFile.string() +
+                "\n\nSID settings may not be preserved " "for the next session.");
+        }
 
         return 0;
     }
