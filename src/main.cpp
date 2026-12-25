@@ -16,6 +16,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "Common/ApplicationLogger.h"
 #include "Common/ApplicationPaths.h"
 #include "Common/ErrorReporter.h"
 #include "Common/JoystickMapping.h"
@@ -74,6 +75,8 @@ static po::options_description get_config_file_options()
 
 int main(int argc, char* argv[])
 {
+    ApplicationLogger logger;
+
     try
     {
         // Initialize application paths
@@ -84,6 +87,31 @@ int main(int argc, char* argv[])
             ErrorReporter::showFatalError("Unable to initialize application paths:\n\n" + paths.getLastError());
             return 1;
         }
+
+        // Initialize persistent application logging.
+        if (!logger.initialize(paths.getLogFile()))
+        {
+            ErrorReporter::showWarning(
+                "Application Logging",
+                "Unable to initialize the application log:\n\n" +
+                paths.getLogFile().string() +
+                "\n\nThe emulator will continue without file logging.");
+        }
+
+        std::cout
+            << VersionInfo::NAME << '\n'
+            << "Version: " << VersionInfo::VERSION << '\n'
+            << "Build date: " << VersionInfo::BUILD_DATE << '\n'
+            << "Build time: " << VersionInfo::BUILD_TIME << '\n'
+            << "Configuration: " << paths.getConfigFile() << '\n'
+            << "ROM directory: " << paths.getROMDirectory() << '\n'
+            << "Resource directory: " << paths.getResourceDirectory() << '\n'
+            << "Log file: " << paths.getLogFile() << '\n'
+            << "Portable mode: "
+            << (paths.isPortable() ? "Yes" : "No") << '\n'
+            << "Development mode: "
+            << (paths.isDevelopment() ? "Yes" : "No")
+            << std::endl;
 
         // Make our c64
         Computer c64(paths.getImGuiConfigFile().string());

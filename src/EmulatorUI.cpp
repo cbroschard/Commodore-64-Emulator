@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <iostream>
 #include "EmulatorUI.h"
 
 namespace
@@ -2704,6 +2705,18 @@ UiCommand::DriveType EmulatorUI::getDriveTypeForDev(const MediaViewState& v, int
 
 void EmulatorUI::showMediaLoadError(const MediaError& error)
 {
+    std::cerr
+        << "[EmulatorUI] "
+        << mediaTypeName(error.type)
+        << " could not be "
+        << mediaOperationName(error.operation)
+        << ".\n";
+
+    if (!error.path.empty())
+        std::cerr << "File: " << error.path << '\n';
+
+    std::cerr << "Reason: " << error.reason << std::endl;
+
     mediaErrorQueue_.push_back(error);
 }
 

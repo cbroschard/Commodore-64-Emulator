@@ -248,3 +248,18 @@ fs::path ApplicationPaths::resolveROMPath(const fs::path& path) const
     // Resolve filenames relative to the ROM directory.
     return (romDirectory / path).lexically_normal();
 }
+
+fs::path ApplicationPaths::getLogDirectory() const
+{
+#if defined(_WIN32)
+    if (!portableMode && !developmentMode)
+        return dataDirectory / "logs";
+#endif
+
+    return stateDirectory / "logs";
+}
+
+fs::path ApplicationPaths::getLogFile() const
+{
+    return getLogDirectory() / "commodore.log";
+}

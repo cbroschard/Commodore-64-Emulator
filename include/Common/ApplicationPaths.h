@@ -38,6 +38,10 @@ class ApplicationPaths
         std::filesystem::path getImGuiConfigFile() const;
         std::filesystem::path resolveROMPath(const std::filesystem::path& path) const;
 
+        // Logging
+        std::filesystem::path getLogDirectory() const;
+        std::filesystem::path getLogFile() const;
+
         inline bool isPortable() const { return portableMode; }
         inline bool isDevelopment() const { return developmentMode; }
 
