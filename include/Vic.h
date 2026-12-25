@@ -609,7 +609,6 @@ class Vic
 
             bool refresh = false;
 
-            bool rasterIrqSample = false;
             bool latchRasterState = false;
             bool sampleBadline = false;
             bool startSpriteDmaCheck = false;

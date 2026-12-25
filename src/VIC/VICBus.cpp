@@ -292,8 +292,6 @@ void Vic::rebuildStaticCycleTiming()
         // Static raster cycle decisions.
         timing.refresh = isRefreshCycle(cycle);
 
-        timing.rasterIrqSample = isRasterIRQCompareCycle(cycle);
-
         timing.latchRasterState = cycle == 0;
 
         timing.sampleBadline = cycle == (cfg_->DMAStartCycle - 1);
@@ -549,7 +547,11 @@ Vic::VicCycleSlot Vic::cycleSlotFor(int raster, int cycle) const
     slot.baLow = slot.badlineBAHold || slot.spriteWarning || slot.spriteBAHold;
     slot.cpuBusStolen = slot.badlineSteal || slot.spriteAECSteal;
     slot.aecLow = slot.cpuBusStolen;
-    slot.rasterIrqSample = timing.rasterIrqSample;
+
+    // Raster line 0 samples one cycle later than other lines.
+    // Resolve dynamically instead of using cached static timing.
+    slot.rasterIrqSample = (raster == 0) ? (cycle == 1) : (cycle == RASTER_IRQ_COMPARE_CYCLE);
+
     slot.latchRasterState = timing.latchRasterState;
     slot.sampleBadline = timing.sampleBadline;
     slot.startSpriteDmaCheck = timing.startSpriteDmaCheck;
