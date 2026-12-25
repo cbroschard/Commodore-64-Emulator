@@ -637,8 +637,16 @@ MediaLoadResult MediaManager::attachPRGImage(PRGLoadMode mode)
                     return MediaLoadResult::fail("Cannot load standalone PRG: " + detachResult.error);
             }
         }
-        else if (coldReset_)
-            coldReset_();
+        else
+        {
+            const MediaLoadResult result = coldReset_ ? coldReset_() : MediaLoadResult::fail("Cold reset callback unavailable.");
+
+            if (!result.success)
+            {
+                prgImage_.clear();
+                return MediaLoadResult::fail("Unable to load program:\n\n" + result.error);
+            }
+        }
 
         // Queue the validated program.
         state_.prgAttached = true;
@@ -735,12 +743,10 @@ MediaLoadResult MediaManager::attachCRTImage()
         components_.pla->setCartridgeAttached(true);
 
         // Preserve existing cartridge reset behavior.
-        if (coldReset_)
-            coldReset_();
+        const MediaLoadResult result = coldReset_ ? coldReset_() : MediaLoadResult::fail("Cold reset callback unavailable.");
 
-        #ifdef Debug
-        std::cout << "Cartridge attached: " << path << "\n";
-        #endif
+        if (!result.success)
+            return MediaLoadResult::fail("The cartridge was attached, but the " "required cold reset failed:\n\n" + result.error);
 
         return MediaLoadResult::ok();
     }
@@ -1367,8 +1373,10 @@ MediaLoadResult MediaManager::detachCRTImage()
 
     recreateCartridge();
 
-    if (coldReset_)
-        coldReset_();
+    const MediaLoadResult result = coldReset_ ? coldReset_() : MediaLoadResult::fail("Cold reset callback unavailable.");
+
+    if (!result.success)
+        return MediaLoadResult::fail("The cartridge was detached, but the " "required cold reset failed:\n\n" + result.error);
 
     return MediaLoadResult::ok();
 }
@@ -1937,39 +1945,61 @@ uint64_t MediaManager::getTotalTapeCycles() const
     return components_.cass->getTotalTapeCycles();
 }
 
-void MediaManager::applyBootAttachments()
+std::optional<MediaError> MediaManager::applyBootAttachments()
 {
     if (state_.cartAttached && !state_.cartPath.empty())
     {
-        attachCRTImage();
+        const std::string path = state_.cartPath;
 
-        if (state_.cartAttached &&
-            state_.prgAttached &&
-            !state_.prgPath.empty())
+        const MediaLoadResult result = attachCRTImage();
+
+        if (!result.success)
         {
-            attachPRGImage(PRGLoadMode::KeepCartridge);
+            // Prevent a dependent PRG from loading.
+            state_.prgAttached = false;
+            state_.prgLoaded = false;
+            state_.prgDelay = 0;
+
+            return MediaError{MediaType::Cartridge, path, result.error, MediaOperation::Load};
         }
 
-        return;
+        if (state_.cartAttached && state_.prgAttached && !state_.prgPath.empty())
+        {
+            const std::string prgPath = state_.prgPath;
+
+            const MediaLoadResult prgResult = attachPRGImage(PRGLoadMode::KeepCartridge);
+
+            if (!prgResult.success)
+                return MediaError{MediaType::Program, prgPath, prgResult.error, MediaOperation::Load};
+        }
+
+        return std::nullopt;
     }
 
     if (state_.tapeAttached && !state_.tapePath.empty())
     {
-        const std::string ext = lowerExt(state_.tapePath);
+        const std::string path = state_.tapePath;
+        const std::string ext = lowerExt(path);
 
-        if (ext == ".t64")
-            attachT64Image();
-        else
-            attachRawTapeImage();
+        const MediaLoadResult result = ext == ".t64" ? attachT64Image() : (attachRawTapeImage() ? MediaLoadResult::ok()
+                    : MediaLoadResult::fail("Unable to load cassette image."));
 
-        return;
+        if (!result.success)
+            return MediaError{MediaType::Tape, path, result.error, MediaOperation::Load};
+
+        return std::nullopt;
     }
 
     if (state_.prgAttached && !state_.prgPath.empty())
     {
-        attachPRGImage(PRGLoadMode::Standalone);
-        return;
+        const std::string path = state_.prgPath;
+        const MediaLoadResult result = attachPRGImage(PRGLoadMode::Standalone);
+
+        if (!result.success)
+            return MediaError{MediaType::Program, path, result.error, MediaOperation::Load};
     }
+
+    return std::nullopt;
 }
 
 std::optional<MediaError> MediaManager::tick()

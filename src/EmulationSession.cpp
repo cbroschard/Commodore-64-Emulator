@@ -189,8 +189,9 @@ bool EmulationSession::initializeMachine()
 
     sid_.setSampleRate(audioOutput_.getSampleRate());
 
-    // Process boot attachments
-    media_.applyBootAttachments();
+    // Process boot attachments.
+    if (const auto error = media_.applyBootAttachments())
+        ui_.showMediaLoadError(*error);
 
     audioOutput_.playAudio();
     sid_.setSampleRate(audioOutput_.getSampleRate());
