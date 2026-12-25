@@ -998,35 +998,16 @@ bool MediaManager::loadSelectedT64Entry()
     if (!result.success)
         return false;
 
-    // Non-BASIC programs are loaded into memory,
-    // but must be executed manually.
+    // Non-BASIC programs must be executed manually.
     if (result.prgStart != BASIC_PRG_START)
         return true;
 
-    // Validate the BASIC program's linked list.
-    uint32_t scan = result.prgStart;
-    const uint32_t endAddress = result.prgEnd;
-
-    while (true)
-    {
-        if (scan + 2 > endAddress)
-            return false;
-
-        const uint16_t nextLine = components_.bus->readRAM(static_cast<uint16_t>(scan)) | (components_.bus->readRAM(
-                static_cast<uint16_t>(scan + 1)) << 8);
-
-        if (nextLine == 0)
-            break;
-
-        if (nextLine <= scan || static_cast<uint32_t>(nextLine) + 2 > endAddress)
-            return false;
-
-        scan = nextLine;
-    }
-
     // Cassette::t64LoadPrgIntoMemory() already initializes
     // the BASIC pointers and KERNAL end-of-load address.
-    // Do not overwrite them with the BASIC launcher end.
+    //
+    // Do not scan BASIC line pointers because unconventional
+    // launchers may contain machine-language instructions
+    // where a BASIC line pointer would normally exist.
 
     // Queue RUN in the keyboard buffer.
     const uint8_t runKeys[4] =
