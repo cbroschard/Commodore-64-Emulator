@@ -2229,6 +2229,11 @@ void MediaManager::loadPrgIntoMem()
             components_.bus->writeDirect(address, prgImage_[pos + i]);
     }
 
+    // Initialize the KERNAL end-of-load address.
+    // Required by some compressed and self-extracting PRGs.
+    components_.bus->writeDirect(0xAE, static_cast<uint8_t>(endProgramData & 0xFF));
+    components_.bus->writeDirect(0xAF, static_cast<uint8_t>((endProgramData >> 8) & 0xFF));
+
     if (loadAddr == BASIC_PRG_START)
     {
         uint32_t scan = loadAddr;
