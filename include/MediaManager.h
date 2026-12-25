@@ -46,7 +46,7 @@ public:
                  std::string D4040HiROM1,
                  std::string D4040HiROM2,
                  std::function<void()> requestBusPrimeCallback,
-                 std::function<void()> coldResetCallback);
+                 std::function<MediaLoadResult()> coldResetCallback);
 
     ~MediaManager() = default;
 
@@ -120,7 +120,7 @@ public:
     MediaLoadResult attachMPS803(int deviceNum = 4);
     bool attachT64Image();
     bool attachRawTapeImage();
-    void attachREU(REUModel model);
+    MediaLoadResult attachREU(REUModel model);
 
     // Allow user to select entry to load if T64
     bool loadSelectedT64Entry();
@@ -137,7 +137,7 @@ public:
     bool detachDiskImage(int dev);
     MediaLoadResult detachCRTImage();
     bool detachPrinter();
-    void detachREU();
+    MediaLoadResult detachREU();
 
     // Drive Reset
     bool resetDrive(int deviceNum);
@@ -227,7 +227,7 @@ private:
     PRGLoadMode prgLoadMode_ = PRGLoadMode::Standalone;
 
     std::function<void()> requestBusPrime_;
-    std::function<void()> coldReset_;
+    std::function<MediaLoadResult()> coldReset_;
 
     bool loadPrgImage();
     void loadPrgIntoMem();

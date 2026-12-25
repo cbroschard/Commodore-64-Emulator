@@ -1073,13 +1073,25 @@ void UIBridge::processCommands()
 
             case UiCommand::Type::SetREU:
             {
-                if (media_)
+                const bool detach = cmd.reuModel == REUModel::None;
+
+                MediaLoadResult result;
+
+                try
                 {
-                    if (cmd.reuModel == REUModel::None)
-                        media_->detachREU();
+                    if (!media_)
+                        result = MediaLoadResult::fail("Media manager unavailable.");
                     else
-                        media_->attachREU(cmd.reuModel);
+                        result = detach ? media_->detachREU() : media_->attachREU(cmd.reuModel);
                 }
+                catch (const std::exception& e)
+                {
+                    result = MediaLoadResult::fail(e.what());
+                }
+
+                if (!result.success)
+                    reportPeripheralError(MediaType::REU, result.error, detach ? MediaOperation::Detach : MediaOperation::Attach);
+
                 break;
             }
 

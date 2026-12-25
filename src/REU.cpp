@@ -496,12 +496,13 @@ void REU::writeIO(uint16_t address, uint8_t value)
 
 void REU::setModel(REUModel reuModel)
 {
+    const std::size_t bytes = bytesForREUModel(reuModel);
+
+    // Allocate before modifying the existing REU.
+    std::vector<uint8_t> newRAM(bytes, 0x00);
+
+    ram.swap(newRAM);
     model = reuModel;
-
-    const std::size_t bytes = bytesForREUModel(model);
-
-    ram.clear();
-    ram.resize(bytes, 0x00);
 
     reset();
 }

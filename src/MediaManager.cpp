@@ -44,7 +44,7 @@ MediaManager::MediaManager(MachineComponents& components,
                            std::string D4040HiROM1,
                            std::string D4040HiROM2,
                            std::function<void()> requestBusPrimeCallback,
-                           std::function<void()> coldResetCallback)
+                           std::function<MediaLoadResult()> coldResetCallback)
     : components_(components),
       host_(host),
       D1541LoROM_(std::move(D1541LoROM)),
@@ -396,21 +396,38 @@ bool MediaManager::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         }
 
         // REU attachment
-        if (!rdr.readBool(state_.reuEnabled))                   { rdr.exitChunkPayload(chunk); return false; }
+        bool reuEnabled = false;
+
+        if (!rdr.readBool(reuEnabled))
+        {
+            rdr.exitChunkPayload(chunk);
+            return false;
+        }
 
         uint8_t reuModelId = 0;
-        if (!rdr.readU8(reuModelId))                            { rdr.exitChunkPayload(chunk); return false; }
 
-        state_.reuModel = static_cast<REUModel>(reuModelId);
+        if (!rdr.readU8(reuModelId))
+        {
+            rdr.exitChunkPayload(chunk);
+            return false;
+        }
 
-        if (state_.reuEnabled && state_.reuModel != REUModel::None)
+        const REUModel restoredModel = static_cast<REUModel>(reuModelId);
+
+        if (!components_.reu || !components_.bus || (reuEnabled && bytesForREUModel(restoredModel) == 0) ||
+            (!reuEnabled && restoredModel != REUModel::None))
         {
-            attachREU(state_.reuModel);
+            rdr.exitChunkPayload(chunk);
+            return false;
         }
-        else
-        {
-            detachREU();
-        }
+
+        // Restore hardware without triggering a cold reset.
+        components_.reu->setModel(restoredModel);
+
+        components_.bus->attachREUInstance(components_.reu.get());
+
+        state_.reuEnabled = reuEnabled;
+        state_.reuModel = restoredModel;
 
         rdr.exitChunkPayload(chunk);
         return true;
@@ -919,25 +936,36 @@ bool MediaManager::attachRawTapeImage()
     return true;
 }
 
-void MediaManager::attachREU(REUModel model)
+MediaLoadResult MediaManager::attachREU(REUModel model)
 {
     if (model == REUModel::None)
-    {
-        detachREU();
-        return;
-    }
+        return detachREU();
+
+    if (!components_.reu || !components_.bus)
+        return MediaLoadResult::fail("REU hardware is unavailable.");
+
+    if (bytesForREUModel(model) == 0)
+        return MediaLoadResult::fail("Invalid REU model.");
 
     if (state_.reuEnabled && state_.reuModel == model)
-        return;
+        return MediaLoadResult::ok();
 
-    state_.reuEnabled = true;
-    state_.reuModel   = model;
+    if (!coldReset_)
+        return MediaLoadResult::fail( "Cold reset callback unavailable.");
+
+    const MediaLoadResult result = coldReset_();
+
+    if (!result.success)
+        return MediaLoadResult::fail("Unable to attach REU:\n\n" + result.error);
 
     components_.reu->setModel(model);
+
     components_.bus->attachREUInstance(components_.reu.get());
 
-    if (coldReset_)
-        coldReset_();
+    state_.reuEnabled = true;
+    state_.reuModel = model;
+
+    return MediaLoadResult::ok();
 }
 
 bool MediaManager::loadSelectedT64Entry()
@@ -1340,21 +1368,28 @@ bool MediaManager::detachPrinter()
     return true;
 }
 
-void MediaManager::detachREU()
+MediaLoadResult MediaManager::detachREU()
 {
     if (!state_.reuEnabled && state_.reuModel == REUModel::None)
-        return;
+        return MediaLoadResult::ok();
 
-    state_.reuEnabled = false;
-    state_.reuModel   = REUModel::None;
+    if (!components_.reu)
+        return MediaLoadResult::fail("REU hardware is unavailable.");
+
+    if (!coldReset_)
+        return MediaLoadResult::fail("Cold reset callback unavailable.");
+
+    const MediaLoadResult result = coldReset_();
+
+    if (!result.success)
+        return MediaLoadResult::fail("Unable to detach REU:\n\n" + result.error);
 
     components_.reu->setModel(REUModel::None);
 
-    // Leave Memory attached to the stable REU object.
-    // The REU model/state tells Memory whether REU is active.
+    state_.reuEnabled = false;
+    state_.reuModel = REUModel::None;
 
-    if (coldReset_)
-        coldReset_();
+    return MediaLoadResult::ok();
 }
 
 bool MediaManager::resetDrive(int deviceNum)

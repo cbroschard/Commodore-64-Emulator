@@ -138,7 +138,8 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                       roms.d2031LoROM, roms.d2031HiROM, roms.d4040FDCROM, roms.d4040LoROM, roms.d4040HiROM1,
                                                       roms.d4040HiROM2, [&pendingBusPrime = runtime.pendingBusPrime,
                                                       &busPrimedAfterBoot = runtime.busPrimedAfterBoot]()
-                                                       { if (!busPrimedAfterBoot) pendingBusPrime = true; }, [host]() { host->coldReset(); });
+                                                       { if (!busPrimedAfterBoot) pendingBusPrime = true; },
+                                                       [host]() { return host->coldReset(); });
 
     if (components.media) components.media->setVideoMode(runtime.videoMode);
 
