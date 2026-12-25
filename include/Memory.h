@@ -47,6 +47,8 @@ class Memory
         // Load all ROMS
         bool Initialize(const std::string& basic, const std::string& kernal, const std::string& character);
 
+        inline const std::string& getLastError() const { return lastError; }
+
     private:
         // RAM/ROM
         std::vector<uint8_t> mem;
@@ -54,6 +56,8 @@ class Memory
         std::vector<uint8_t> charROM;
         std::vector<uint8_t> kernalROM;
         std::vector<uint8_t> colorRAM;
+
+        std::string lastError;
 
         // Rom constants
         static constexpr size_t BASIC_ROM_SIZE      = 0x2000;

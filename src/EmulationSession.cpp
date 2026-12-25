@@ -138,7 +138,7 @@ bool EmulationSession::initializeMachine()
     );
 
     if (!mem_.Initialize(roms_.basicROM, roms_.kernalROM, roms_.charROM))
-        throw std::runtime_error("Error: Problem encountered initializing memory!");
+        throw std::runtime_error("Unable to initialize C64 memory:\n\n" + mem_.getLastError());
 
     iecBus_.reset();
     pla_.reset();

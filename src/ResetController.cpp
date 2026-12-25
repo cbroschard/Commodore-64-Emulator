@@ -142,17 +142,14 @@ MediaLoadResult ResetController::warmReset()
         std::cerr << "[ResetController] Warm reset aborted: "
                   << "Unable to lock audio stream!\n";
 
-        return MediaLoadResult::fail(
-            "Unable to lock audio stream."
-        );
+        return MediaLoadResult::fail("Unable to lock audio stream.");
     }
 
     // Stop the tape if playing
     if (media_)
         media_->tapeStop();
 
-    const bool cartAttachedNow =
-        (media_ && media_->getState().cartAttached);
+    const bool cartAttachedNow = (media_ && media_->getState().cartAttached);
 
     if (cartAttachedNow)
     {
@@ -202,9 +199,7 @@ MediaLoadResult ResetController::coldReset()
         std::cerr << "[ResetController] Cold reset aborted: "
                   << "Unable to lock audio stream!\n";
 
-        return MediaLoadResult::fail(
-            "Unable to lock audio stream."
-        );
+        return MediaLoadResult::fail("Unable to lock audio stream.");
     }
 
     // Preserve pending disk writes before resetting hardware.
@@ -214,23 +209,17 @@ MediaLoadResult ResetController::coldReset()
 
         if (!result.success)
         {
-            std::cerr
-                << "[ResetController] Cold reset aborted: "
-                << result.error << '\n';
-
+            std::cerr << "[ResetController] Cold reset aborted: " << result.error << '\n';
             return result;
         }
 
         media_->tapeStop();
     }
 
-    const bool cartAttachedNow =
-        (media_ && media_->getState().cartAttached);
+    const bool cartAttachedNow = (media_ && media_->getState().cartAttached);
 
     if (!mem_.Initialize(basicRom_, kernalRom_, charRom_))
-        throw std::runtime_error(
-            "Error: Problem encountered initializing memory!"
-        );
+        return MediaLoadResult::fail("Cold reset aborted:\n\n" + mem_.getLastError());
 
     pla_.reset();
 

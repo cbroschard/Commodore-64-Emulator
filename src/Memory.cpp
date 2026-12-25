@@ -117,47 +117,71 @@ void Memory::writeDirect(uint16_t address, uint8_t value)
 
 bool Memory::loadROM(const std::string& filename, std::vector<uint8_t>& targetBuffer, size_t expectedSize, const std::string& romName)
 {
+    const std::string description = romName + " ROM:\n" + filename;
+
     std::ifstream file(filename, std::ios::binary | std::ios::ate);
 
     if (!file.is_open())
+    {
+        lastError = "Unable to open " + description;
         return false;
+    }
 
     const std::streamsize fileSize = file.tellg();
 
     if (fileSize < 0)
+    {
+        lastError = "Unable to determine file size for " + description;
         return false;
+    }
 
     if (static_cast<size_t>(fileSize) != expectedSize)
+    {
+        lastError = "Invalid file size for " + description + "\n\nExpected: " + std::to_string(expectedSize) + " bytes\nActual: " +
+            std::to_string(fileSize) + " bytes";
         return false;
+    }
 
     file.seekg(0, std::ios::beg);
 
     if (!file)
+    {
+        lastError = "Unable to seek within " + description;
         return false;
+    }
 
-    if (targetBuffer.size() != expectedSize)
-        targetBuffer.resize(expectedSize);
+    targetBuffer.resize(expectedSize);
 
     if (!file.read(reinterpret_cast<char*>(targetBuffer.data()), static_cast<std::streamsize>(expectedSize)))
+    {
+        lastError = "Unable to read " + description;
         return false;
+    }
 
     return true;
 }
 
 bool Memory::Initialize(const std::string& basic, const std::string& kernal, const std::string& character)
 {
-    // Initialize RAM to 0
-    for (size_t i = 0; i < mem.size(); ++i)
-    {
-        mem[i] = (i & 0x40) ? 0xFF : 0x00;
-    }
+    lastError.clear();
 
-    // Load each ROM and check for successful load
-    if (!loadROM(basic, basicROM, BASIC_ROM_SIZE, "BASIC") || !loadROM(kernal, kernalROM, KERNAL_ROM_SIZE, "Kernal") ||
-        !loadROM(character, charROM, CHAR_ROM_SIZE, "CHAR"))
+    std::vector<uint8_t> basicTemp;
+    std::vector<uint8_t> kernalTemp;
+    std::vector<uint8_t> charTemp;
+
+    if (!loadROM(basic, basicTemp, BASIC_ROM_SIZE, "BASIC") || !loadROM(kernal, kernalTemp, KERNAL_ROM_SIZE, "KERNAL") ||
+        !loadROM(character, charTemp, CHAR_ROM_SIZE, "Character"))
     {
         return false;
     }
+
+    basicROM = std::move(basicTemp);
+    kernalROM = std::move(kernalTemp);
+    charROM = std::move(charTemp);
+
+    // Initialize RAM using the power-on pattern.
+    for (size_t i = 0; i < mem.size(); ++i)
+        mem[i] = (i & 0x40) ? 0xFF : 0x00;
 
     return true;
 }
