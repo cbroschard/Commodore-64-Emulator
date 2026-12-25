@@ -449,6 +449,8 @@ class EmulatorUI
 
         void releasePrinterPreviewTexture();
 
+        void setLogDirectory(const std::filesystem::path& path);
+
     private:
         bool fileDialogOpen_;
         std::string pendingPath_;
@@ -518,6 +520,10 @@ class EmulatorUI
         std::size_t printerTexturePage;
 
         std::shared_ptr<const std::vector<PrinterOutput::Page>> printerTextureSnapshot;
+
+        std::filesystem::path logDirectory_;
+
+        void openLogDirectory();
 
         // Printer paper controls
         bool printerFollowCurrentPage;

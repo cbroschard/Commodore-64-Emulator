@@ -7,6 +7,7 @@
 // strictly prohibited without the prior written consent of the author.
 #include <cmath>
 #include <cstdio>
+#include <exception>
 #include <fstream>
 #include <iostream>
 #include "EmulatorUI.h"
@@ -1696,12 +1697,17 @@ void EmulatorUI::installMenu(const MediaViewState& v)
 
             ImGui::Separator();
 
+            if (ImGui::MenuItem("Open Log Directory", nullptr, false, !logDirectory_.empty()))
+                openLogDirectory();
+
+            ImGui::Separator();
+
             if (ImGui::MenuItem("About"))
                 aboutRequested = true;
 
             ImGui::EndMenu();
         }
-        ImGui::EndMainMenuBar();
+                ImGui::EndMainMenuBar();
     }
 
     helpCenter.draw();
@@ -2733,6 +2739,64 @@ void EmulatorUI::releasePrinterPreviewTexture()
     printerTexturePage = 0;
 
     printerTextureSnapshot.reset();
+}
+
+void EmulatorUI::setLogDirectory(const std::filesystem::path& path)
+{
+    logDirectory_ = path;
+}
+
+void EmulatorUI::openLogDirectory()
+{
+    try
+    {
+        if (logDirectory_.empty())
+        {
+            showMediaLoadError({MediaType::System, "", "The log directory has not been configured.", MediaOperation::Open});
+            return;
+        }
+
+        std::filesystem::create_directories(logDirectory_);
+
+        const auto path = std::filesystem::absolute(logDirectory_).generic_u8string();
+
+        std::string url = "file://";
+
+        if (path.front() != '/')
+            url += '/';
+
+        // Encode characters that are not valid in a URI.
+        const char* hex = "0123456789ABCDEF";
+
+        for (unsigned char ch : path)
+        {
+            if ((ch >= 'A' && ch <= 'Z') ||
+                (ch >= 'a' && ch <= 'z') ||
+                (ch >= '0' && ch <= '9') ||
+                ch == '/' || ch == ':' ||
+                ch == '-' || ch == '_' ||
+                ch == '.' || ch == '~')
+            {
+                url += static_cast<char>(ch);
+            }
+            else
+            {
+                url += '%';
+                url += hex[ch >> 4];
+                url += hex[ch & 0x0F];
+            }
+        }
+
+        if (!SDL_OpenURL(url.c_str()))
+        {
+            showMediaLoadError({MediaType::System, logDirectory_.string(), std::string("Unable to open log directory:\n\n") + SDL_GetError(),
+                MediaOperation::Open});
+        }
+    }
+    catch (const std::exception& e)
+    {
+        showMediaLoadError({MediaType::System, logDirectory_.string(), e.what(), MediaOperation::Open});
+    }
 }
 
 const char* EmulatorUI::mediaTypeName(MediaType type)

@@ -11,6 +11,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include "Cartridge/ICartridgeHost.h"
@@ -160,6 +161,8 @@ class Computer : public ICartridgeHost
 
         bool isTurbo232VirtualModemAttached() const;
         bool isTurbo232VirtualModemOnline() const;
+
+        void setLogDirectory(const std::filesystem::path& path);
 
         // ML Monitor
         void enterMonitor();

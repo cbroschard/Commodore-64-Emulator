@@ -115,6 +115,7 @@ int main(int argc, char* argv[])
 
         // Make our c64
         Computer c64(paths.getImGuiConfigFile().string());
+        c64.setLogDirectory(paths.getLogDirectory());
 
         std::ifstream configFile(paths.getConfigFile());
 

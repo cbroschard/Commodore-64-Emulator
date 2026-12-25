@@ -564,6 +564,12 @@ bool Computer::isTurbo232VirtualModemOnline() const
     return components_.turbo232VirtualModem && components_.turbo232VirtualModem->isOnline();
 }
 
+void Computer::setLogDirectory(const std::filesystem::path& path)
+{
+    if (components_.ui)
+        components_.ui->setLogDirectory(path);
+}
+
 void Computer::enterMonitor()
 {
     if (components_.debug) components_.debug->openMonitor();
