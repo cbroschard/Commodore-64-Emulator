@@ -27,6 +27,8 @@ class IDE64Mapper : public CartridgeMapper, public IHasButton, public IHasIDE64S
 
         void reset() override;
 
+        inline bool supportsPRGLoading() const override { return true; }
+
         uint8_t read(uint16_t address) override;
         void write(uint16_t address, uint8_t value) override;
 

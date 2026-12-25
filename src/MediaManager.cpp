@@ -540,6 +540,19 @@ MediaLoadResult MediaManager::attachPRGImage(PRGLoadMode mode)
     if (state_.prgPath.empty())
         return MediaLoadResult::fail("No program image was selected.");
 
+    if (mode == PRGLoadMode::KeepCartridge && !canLoadPRGWithCartridge())
+    {
+        state_.prgAttached = false;
+        state_.prgLoaded = false;
+        state_.prgDelay = 0;
+        prgImage_.clear();
+
+        return MediaLoadResult::fail(
+            "The attached cartridge does not support "
+            "loading external programs.\n\n"
+            "Use Load Program instead.");
+    }
+
     const std::string path = state_.prgPath;
 
     try
@@ -1658,6 +1671,15 @@ bool MediaManager::ejectIDE64Image(uint32_t deviceIndex)
     return ide64->ejectIDE64Image(deviceIndex);
 }
 
+bool MediaManager::canLoadPRGWithCartridge() const
+{
+    if (!state_.cartAttached || !components_.cart)
+        return false;
+
+    const CartridgeMapper* mapper = components_.cart->getMapper();
+    return mapper && mapper->supportsPRGLoading();
+}
+
 const Cartridge* MediaManager::getCartridge() const
 {
     return components_.cart.get();
@@ -2008,6 +2030,9 @@ std::optional<MediaError> MediaManager::tick()
     {
         try
         {
+            if (prgLoadMode_ == PRGLoadMode::KeepCartridge && !canLoadPRGWithCartridge())
+                throw std::runtime_error("The current cartridge does not support " "the queued program load.");
+
             loadPrgIntoMem();
             state_.prgLoaded = true;
         }

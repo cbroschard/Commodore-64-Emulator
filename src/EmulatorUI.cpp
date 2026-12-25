@@ -838,8 +838,11 @@ void EmulatorUI::installMenu(const MediaViewState& v)
                     UiCommand::Type::AttachPRG);
             }
 
-            if (ImGui::MenuItem("Load Program with Cartridge...", nullptr, false, v.cartAttached))
+            if (ImGui::MenuItem("Load Program with Cartridge...", nullptr, false, v.cartSupportsPRGLoading))
                 startFileDialog("Select PRG/P00 Image", { ".prg", ".p00" }, UiCommand::Type::AttachPRGWithCartridge);
+
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("Load a program while preserving a compatible " "cartridge environment, such as IDE64.");
 
             ImGui::Separator();
 

@@ -165,6 +165,7 @@ class MediaManager
         // Load state effects
         inline bool isCartridgeAttached() const { return state_.cartAttached; }
         inline bool isTapeAttached() const { return state_.tapeAttached; }
+        bool canLoadPRGWithCartridge() const;
         const Cartridge* getCartridge() const;
         Cartridge* getCartridge();
         void pressButton(uint32_t index);

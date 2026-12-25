@@ -52,6 +52,10 @@ class CartridgeMapper
 
         virtual void reset() {}
 
+        // Whether the cartridge supports loading external
+        // programs while preserving its active environment.
+        virtual bool supportsPRGLoading() const { return false; }
+
         virtual void tick(uint32_t elapsedCycles) { (void)elapsedCycles; }
 
         // EEPROM API

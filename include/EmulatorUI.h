@@ -368,6 +368,7 @@ class EmulatorUI
         {
             bool diskAttached                   = false;       std::string diskPath;
             bool cartAttached                   = false;       std::string cartPath;
+            bool cartSupportsPRGLoading         = false;
             bool tapeAttached                   = false;       std::string tapePath;
             bool prgAttached                    = false;       std::string prgPath;
 
