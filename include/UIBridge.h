@@ -24,6 +24,7 @@ class UIBridge
         using VoidFn            = std::function<void()>;
         using ResetFn           = std::function<MediaLoadResult()>;
         using DebuggerStateFn   = std::function<EmulatorUI::DebuggerViewState()>;
+        using StateFn           = std::function<bool(const std::string&)>;
         using StringFn          = std::function<void(const std::string&)>;
         using BoolFn            = std::function<bool()>;
         using UInt32Fn          = std::function<uint32_t()>;
@@ -44,8 +45,8 @@ class UIBridge
          InputManager* input,
          std::atomic<bool>& uiPaused,
          std::atomic<bool>& running,
-         StringFn saveState,
-         StringFn loadState,
+         StateFn saveState,
+         StateFn loadState,
          ResetFn warmReset,
          ResetFn coldReset,
          StringFn setVideoMode,
@@ -87,8 +88,8 @@ class UIBridge
         std::atomic<bool>& uiPaused_;
         std::atomic<bool>& running_;
 
-        StringFn saveState_;
-        StringFn loadState_;
+        StateFn saveState_;
+        StateFn loadState_;
         ResetFn warmReset_;
         ResetFn coldReset_;
         StringFn setVideoMode_;

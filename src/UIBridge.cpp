@@ -5,6 +5,7 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <exception>
 #include <SDL3/SDL.h>
 #include "Cartridge.h"
 #include "Cartridge/CartridgeMapper.h"
@@ -22,8 +23,8 @@ UIBridge::UIBridge(EmulatorUI& ui,
                    InputManager* input,
                    std::atomic<bool>& uiPaused,
                    std::atomic<bool>& running,
-                   UIBridge::StringFn saveState,
-                   UIBridge::StringFn loadState,
+                   UIBridge::StateFn saveState,
+                   UIBridge::StateFn loadState,
                    UIBridge::ResetFn warmReset,
                    UIBridge::ResetFn coldReset,
                    UIBridge::StringFn setVideoMode,
@@ -639,21 +640,70 @@ void UIBridge::processCommands()
                 break;
 
             case UiCommand::Type::SaveState:
+            {
+                uiPaused_ = true;
+
+                bool success = false;
+                std::string error = "Unable to save emulator state.";
+
+                try
                 {
-                    uiPaused_ = true;
-
-                    if (saveState_) saveState_(cmd.path);
-
-                    uiPaused_ = false;
-                    break;
+                    if (saveState_)
+                        success = saveState_(cmd.path);
+                    else
+                        error = "Save state callback unavailable.";
                 }
+                catch (const std::exception& e)
+                {
+                    error = e.what();
+                }
+                catch (...)
+                {
+                    error = "Unknown exception while saving state.";
+                }
+
+                refreshPauseState();
+
+                if (!success)
+                {
+                    std::cerr << "[UIBridge] Save state failed: " << error << '\n';
+                    ui_.showMediaLoadError({MediaType::SaveState, cmd.path, error, MediaOperation::Save});
+                }
+
+                break;
+            }
+
             case UiCommand::Type::LoadState:
             {
                 uiPaused_ = true;
 
-                if (loadState_) loadState_(cmd.path);
+                bool success = false;
+                std::string error = "Unable to load emulator state.";
 
-                uiPaused_ = false;
+                try
+                {
+                    if (loadState_)
+                        success = loadState_(cmd.path);
+                    else
+                        error = "Load state callback unavailable.";
+                }
+                catch (const std::exception& e)
+                {
+                    error = e.what();
+                }
+                catch (...)
+                {
+                    error = "Unknown exception while loading state.";
+                }
+
+                refreshPauseState();
+
+                if (!success)
+                {
+                    std::cerr << "[UIBridge] Load state failed: " << error << '\n';
+                    ui_.showMediaLoadError({MediaType::SaveState, cmd.path, error, MediaOperation::Load});
+                }
+
                 break;
             }
 

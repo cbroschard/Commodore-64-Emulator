@@ -178,8 +178,8 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
 
     components.uiBridge = std::make_unique<UIBridge>(*components.ui, *components.expansionManager.get(), components.media.get(),
                                                       components.inputMgr.get(), runtime.uiPaused, runtime.running,
-                                                      [host](const std::string& p) { host->saveStateToFile(p); },
-                                                      [host](const std::string& p) { host->loadStateFromFile(p); },
+                                                      [host](const std::string& p) { return host->saveStateToFile(p); },
+                                                      [host](const std::string& p) { return host->loadStateFromFile(p); },
                                                       [host]() { return host->warmReset(); }, [host]() { return host->coldReset(); },
                                                       [host](const std::string& mode) { host->setVideoMode(mode); },
                                                       [host]() { host->enterMonitor(); }, [host]() { host->stepInstruction(); },
