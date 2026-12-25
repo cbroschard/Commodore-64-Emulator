@@ -130,7 +130,7 @@ public:
     bool queueSelectedT64Entry();
 
     // Blank disk creation
-    void createBlankDisk(int deviceNum, DriveModel model, const std::string& path);
+    MediaLoadResult createBlankDisk(int deviceNum, DriveModel model, const std::string& path);
 
     // Detachments
     bool ejectDiskImage(int dev, uint32_t mechanism = 0);

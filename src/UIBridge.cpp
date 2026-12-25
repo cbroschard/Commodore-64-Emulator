@@ -554,17 +554,28 @@ void UIBridge::processCommands()
                         break;
                 }
 
-                if (model == DriveModel::None)
-                    break;
+                const MediaLoadResult result = media_ ? media_->createBlankDisk(cmd.deviceNum, model, cmd.path)
+                    : MediaLoadResult::fail("Media manager unavailable.");
 
-                media_->createBlankDisk(cmd.deviceNum, model, cmd.path);
+                if (!result.success)
+                {
+                    std::cerr << "[UIBridge] Disk creation failed: " << result.error << '\n';
+                    ui_.showMediaLoadError({MediaType::Disk, cmd.path, result.error, MediaOperation::Create});
+                }
+
                 break;
             }
 
             case UiCommand::Type::DetachDrive:
-                if (media_)
-                    media_->detachDiskImage(cmd.deviceNum);
+            {
+                if (!media_ || !media_->detachDiskImage(cmd.deviceNum))
+                {
+                    reportPeripheralError(MediaType::Drive, "Unable to detach drive " + std::to_string(cmd.deviceNum) +
+                        ". Pending disk changes may not have been saved.", MediaOperation::Detach);
+                }
+
                 break;
+            }
 
             case UiCommand::Type::ResetDrive:
             {
@@ -707,9 +718,16 @@ void UIBridge::processCommands()
             }
 
             case UiCommand::Type::EjectDisk:
-                if (media_)
-                    media_->ejectDiskImage(cmd.deviceNum, cmd.mechanism);
+            {
+                if (!media_ || !media_->ejectDiskImage(cmd.deviceNum, cmd.mechanism))
+                {
+                    reportPeripheralError(MediaType::Disk, "Unable to eject disk from drive " + std::to_string(cmd.deviceNum) +
+                        ", mechanism " + std::to_string(cmd.mechanism) + ". Pending disk changes may not have been saved.",
+                        MediaOperation::Eject);
+                }
+
                 break;
+            }
 
             case UiCommand::Type::SaveState:
             {

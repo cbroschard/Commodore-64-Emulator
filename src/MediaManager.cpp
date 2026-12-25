@@ -7,6 +7,7 @@
 // strictly prohibited without the prior written consent of the author.
 #include "MediaManager.h"
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -1069,51 +1070,68 @@ bool MediaManager::queueSelectedT64Entry()
     return true;
 }
 
-void MediaManager::createBlankDisk(int deviceNum, DriveModel model, const std::string& path)
+MediaLoadResult MediaManager::createBlankDisk(int deviceNum, DriveModel model, const std::string& path)
 {
     if (path.empty())
-        return;
+        return MediaLoadResult::fail("No disk image filename was specified.");
 
     if (deviceNum < 8 || deviceNum > 11)
-        return;
+        return MediaLoadResult::fail("Invalid drive device number.");
 
     if (model == DriveModel::None)
-        return;
+        return MediaLoadResult::fail("Invalid drive model.");
 
     const std::string ext = lowerExt(path);
 
     if (!isExtCompatible(model, ext))
-        return;
-
-    // Do not replace an existing drive with a different model.
-    if (components_.drives[deviceNum])
-    {
-        if (components_.drives[deviceNum]->getDriveModel() != model)
-            return;
-    }
-
-    // Ensure the drive is attached to its correct bus.
-    if (!ensureDriveExists(deviceNum, model))
-        return;
+        return MediaLoadResult::fail("Disk format is incompatible with the selected drive.");
 
     const DiskFormat format = diskFormatForDriveModel(model);
 
     if (format == DiskFormat::Unknown)
-        return;
+        return MediaLoadResult::fail("Unsupported disk creation format.");
+
+    // Ensure the filename matches the actual disk format.
+    if ((format == DiskFormat::D64 && ext != ".d64") || (format == DiskFormat::D71 && ext != ".d71") ||
+        (format == DiskFormat::D81 && ext != ".d81"))
+    {
+        return MediaLoadResult::fail("The filename extension does not match " "the disk format being created.");
+    }
 
     try
     {
+        // Never overwrite an existing disk image.
+        if (std::filesystem::exists(path))
+            return MediaLoadResult::fail("A file already exists at the selected location.");
+
+        // Do not replace an existing drive with a different model.
+        if (components_.drives[deviceNum])
+        {
+            if (components_.drives[deviceNum]->getDriveModel() != model)
+                return MediaLoadResult::fail("The device already has a different drive model.");
+        }
+
+        if (!ensureDriveExists(deviceNum, model))
+            return MediaLoadResult::fail("Unable to initialize the selected disk drive.");
+
         DiskFactory factory;
+
         auto disk = factory.createBlank(path, format, "BLANK", "00");
-        attachDiskImage(deviceNum, model, path);
+
+        if (!disk)
+            return MediaLoadResult::fail("Unable to create or save the blank disk image. "
+                                         "Check the destination path and write permissions.");
+
+        const MediaLoadResult result = attachDiskImage(deviceNum, model, path);
+
+        if (!result.success)
+            return MediaLoadResult::fail("The disk image was created, but could not " "be mounted:\n\n" + result.error);
+
+        return MediaLoadResult::ok();
     }
     catch (const std::exception& e)
     {
-        #ifdef Debug
-                std::cout
-                    << "Blank disk creation failed: "
-                    << e.what() << "\n";
-        #endif
+        return MediaLoadResult::fail(e.what());
     }
 }
 
