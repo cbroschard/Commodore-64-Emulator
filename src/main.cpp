@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 #include "Common/ApplicationPaths.h"
+#include "Common/ErrorReporter.h"
 #include "Common/JoystickMapping.h"
 #include "Common/PaddlesMapping.h"
 #include "Computer.h"
@@ -80,7 +81,7 @@ int main(int argc, char* argv[])
 
         if (!paths.initialize())
         {
-            std::cerr << "Error: Unable to initialize " << "application paths." << std::endl;
+            ErrorReporter::showFatalError("Unable to initialize application paths.");
             return 1;
         }
 
@@ -91,7 +92,7 @@ int main(int argc, char* argv[])
 
         if (!configFile)
         {
-            std::cerr << "Error: Unable to open configuration file: " << paths.getConfigFile() << std::endl;
+            ErrorReporter::showFatalError("Unable to open configuration file:\n\n" + paths.getConfigFile().string());
             return 1;
         }
 
@@ -106,12 +107,12 @@ int main(int argc, char* argv[])
         }
         catch (const po::unknown_option& e)
         {
-            std::cerr << "Unknown option encountered: " << e.what() << std::endl;
+            ErrorReporter::showFatalError(std::string("Unknown configuration option:\n\n") + e.what());
             return 1;
         }
         catch (const po::required_option& e)
         {
-            std::cerr << "Error: " << e.what() << std::endl;
+            ErrorReporter::showFatalError(std::string("Missing required configuration option:\n\n") + e.what());
             return 1;
         }
 
@@ -325,7 +326,7 @@ int main(int argc, char* argv[])
 
         if (!boot)
         {
-            std::cerr << "Problem booting" << std::endl;
+            ErrorReporter::showFatalError("Unable to boot the Commodore 64 emulator.");
             return 1;
         }
 
@@ -339,17 +340,17 @@ int main(int argc, char* argv[])
     }
     catch (const std::runtime_error& error)
     {
-        std::cerr << "Error: Runtime error exception: " << error.what() << std::endl;
+        ErrorReporter::showFatalError(std::string("Runtime error:\n\n") + error.what());
         return 1;
     }
     catch (const std::exception& error)
     {
-        std::cerr << "Error: General exception: " << error.what() << std::endl;
+        ErrorReporter::showFatalError(std::string("Unexpected application error:\n\n") + error.what());
         return 1;
     }
     catch (...)
     {
-        std::cerr << "Error: Caught an unknown exception!" << std::endl;
+        ErrorReporter::showFatalError("An unknown application error occurred.");
         return 1;
     }
 }
