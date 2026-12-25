@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 #include "Common/DriveTypes.h"
@@ -188,7 +189,7 @@ public:
     void applyBootAttachments();
 
     // Call once per frame
-    void tick();
+    std::optional<MediaError> tick();
 
     void fillDriveStatusViews(std::vector<EmulatorUI::DriveStatusView>& out) const;
 

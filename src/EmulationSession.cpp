@@ -6,11 +6,14 @@
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
 #include <algorithm>
+#include <exception>
+#include <stdexcept>
 #include <thread>
 #include "Computer.h"
 #include "CPUTiming.h"
 #include "DebugManager.h"
 #include "EmulationSession.h"
+#include "Common/ErrorReporter.h"
 #include "IEEE488/IEEE488Bus.h"
 #include "MachineComponents.h"
 #include "MachineRomConfig.h"
@@ -304,12 +307,11 @@ bool EmulationSession::runFrame()
         }
         catch (const std::exception& e)
         {
-            std::cerr
-                << "Exception caught: "
-                << e.what()
-                << "\n";
-
-            return false;
+            throw std::runtime_error(std::string("Emulation execution failed:\n\n") + e.what());
+        }
+        catch (...)
+        {
+            throw std::runtime_error("An unknown exception occurred during emulation.");
         }
 
         if (vic_.isFrameDone())
@@ -350,7 +352,12 @@ bool EmulationSession::finalizeFrame()
     // This lets PAL/NTSC changes update runtime_.cpuCfg/frameDuration_
     // before we compute frameStep below.
     uiBridge_.processCommands();
-    media_.tick();
+
+    if (!runtime_.running)
+        return false;
+
+    if (const auto error = media_.tick())
+        ui_.showMediaLoadError(*error);
 
     // UI commands may have changed control port attachments.
     inputRouter_.updateMouseCapture();
@@ -358,11 +365,7 @@ bool EmulationSession::finalizeFrame()
     syncTimingFromRuntimeMode();
 
     if (!sidController_.recoverAudioSynchronization())
-    {
-        std::cerr << "Failed to recover SID audio synchronization!" << std::endl;
-        runtime_.running = false;
-        return false;
-    }
+        throw std::runtime_error("Unable to recover SID audio synchronization.");
 
     ui_.setMediaViewState(uiBridge_.buildMediaViewState());
 
@@ -462,9 +465,8 @@ void EmulationSession::shutdown()
 
     if (!result.success)
     {
-        std::cerr
-            << "[EmulationSession] Final media save failed: "
-            << result.error << '\n';
+        ErrorReporter::showWarning("Media Save Failure", "The emulator could not save all pending " "media changes during shutdown:\n\n" +
+            result.error);
     }
 }
 

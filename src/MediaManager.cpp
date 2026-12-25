@@ -1972,7 +1972,7 @@ void MediaManager::applyBootAttachments()
     }
 }
 
-void MediaManager::tick()
+std::optional<MediaError> MediaManager::tick()
 {
     if (state_.prgAttached && !state_.prgLoaded && state_.prgDelay <= 0)
     {
@@ -1985,15 +1985,22 @@ void MediaManager::tick()
     if (t64LoadPending_)
     {
         if (t64LoadDelay_ > 0)
-        {
             --t64LoadDelay_;
-        }
         else
         {
-            loadSelectedT64Entry();
+            // Clear the request before attempting the load.
             t64LoadPending_ = false;
+            t64LoadDelay_ = 0;
+
+            if (!loadSelectedT64Entry())
+            {
+                return MediaError{MediaType::Tape, state_.tapePath, "Unable to load the selected T64 program "
+                                  "into C64 memory.", MediaOperation::Load};
+            }
         }
     }
+
+    return std::nullopt;
 }
 
 void MediaManager::fillDriveStatusViews(std::vector<EmulatorUI::DriveStatusView>& out) const
