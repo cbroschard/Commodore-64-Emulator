@@ -378,8 +378,13 @@ bool EmulationSession::finalizeFrame()
     if (!runtime_.running)
         return false;
 
-    if (const auto error = media_.tick())
-        ui_.showMediaLoadError(*error);
+    // Only advance deferred media loading when emulation
+    // has actually executed and is not paused.
+    if (frameMeasurementValid_ && !runtime_.uiPaused.load() && !debug_.monitorController().isOpen() && !ui_.isFileDialogOpen())
+    {
+        if (const auto error = media_.tick())
+            ui_.showMediaLoadError(*error);
+    }
 
     // UI commands may have changed control port attachments.
     inputRouter_.updateMouseCapture();

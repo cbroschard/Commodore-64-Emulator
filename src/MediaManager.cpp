@@ -990,43 +990,49 @@ MediaLoadResult MediaManager::attachREU(REUModel model)
 
 bool MediaManager::loadSelectedT64Entry()
 {
-    if (!components_.cass || !components_.cass->isT64())
+    if (!components_.cass || !components_.bus || !components_.cass->isT64())
         return false;
 
-    T64LoadResult result = components_.cass->t64LoadPrgIntoMemory();
+    const T64LoadResult result = components_.cass->t64LoadPrgIntoMemory();
 
     if (!result.success)
         return false;
 
-    uint16_t scan = 0x0801;
-    uint16_t nextLine;
+    // Non-BASIC programs are loaded into memory,
+    // but must be executed manually.
+    if (result.prgStart != BASIC_PRG_START)
+        return true;
 
-    do
+    // Validate the BASIC program's linked list.
+    uint32_t scan = result.prgStart;
+    const uint32_t endAddress = result.prgEnd;
+
+    while (true)
     {
-        nextLine = components_.bus->readRAM(scan) | (components_.bus->readRAM(scan + 1) << 8);
+        if (scan + 2 > endAddress)
+            return false;
+
+        const uint16_t nextLine = components_.bus->readRAM(static_cast<uint16_t>(scan)) | (components_.bus->readRAM(
+                static_cast<uint16_t>(scan + 1)) << 8);
 
         if (nextLine == 0)
             break;
 
+        if (nextLine <= scan || static_cast<uint32_t>(nextLine) + 2 > endAddress)
+            return false;
+
         scan = nextLine;
     }
-    while (true);
 
-    const uint16_t basicEnd = scan + 2;
+    // Cassette::t64LoadPrgIntoMemory() already initializes
+    // the BASIC pointers and KERNAL end-of-load address.
+    // Do not overwrite them with the BASIC launcher end.
 
-    components_.bus->writeDirect(0x2B, 0x01);
-    components_.bus->writeDirect(0x2C, 0x08);
-
-    components_.bus->writeDirect(0x2D, basicEnd & 0xFF);
-    components_.bus->writeDirect(0x2E, basicEnd >> 8);
-
-    components_.bus->writeDirect(0x2F, basicEnd & 0xFF);
-    components_.bus->writeDirect(0x30, basicEnd >> 8);
-
-    components_.bus->writeDirect(0x31, basicEnd & 0xFF);
-    components_.bus->writeDirect(0x32, basicEnd >> 8);
-
-    const uint8_t runKeys[4] = { 0x52, 0x55, 0x4E, 0x0D };
+    // Queue RUN in the keyboard buffer.
+    const uint8_t runKeys[4] =
+    {
+        0x52, 0x55, 0x4E, 0x0D
+    };
 
     components_.bus->writeDirect(0xC6, 4);
 

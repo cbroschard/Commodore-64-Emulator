@@ -275,6 +275,10 @@ T64LoadResult Cassette::t64LoadPrgIntoMemory()
     result.prgStart = t64->getPrgStart();
     result.prgEnd   = t64->getPrgEnd();
 
+    // Reject invalid or empty program address ranges.
+    if (result.prgEnd <= result.prgStart)
+        return result;
+
     const uint8_t* prgData = t64->getPrgData();
     if (!prgData)
     {
@@ -282,14 +286,14 @@ T64LoadResult Cassette::t64LoadPrgIntoMemory()
         return result;
     }
 
-    // Update $AE/$AF with load address
-    bus->writeRAM(0xAE, result.prgEnd & 0xFF);
-    bus->writeRAM(0xAF, result.prgEnd >> 8);
-
     const uint32_t prgLen = static_cast<uint32_t>(result.prgEnd) - static_cast<uint32_t>(result.prgStart);
 
     for (uint32_t i = 0; i < prgLen; ++i)
         bus->writeRAM(static_cast<uint16_t>(result.prgStart + i), prgData[i]);
+
+    // Update $AE/$AF with load address
+    bus->writeRAM(0xAE, result.prgEnd & 0xFF);
+    bus->writeRAM(0xAF, result.prgEnd >> 8);
 
     if (result.prgStart == 0x0801)
     {
