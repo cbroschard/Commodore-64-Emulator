@@ -933,44 +933,71 @@ void UIBridge::processCommands()
                 break;
 
             case UiCommand::Type::SetSIDMuted:
-                if (setSIDMuted_)
-                    setSIDMuted_(cmd.sidId, cmd.sidMuted);
+            {
+                if (!setSIDMuted_ || !setSIDMuted_(cmd.sidId, cmd.sidMuted))
+                    reportSIDError(cmd.sidId, "Unable to change mute setting.", MediaOperation::Configure);
+
                 break;
+            }
 
             case UiCommand::Type::SetSIDVolume:
-                if (setSIDVolume_)
-                    setSIDVolume_(cmd.sidId, cmd.sidVolume);
+            {
+                if (!setSIDVolume_ || !setSIDVolume_(cmd.sidId, cmd.sidVolume))
+                    reportSIDError(cmd.sidId, "Unable to change volume.", MediaOperation::Configure);
+
                 break;
+            }
 
             case UiCommand::Type::SetSIDPanning:
-                if (setSIDPanning_)
-                    setSIDPanning_(cmd.sidId, cmd.sidPanning);
+            {
+                if (!setSIDPanning_ || !setSIDPanning_(cmd.sidId, cmd.sidPanning))
+                    reportSIDError(cmd.sidId, "Unable to change stereo panning.", MediaOperation::Configure);
+
                 break;
+            }
 
             case UiCommand::Type::SetSIDEnabled:
-                if (setSIDEnabled_)
-                    setSIDEnabled_(cmd.sidId, cmd.sidEnabled);
+            {
+                if (!setSIDEnabled_ || !setSIDEnabled_(cmd.sidId, cmd.sidEnabled))
+                {
+                    reportSIDError(cmd.sidId, cmd.sidEnabled ? "Unable to enable SID chip." : "Unable to disable SID chip.",
+                        cmd.sidEnabled ? MediaOperation::Enable : MediaOperation::Disable);
+                }
+
                 break;
+            }
 
             case UiCommand::Type::SetSIDModel:
-                if (setSIDChipModel_)
-                    setSIDChipModel_(cmd.sidId, cmd.sid8580);
+            {
+                if (!setSIDChipModel_ || !setSIDChipModel_(cmd.sidId, cmd.sid8580))
+                    reportSIDError(cmd.sidId, "Unable to change SID chip model.", MediaOperation::Configure);
+
                 break;
+            }
 
             case UiCommand::Type::SetSIDAddress:
-                if (setSIDAddress_)
-                    setSIDAddress_(cmd.sidId, cmd.sidBaseAddress);
+            {
+                if (!setSIDAddress_ || !setSIDAddress_(cmd.sidId, cmd.sidBaseAddress))
+                    reportSIDError(cmd.sidId, "Unable to change SID base address.", MediaOperation::Configure);
+
                 break;
+            }
 
             case UiCommand::Type::AddSID:
-                if (addSID_)
-                    addSID_(cmd.sidId, cmd.sidBaseAddress, cmd.sid8580);
+            {
+                if (!addSID_ || !addSID_(cmd.sidId, cmd.sidBaseAddress, cmd.sid8580))
+                    reportSIDError(cmd.sidId, "Unable to add SID chip.", MediaOperation::Attach);
+
                 break;
+            }
 
             case UiCommand::Type::RemoveSID:
-                if (removeSID_)
-                    removeSID_(cmd.sidId);
+            {
+                if (!removeSID_ || !removeSID_(cmd.sidId))
+                    reportSIDError(cmd.sidId, "Unable to remove SID chip.", MediaOperation::Detach);
+
                 break;
+            }
 
             case UiCommand::Type::SetREU:
             {
@@ -1043,4 +1070,13 @@ bool UIBridge::requestQuit()
 
     running_ = false;
     return true;
+}
+
+void UIBridge::reportSIDError(uint8_t id, const std::string& reason, MediaOperation operation)
+{
+    const std::string message = "SID ID " + std::to_string(id) + ": " + reason;
+
+    std::cerr << "[UIBridge] " << message << '\n';
+
+    ui_.showMediaLoadError({MediaType::SID, "", message, operation});
 }
