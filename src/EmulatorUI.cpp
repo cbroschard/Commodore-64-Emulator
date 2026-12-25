@@ -41,7 +41,7 @@ EmulatorUI::EmulatorUI() :
     pendingDriveType_(UiCommand::DriveType::D1541),
     pendingMechanism_(0),
     keyboardShortcutsOpen(false),
-    mediaErrorPending(false),
+    mediaErrorActive_(false),
     printerPreviewOpen(false),
     printerPreviewPage(0),
     printerPreviewZoom(1.0f),
@@ -74,10 +74,15 @@ void EmulatorUI::draw(SDL_Renderer* renderer)
     drawPrinterPreview(snapshot, renderer);
     drawDebugger(snapshot);
 
-    if (mediaErrorPending)
+    // Display the next queued error when no error is active.
+    if (!mediaErrorActive_ && !mediaErrorQueue_.empty())
     {
+        mediaError = std::move(mediaErrorQueue_.front());
+        mediaErrorQueue_.pop_front();
+
+        mediaErrorActive_ = true;
+
         ImGui::OpenPopup("Emulator Error");
-        mediaErrorPending = false;
     }
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -121,7 +126,11 @@ void EmulatorUI::draw(SDL_Renderer* renderer)
         // Specific error message
         ImGui::TextUnformatted("Reason:");
 
-        ImGui::TextWrapped("%s", mediaError.reason.c_str());
+        if (!mediaErrorQueue_.empty())
+        {
+            ImGui::Spacing();
+            ImGui::TextDisabled("Additional pending errors: %zu", mediaErrorQueue_.size());
+        }
 
         // Footer dimensions
         const float buttonWidth = 140.0f;
@@ -145,7 +154,10 @@ void EmulatorUI::draw(SDL_Renderer* renderer)
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, (availableWidth - buttonWidth) * 0.5f));
 
         if (ImGui::Button("OK", ImVec2(buttonWidth, buttonHeight)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        {
+            mediaErrorActive_ = false;
             ImGui::CloseCurrentPopup();
+        }
 
         ImGui::EndPopup();
     }
@@ -2692,8 +2704,7 @@ UiCommand::DriveType EmulatorUI::getDriveTypeForDev(const MediaViewState& v, int
 
 void EmulatorUI::showMediaLoadError(const MediaError& error)
 {
-    mediaError = error;
-    mediaErrorPending = true;
+    mediaErrorQueue_.push_back(error);
 }
 
 void EmulatorUI::releasePrinterPreviewTexture()

@@ -12,6 +12,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <initializer_list>
 #include <memory>
@@ -472,9 +473,10 @@ class EmulatorUI
         HelpCenter helpCenter;
         bool keyboardShortcutsOpen;
 
-        // Media error dialog
+        // Media error dialog queue
+        std::deque<MediaError> mediaErrorQueue_;
         MediaError mediaError;
-        bool mediaErrorPending;
+        bool mediaErrorActive_;
 
         struct FileDialog
         {
