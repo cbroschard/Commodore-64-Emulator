@@ -2267,27 +2267,6 @@ void MediaManager::loadPrgIntoMem()
 
     if (loadAddr == BASIC_PRG_START)
     {
-        uint32_t scan = loadAddr;
-
-        while (true)
-        {
-            // Ensure the next-line pointer is inside the loaded program.
-            if (scan + 2 > endProgramData)
-                throw std::runtime_error("BASIC program has an invalid end address.");
-
-            const uint16_t nextLine = components_.bus->readRAM(static_cast<uint16_t>(scan)) |(components_.bus->readRAM(
-                    static_cast<uint16_t>(scan + 1)) << 8);
-
-            if (nextLine == 0)
-                break;
-
-            // BASIC line pointers must advance through memory.
-            if (nextLine <= scan || static_cast<uint32_t>(nextLine) + 2 > endProgramData)
-                throw std::runtime_error("BASIC program contains an invalid line pointer.");
-
-            scan = nextLine;
-        }
-
         if (endProgramData > 0xFFFFu)
             throw std::runtime_error("BASIC program end address exceeds memory.");
 

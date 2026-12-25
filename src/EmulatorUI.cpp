@@ -127,6 +127,7 @@ void EmulatorUI::draw(SDL_Renderer* renderer)
 
         // Specific error message
         ImGui::TextUnformatted("Reason:");
+        ImGui::TextWrapped("%s", mediaError.reason.c_str());
 
         if (!mediaErrorQueue_.empty())
         {
