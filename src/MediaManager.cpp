@@ -861,61 +861,61 @@ MediaLoadResult MediaManager::attachMPS803(int deviceNum)
     return MediaLoadResult::ok();
 }
 
-bool MediaManager::attachT64Image()
+MediaLoadResult MediaManager::attachT64Image()
 {
+    if (!components_.cass)
+        return MediaLoadResult::fail("Cassette hardware unavailable.");
+
     if (state_.tapePath.empty())
-        return false;
+        return MediaLoadResult::fail("No T64 image was selected.");
+
+    if (!coldReset_)
+        return MediaLoadResult::fail("Cold reset callback unavailable.");
+
+    t64LoadPending_ = false;
+    t64LoadDelay_ = 0;
 
     state_.tapeAttached = false;
 
-    // Stop and eject any existing cassette
+    // Stop and eject any existing cassette.
     components_.cass->stop();
     components_.cass->eject();
 
-    // Attempt to load the T64 image
     if (!components_.cass->loadCassette(state_.tapePath, videoMode_))
     {
-        state_.tapeAttached = false;
         state_.tapePath.clear();
-
-        t64LoadPending_ = false;
-        t64LoadDelay_ = 0;
-
-        return false;
+        return MediaLoadResult::fail("Unable to load the T64 image. " "The file may be invalid or corrupted.");
     }
 
-    // Ensure the loaded image is actually a T64
     if (!components_.cass->isT64())
     {
         components_.cass->eject();
-
-        state_.tapeAttached = false;
         state_.tapePath.clear();
-
-        t64LoadPending_ = false;
-        t64LoadDelay_ = 0;
-
-        return false;
+        return MediaLoadResult::fail("The selected image is not a valid T64 file.");
     }
 
-    // Prevent cold reset from trying to re-attach this T64
-    state_.tapeAttached = false;
+    const MediaLoadResult result = coldReset_();
 
-    if (coldReset_)
-        coldReset_();
-
-    // Restore MediaManager state after cold reset
+    // The image remains mounted even if reset fails.
     state_.tapeAttached = true;
 
-    // Queue T64 loading with the existing delay
+    if (!result.success)
+        return MediaLoadResult::fail("The T64 image was mounted, but the " "required cold reset failed:\n\n" + result.error);
+
     t64LoadPending_ = true;
     t64LoadDelay_ = 140;
 
-    return true;
+    return MediaLoadResult::ok();
 }
 
 bool MediaManager::attachRawTapeImage()
 {
+    if (!components_.cass)
+        return false;
+
+    t64LoadPending_ = false;
+    t64LoadDelay_ = 0;
+
     if (state_.tapePath.empty())
         return false;
 
@@ -1052,22 +1052,30 @@ bool MediaManager::selectT64Entry(size_t index)
     return components_.cass->selectT64Entry(index);
 }
 
-bool MediaManager::queueSelectedT64Entry()
+MediaLoadResult MediaManager::queueSelectedT64Entry()
 {
     if (!components_.cass || !components_.cass->isT64())
-        return false;
+        return MediaLoadResult::fail("No T64 image is currently attached.");
+
+    if (!coldReset_)
+        return MediaLoadResult::fail("Cold reset callback unavailable.");
+
+    t64LoadPending_ = false;
+    t64LoadDelay_ = 0;
 
     state_.tapeAttached = false;
 
-    if (coldReset_)
-        coldReset_();
+    const MediaLoadResult result = coldReset_();
 
     state_.tapeAttached = true;
+
+    if (!result.success)
+        return MediaLoadResult::fail("Unable to load the selected T64 entry:\n\n" + result.error);
 
     t64LoadPending_ = true;
     t64LoadDelay_ = 140;
 
-    return true;
+    return MediaLoadResult::ok();
 }
 
 MediaLoadResult MediaManager::createBlankDisk(int deviceNum, DriveModel model, const std::string& path)
@@ -1872,28 +1880,39 @@ bool MediaManager::ensureDriveExists(int deviceNum, DriveModel model)
 
 void MediaManager::tapePlay()
 {
-    components_.cass->play();
+    if (components_.cass)
+        components_.cass->play();
 }
 
 void MediaManager::tapeStop()
 {
-    components_.cass->stop();
+    if (components_.cass)
+        components_.cass->stop();
 }
 
 void MediaManager::tapeRewind()
 {
-    components_.cass->rewind();
+    if (components_.cass)
+        components_.cass->rewind();
 }
 
 void MediaManager::tapeFastForward()
 {
-    components_.cass->fastForward();
+    if (components_.cass)
+        components_.cass->fastForward();
 }
 
 void MediaManager::tapeEject()
 {
-    components_.cass->stop();
-    components_.cass->eject();
+    t64LoadPending_ = false;
+    t64LoadDelay_ = 0;
+
+    if (components_.cass)
+    {
+        components_.cass->stop();
+        components_.cass->eject();
+    }
+
     state_.tapeAttached = false;
     state_.tapePath.clear();
 }

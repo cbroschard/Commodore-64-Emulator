@@ -346,22 +346,20 @@ void UIBridge::processCommands()
                 break;
 
             case UiCommand::Type::AttachT64:
+            {
+                MediaLoadResult result = MediaLoadResult::fail("Media manager unavailable.");
+
                 if (media_)
                 {
                     media_->setTapePath(cmd.path);
-
-                    if (!media_->attachT64Image())
-                    {
-                        ui_.showMediaLoadError({
-                            MediaType::Tape,
-                            cmd.path,
-                            "The T64 image could not be loaded. "
-                            "The file may contain an invalid header "
-                            "or unsupported directory information."
-                        });
-                    }
+                    result = media_->attachT64Image();
                 }
+
+                if (!result.success)
+                    ui_.showMediaLoadError({MediaType::Tape, cmd.path, result.error, MediaOperation::Load});
+
                 break;
+            }
 
             case UiCommand::Type::AttachRawTape:
                 if (media_)
@@ -381,14 +379,22 @@ void UIBridge::processCommands()
                 break;
 
             case UiCommand::Type::SelectT64Entry:
-                if (media_)
-                    media_->selectT64Entry(cmd.t64EntryIndex);
+            {
+                if (!media_ || !media_->selectT64Entry(cmd.t64EntryIndex))
+                    reportPeripheralError(MediaType::Tape, "Unable to select T64 directory entry.", MediaOperation::Configure);
+
                 break;
+            }
 
             case UiCommand::Type::LoadT64Entry:
-                if (media_)
-                    media_->queueSelectedT64Entry();
+            {
+                const MediaLoadResult result = media_ ? media_->queueSelectedT64Entry() : MediaLoadResult::fail("Media manager unavailable.");
+
+                if (!result.success)
+                    reportPeripheralError(MediaType::Tape, result.error, MediaOperation::Load);
+
                 break;
+            }
 
             case UiCommand::Type::AttachVirtualModem:
             {

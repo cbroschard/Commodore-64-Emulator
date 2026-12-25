@@ -118,7 +118,7 @@ public:
     MediaLoadResult attachPRGImage(PRGLoadMode mode);
     MediaLoadResult attachCRTImage();
     MediaLoadResult attachMPS803(int deviceNum = 4);
-    bool attachT64Image();
+    MediaLoadResult attachT64Image();
     bool attachRawTapeImage();
     MediaLoadResult attachREU(REUModel model);
 
@@ -127,7 +127,7 @@ public:
     void fillT64EntryViews(std::vector<EmulatorUI::T64EntryView>& out, size_t& selected) const;
 
     bool selectT64Entry(size_t index);
-    bool queueSelectedT64Entry();
+    MediaLoadResult queueSelectedT64Entry();
 
     // Blank disk creation
     MediaLoadResult createBlankDisk(int deviceNum, DriveModel model, const std::string& path);
