@@ -622,50 +622,60 @@ void UIBridge::processCommands()
 
             case UiCommand::Type::DetachPrinter:
             {
-                if (media_)
-                    media_->detachPrinter();
+                if (!media_ || !media_->detachPrinter())
+                    reportPeripheralError(MediaType::Printer, "Unable to detach printer.", MediaOperation::Detach);
+
                 break;
             }
 
             case UiCommand::Type::ResetPrinter:
             {
-                if (media_)
-                    media_->resetPrinter();
+                if (!media_ || !media_->resetPrinter())
+                    reportPeripheralError(MediaType::Printer, "Unable to reset printer.", MediaOperation::Reset);
+
                 break;
             }
 
             case UiCommand::Type::SetPrinterOnline:
             {
-                if (media_)
-                    media_->setPrinterOnline(cmd.printerOnline);
+                if (!media_ || !media_->setPrinterOnline(cmd.printerOnline))
+                {
+                    reportPeripheralError(MediaType::Printer, cmd.printerOnline ? "Unable to bring printer online."
+                            : "Unable to take printer offline.", MediaOperation::Configure);
+                }
+
                 break;
             }
 
             case UiCommand::Type::PrinterLineFeed:
             {
-                if (media_)
-                    media_->printerLineFeed();
+                if (!media_ || !media_->printerLineFeed())
+                    reportPeripheralError(MediaType::Printer, "Unable to perform printer line feed.", MediaOperation::Execute);
+
                 break;
             }
 
             case UiCommand::Type::PrinterFormFeed:
             {
-                if (media_)
-                    media_->printerFormFeed();
+                if (!media_ || !media_->printerFormFeed())
+                    reportPeripheralError(MediaType::Printer, "Unable to perform printer form feed.", MediaOperation::Execute);
+
                 break;
             }
 
             case UiCommand::Type::PrinterClearCurrentPage:
             {
-                if (media_)
-                    media_->printerClearCurrentPage();
+                if (!media_ || !media_->printerClearCurrentPage())
+                    reportPeripheralError(MediaType::Printer, "Unable to clear current printer page.", MediaOperation::Execute);
+
                 break;
             }
 
             case UiCommand::Type::PrinterClearAllPages:
             {
-                if (media_)
-                    media_->printerClearAllPages();
+                if (!media_ || !media_->printerClearAllPages())
+                    reportPeripheralError(MediaType::Printer, "Unable to clear all printer pages.", MediaOperation::Execute);
+
                 break;
             }
 
