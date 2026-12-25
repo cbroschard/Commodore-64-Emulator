@@ -393,60 +393,132 @@ void UIBridge::processCommands()
             case UiCommand::Type::AttachVirtualModem:
             {
                 expansionManager_.attachVirtualModem();
+
+                if (!expansionManager_.isVirtualModemAttached())
+                    reportPeripheralError(MediaType::Modem, "Unable to attach virtual modem.", MediaOperation::Attach);
+
                 break;
             }
 
             case UiCommand::Type::DetachVirtualModem:
             {
                 expansionManager_.detachVirtualModem();
+
+                if (expansionManager_.isVirtualModemAttached())
+                    reportPeripheralError(MediaType::Modem, "Unable to detach virtual modem.", MediaOperation::Detach);
+
                 break;
             }
 
             case UiCommand::Type::SetRS232Baud:
             {
                 expansionManager_.setRS232Baud(cmd.rs232Baud);
+
+                if (expansionManager_.getRS232Baud() != cmd.rs232Baud)
+                    reportPeripheralError(MediaType::Modem, "Unable to set RS-232 baud rate.", MediaOperation::Configure);
+
                 break;
             }
 
             case UiCommand::Type::EnableSwiftLink:
-                    expansionManager_.enableSwiftLink();
+            {
+                expansionManager_.enableSwiftLink();
+
+                if (!expansionManager_.isSwiftLinkEnabled())
+                    reportPeripheralError(MediaType::SwiftLink, "Unable to enable SwiftLink.", MediaOperation::Enable);
+
                 break;
+            }
 
             case UiCommand::Type::DisableSwiftLink:
-                    expansionManager_.disableSwiftLink();
+            {
+                expansionManager_.disableSwiftLink();
+
+                if (expansionManager_.isSwiftLinkEnabled())
+                    reportPeripheralError(MediaType::SwiftLink, "Unable to disable SwiftLink.", MediaOperation::Disable);
+
                 break;
+            }
 
             case UiCommand::Type::SetSwiftLinkBaseAddress:
-                    expansionManager_.setSwiftLinkBaseAddress(cmd.swiftLinkBaseAddress);
+            {
+                expansionManager_.setSwiftLinkBaseAddress(cmd.swiftLinkBaseAddress);
+
+                if (expansionManager_.getSwiftLinkBaseAddress() != cmd.swiftLinkBaseAddress)
+                    reportPeripheralError(MediaType::SwiftLink, "Unable to change SwiftLink base address.", MediaOperation::Configure);
+
                 break;
+            }
 
             case UiCommand::Type::AttachSwiftLinkVirtualModem:
+            {
                 expansionManager_.attachSwiftLinkVirtualModem();
+
+                if (!expansionManager_.isSwiftLinkVirtualModemAttached())
+                    reportPeripheralError(MediaType::SwiftLink, "Unable to attach SwiftLink virtual modem.", MediaOperation::Attach);
+
                 break;
+            }
 
             case UiCommand::Type::DetachSwiftLinkVirtualModem:
-                    expansionManager_.detachSwiftLinkVirtualModem();
+            {
+                expansionManager_.detachSwiftLinkVirtualModem();
+
+                if (expansionManager_.isSwiftLinkVirtualModemAttached())
+                    reportPeripheralError(MediaType::SwiftLink, "Unable to detach SwiftLink virtual modem.", MediaOperation::Detach);
+
                 break;
+            }
 
             case UiCommand::Type::EnableTurbo232:
-                    expansionManager_.enableTurbo232();
+            {
+                expansionManager_.enableTurbo232();
+
+                if (!expansionManager_.isTurbo232Enabled())
+                    reportPeripheralError(MediaType::Turbo232, "Unable to enable Turbo232.", MediaOperation::Enable);
+
                 break;
+            }
 
             case UiCommand::Type::DisableTurbo232:
-                    expansionManager_.disableTurbo232();
+            {
+                expansionManager_.disableTurbo232();
+
+                if (expansionManager_.isTurbo232Enabled())
+                    reportPeripheralError(MediaType::Turbo232, "Unable to disable Turbo232.", MediaOperation::Disable);
+
                 break;
+            }
 
             case UiCommand::Type::SetTurbo232BaseAddress:
-                    expansionManager_.setTurbo232BaseAddress(cmd.turbo232BaseAddress);
+            {
+                expansionManager_.setTurbo232BaseAddress(cmd.turbo232BaseAddress);
+
+                if (expansionManager_.getTurbo232BaseAddress() != cmd.turbo232BaseAddress)
+                    reportPeripheralError(MediaType::Turbo232, "Unable to change Turbo232 base address.", MediaOperation::Configure);
+
                 break;
+            }
 
             case UiCommand::Type::AttachTurbo232VirtualModem:
-                    expansionManager_.attachTurbo232VirtualModem();
+            {
+                expansionManager_.attachTurbo232VirtualModem();
+
+                if (!expansionManager_.isTurbo232VirtualModemAttached())
+                    reportPeripheralError(MediaType::Turbo232, "Unable to attach Turbo232 virtual modem.", MediaOperation::Attach);
+
                 break;
+            }
 
             case UiCommand::Type::DetachTurbo232VirtualModem:
-                    expansionManager_.detachTurbo232VirtualModem();
+            {
+                expansionManager_.detachTurbo232VirtualModem();
+
+                if (expansionManager_.isTurbo232VirtualModemAttached())
+                    reportPeripheralError(MediaType::Turbo232, "Unable to detach Turbo232 virtual modem.", MediaOperation::Detach);
+
                 break;
+            }
 
             case UiCommand::Type::CreateBlankDisk:
             {
@@ -1079,4 +1151,11 @@ void UIBridge::reportSIDError(uint8_t id, const std::string& reason, MediaOperat
     std::cerr << "[UIBridge] " << message << '\n';
 
     ui_.showMediaLoadError({MediaType::SID, "", message, operation});
+}
+
+void UIBridge::reportPeripheralError(MediaType type, const std::string& reason, MediaOperation operation)
+{
+    std::cerr << "[UIBridge] " << reason << '\n';
+
+    ui_.showMediaLoadError({type, "", reason, operation});
 }

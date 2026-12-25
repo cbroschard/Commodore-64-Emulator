@@ -114,6 +114,7 @@ class UIBridge
         void refreshPauseState();
 
         void reportSIDError(uint8_t id, const std::string& reason, MediaOperation operation);
+        void reportPeripheralError(MediaType type, const std::string& reason, MediaOperation operation);
 };
 
 #endif // UIBRIDGE_H
