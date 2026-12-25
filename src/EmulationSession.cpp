@@ -69,47 +69,68 @@ EmulationSession::~EmulationSession() = default;
 
 bool EmulationSession::run()
 {
-    if (!initializeMachine())
-        return false;
-
-    runtime_.performance.reset();
-
-    while (runtime_.running)
+    try
     {
-        const auto frameStart = std::chrono::steady_clock::now();
-
-        processEvents();
-
-        // Quit events must stop execution immediately.
-        if (!runtime_.running)
-            break;
-
-        if (!runFrame())
-            break;
-
-        if (!runtime_.running)
-            break;
-
-        if (!finalizeFrame())
-            break;
-
-        const auto frameEnd = std::chrono::steady_clock::now();
-
-        if (frameMeasurementValid_ && !runtime_.uiPaused.load())
+        if (!initializeMachine())
         {
-            auto& stats = runtime_.performance;
-
-            const double activeMs = std::chrono::duration<double, std::milli>(frameEnd - frameStart).count();
-
-            stats.frames += executedVideoFrames_;
-            stats.cycles += executedFrameCycles_;
-
-            stats.totalExecutionMs += frameExecutionMs_;
-            stats.maxExecutionMs = std::max(stats.maxExecutionMs, frameExecutionMs_);
-
-            stats.totalActiveMs += activeMs;
-            stats.maxActiveFrameMs = std::max(stats.maxActiveFrameMs, activeMs);
+            shutdown();
+            return false;
         }
+
+        runtime_.performance.reset();
+
+        while (runtime_.running)
+        {
+            const auto frameStart = std::chrono::steady_clock::now();
+
+            processEvents();
+
+            // Quit events must stop execution immediately.
+            if (!runtime_.running)
+                break;
+
+            if (!runFrame())
+                break;
+
+            if (!runtime_.running)
+                break;
+
+            if (!finalizeFrame())
+                break;
+
+            const auto frameEnd = std::chrono::steady_clock::now();
+
+            if (frameMeasurementValid_ && !runtime_.uiPaused.load())
+            {
+                auto& stats = runtime_.performance;
+
+                const double activeMs = std::chrono::duration<double, std::milli>(frameEnd - frameStart).count();
+
+                stats.frames += executedVideoFrames_;
+                stats.cycles += executedFrameCycles_;
+                stats.totalExecutionMs += frameExecutionMs_;
+                stats.maxExecutionMs = std::max(stats.maxExecutionMs, frameExecutionMs_);
+                stats.totalActiveMs += activeMs;
+                stats.maxActiveFrameMs = std::max(stats.maxActiveFrameMs, activeMs);
+            }
+        }
+    }
+    catch (...)
+    {
+        // Attempt cleanup without masking the original exception.
+        try
+        {
+            shutdown();
+        }
+        catch (...)
+        {
+            std::cerr
+                << "[EmulationSession] Cleanup failed "
+                << "following an exception.\n";
+        }
+
+        // Allow main.cpp to display the fatal error dialog.
+        throw;
     }
 
     shutdown();
