@@ -34,10 +34,10 @@ class ControlPortDevice
         virtual uint8_t readPotY() const { return 0xFF; }
 
         // CIA output signal changes
-        virtual void portChanged(uint8_t value, uint8_t ddr) {}
+        virtual void portChanged([[maybe_unused]]uint8_t value, [[maybe_unused]]uint8_t ddr) {}
 
         // Cycle-dependent device processing
-        virtual void tick(uint32_t cyclesElapsed) {}
+        virtual void tick([[maybe_unused]]uint32_t cyclesElapsed) {}
 
         // Reset device state
         virtual void reset() {}

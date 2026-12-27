@@ -18,16 +18,16 @@ public:
     virtual ~UserPortDevice() = default;
 
     virtual void reset() {}
-    virtual void tick(uint32_t cyclesElapsed) {}
+    virtual void tick([[maybe_unused]]uint32_t cyclesElapsed) {}
 
-    virtual void portAChanged(uint8_t value, uint8_t ddr) {}
-    virtual void portBChanged(uint8_t value, uint8_t ddr) {}
+    virtual void portAChanged([[maybe_unused]]uint8_t value, [[maybe_unused]]uint8_t ddr) {}
+    virtual void portBChanged([[maybe_unused]]uint8_t value, [[maybe_unused]]uint8_t ddr) {}
 
     virtual uint8_t readPortB() const { return 0xFF; }
 
     virtual std::string debugString() const { return "  Device: generic\n"; }
     virtual std::string debugRS232String() const { return "RS-232 not supported by attached User Port device\n"; }
-    virtual std::string selfTestRS232(uint8_t value,  RS232Device::Parity parity) { return "RS-232 not supported by attached User Port device\n"; }
+    virtual std::string selfTestRS232([[maybe_unused]]uint8_t value,  [[maybe_unused]]RS232Device::Parity parity) { return "RS-232 not supported by attached User Port device\n"; }
     virtual std::string selfTestRS232Multi() { return "RS-232 not supported by attached User Port device\n"; }
     virtual std::string selfTestUserPortRS232Formats() { return "RS-232 not supported by attached User Port device\n"; }
     virtual std::string selfTestUserPortRS232FlowControl() { return "RS-232 not supported by attached User Port device\n"; }

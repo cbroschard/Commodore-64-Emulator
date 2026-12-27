@@ -26,7 +26,7 @@ class TapeImage
 
         virtual bool loadTape(const std::string& filePath, VideoMode mode) = 0;
         virtual void rewind() = 0;
-        virtual uint64_t fastForwardCycles(uint64_t cyclesToSkip) { return 0; }
+        virtual uint64_t fastForwardCycles([[maybe_unused]]uint64_t cyclesToSkip) { return 0; }
         virtual void simulateLoading() = 0;
         virtual bool currentBit() const = 0;
         virtual bool isT64() const;
@@ -40,7 +40,7 @@ class TapeImage
         virtual uint8_t debugTapeVersion() const { return 0; }
         virtual size_t debugPulseIndex() const { return 0; }
         virtual size_t debugPulseCount() const { return 0; }
-        virtual uint32_t debugNextPulse(size_t offset = 0) const { return 0; }
+        virtual uint32_t debugNextPulse([[maybe_unused]]size_t offset = 0) const { return 0; }
         virtual uint32_t debugPulseRemaining() const { return 0; }
 
         // Savestate hooks (default no-op)

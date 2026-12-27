@@ -127,8 +127,8 @@ class CIA6526
         virtual uint8_t readPortA() = 0;
         virtual uint8_t readPortB() = 0;
 
-        virtual void portAOutputChanged(uint8_t value) {}
-        virtual void portBOutputChanged(uint8_t value) {}
+        virtual void portAOutputChanged([[maybe_unused]]uint8_t value) {}
+        virtual void portBOutputChanged([[maybe_unused]]uint8_t value) {}
 
         void triggerInterrupt(InterruptBit interruptBit);
         virtual void irqLineChanged(bool active) = 0;

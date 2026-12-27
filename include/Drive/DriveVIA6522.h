@@ -29,7 +29,7 @@ class DriveVIA6522 : public DriveVIABase
         ~DriveVIA6522() override;
 
         // Pointers
-        void attachPeripheralInstance(Peripheral* parentPeripheral, VIARole role);
+        void attachPeripheralInstance(Peripheral* instance, VIARole role);
 
         virtual void reset();
         virtual void tick(uint32_t cycles);
@@ -182,7 +182,7 @@ class DriveVIA6522 : public DriveVIABase
         virtual uint8_t sampleShiftRegisterRead();
 
         virtual void onAttachedToPeripheral() {}
-        virtual void onPCRChanged(uint8_t oldValue, uint8_t newValue) {}
+        virtual void onPCRChanged([[maybe_unused]]uint8_t oldValue, [[maybe_unused]]uint8_t newValue) {}
 
         // Hardware-specific VIA connections.
         virtual uint8_t samplePortAInputs();

@@ -33,7 +33,7 @@ class CartridgeMapper
             IO2
         };
 
-        virtual bool isRegionEnabled(CartridgeMapper::CartRegion region) const { return true; }
+        virtual bool isRegionEnabled([[maybe_unused]]CartridgeMapper::CartRegion region) const { return true; }
 
         // State management
         virtual void saveState(StateWriter& wrtr) const = 0;
@@ -60,10 +60,10 @@ class CartridgeMapper
 
         // EEPROM API
         virtual bool hasPersistence() const { return false; }
-        virtual bool savePersistence(const std::string& path) const { return false; }
-        virtual bool loadPersistence(const std::string& path) { return false; }
-        virtual bool romWriteEnabled(uint16_t address) const { return false; }
-        virtual bool romReadHandledByMapper(uint16_t address) const { return false; }
+        virtual bool savePersistence([[maybe_unused]]const std::string& path) const { return false; }
+        virtual bool loadPersistence([[maybe_unused]]const std::string& path) { return false; }
+        virtual bool romWriteEnabled([[maybe_unused]]uint16_t address) const { return false; }
+        virtual bool romReadHandledByMapper([[maybe_unused]]uint16_t address) const { return false; }
 
         // Open Bus
         virtual bool readDrivesBus(uint16_t address) const;

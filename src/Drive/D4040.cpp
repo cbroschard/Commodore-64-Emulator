@@ -11,11 +11,11 @@
 #include "Drive/D4040.h"
 #include "Floppy/CBMImage.h"
 
-D4040::D4040(int deviceNumber, const std::string& fdcROM, const std::string& loROM, const std::string& hiROM1, const std::string& hiROM2) :
+D4040::D4040(int deviceNum, const std::string& fdcROM, const std::string& loROM, const std::string& hiROM1, const std::string& hiROM2) :
     d4040Bus6502(D4040Bus::Processor::DOS6502),
     d4040Bus6504(D4040Bus::Processor::FDC6504)
 {
-    this->deviceNumber = deviceNumber;
+    deviceNumber = deviceNum;
 
     d4040mem.attachPeripheralInstance(this);
 
@@ -1239,9 +1239,6 @@ void D4040::advanceGCR(uint32_t cycles)
 
                 via.clearMechBytePending();
                 via.setSyncDetected(false);
-
-                // MOS6530 Port A is the GCR output data latch.
-                const MOS6530& rriot = d4040mem.getRRIOT();
 
                 const bool writeSync = via.isSyncFillMode();
 

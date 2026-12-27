@@ -29,7 +29,7 @@
 class D4040 : public Drive, public IDriveIndicatorView, public IDrivePositionView, public IDriveUiView
 {
     public:
-        D4040(int deviceNumber, const std::string& fdcROM, const std::string& loROM, const std::string& hiROM1, const std::string& hiROM2);
+        D4040(int deviceNum, const std::string& fdcROM, const std::string& loROM, const std::string& hiROM1, const std::string& hiROM2);
         ~D4040();
 
         void reset() override;

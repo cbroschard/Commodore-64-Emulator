@@ -26,7 +26,7 @@ class FloppyControllerHost
 
         virtual uint8_t fdcGetCurrentTrackId() const { return 0; }
 
-        virtual void fdcSetCurrentTrackId(uint8_t trackId) {}
+        virtual void fdcSetCurrentTrackId([[maybe_unused]]uint8_t trackId) {}
 
     protected:
 

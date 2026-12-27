@@ -34,10 +34,10 @@ DriveVIA6522::DriveVIA6522() :
 
 DriveVIA6522::~DriveVIA6522() = default;
 
-void DriveVIA6522::attachPeripheralInstance(Peripheral* parentPeripheral, VIARole role)
+void DriveVIA6522::attachPeripheralInstance(Peripheral* instance, VIARole role)
 {
-    this->parentPeripheral = parentPeripheral;
-    this->viaRole = role;
+    parentPeripheral = instance;
+    viaRole = role;
     onAttachedToPeripheral();
 }
 

@@ -25,7 +25,7 @@ class D4040Bus : public CPUBus
             FDC6504
         };
 
-        D4040Bus(Processor processor);
+        D4040Bus(Processor instance);
         ~D4040Bus();
 
         inline void attachDriveInstance(D4040* instance) { drive = instance; }

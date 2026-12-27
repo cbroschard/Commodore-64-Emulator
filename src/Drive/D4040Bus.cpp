@@ -9,11 +9,11 @@
 #include "Drive/D4040Bus.h"
 #include "Drive/D4040Memory.h"
 
-D4040Bus::D4040Bus(Processor processor) :
+D4040Bus::D4040Bus(Processor instance) :
     drive(nullptr),
     mem(nullptr),
     ieee488Device(nullptr),
-    processor(processor)
+    processor(instance)
 {
 
 }

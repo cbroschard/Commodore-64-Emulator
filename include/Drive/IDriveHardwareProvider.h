@@ -28,8 +28,8 @@ public:
     virtual std::vector<DriveHardwareInfo> enumerateDriveHardware() const = 0;
 
     // CPU
-    virtual CPU* getHardwareCPU(uint32_t id) { return nullptr; }
-    virtual CPUBus* getHardwareBus(uint32_t id) { return nullptr; }
+    virtual CPU* getHardwareCPU([[maybe_unused]]uint32_t id) { return nullptr; }
+    virtual CPUBus* getHardwareBus([[maybe_unused]]uint32_t id) { return nullptr; }
 
     virtual bool getDriveCPUContext(uint32_t cpuId, DriveCPUContext& context)
     {
@@ -47,26 +47,26 @@ public:
         return context.cpu != nullptr && context.bus != nullptr;
     }
 
-    virtual bool debugStepCPU(uint32_t cpuId) { return false; }
-    virtual DriveStepResult debugStepInstruction(uint32_t cpuId) { return DriveStepResult::Unsupported; }
+    virtual bool debugStepCPU([[maybe_unused]]uint32_t cpuId) { return false; }
+    virtual DriveStepResult debugStepInstruction([[maybe_unused]]uint32_t cpuId) { return DriveStepResult::Unsupported; }
 
     // CIA
-    virtual DriveCIABase* getHardwareCIA(uint32_t id) { return nullptr; }
+    virtual DriveCIABase* getHardwareCIA([[maybe_unused]]uint32_t id) { return nullptr; }
 
     // FDC
-    virtual DriveFDCBase* getHardwareFDC(uint32_t id) { return nullptr; }
+    virtual DriveFDCBase* getHardwareFDC([[maybe_unused]]uint32_t id) { return nullptr; }
 
     // VIA
-    virtual DriveVIABase* getHardwareVIA(uint32_t id) { return nullptr; }
+    virtual DriveVIABase* getHardwareVIA([[maybe_unused]]uint32_t id) { return nullptr; }
 
     // MOS 6530
-    virtual MOS6530* getHardwareRRIOT(uint32_t hardwareId) { return nullptr; }
+    virtual MOS6530* getHardwareRRIOT([[maybe_unused]]uint32_t hardwareId) { return nullptr; }
 
     // MOS 6532
-    virtual MOS6532* getHardwareRIOT(uint32_t hardwareId) { return nullptr; }
+    virtual MOS6532* getHardwareRIOT([[maybe_unused]]uint32_t hardwareId) { return nullptr; }
 
     // Retrieve a read-only snapshot of a floppy mechanism.
-    virtual bool getHardwareMechanismDebug(uint32_t hardwareId, DriveMechanismDebugView& view) const { return false; }
+    virtual bool getHardwareMechanismDebug([[maybe_unused]]uint32_t hardwareId, [[maybe_unused]]DriveMechanismDebugView& view) const { return false; }
 };
 
 #endif // IDRIVEHARDWAREPROVIDER_H
