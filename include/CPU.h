@@ -61,6 +61,8 @@ class CPU
         bool loadStatePayload(StateReader& rdr);
         void saveStateExtendedPayload(StateWriter& wrtr) const;
         bool loadStateExtendedPayload(const StateReader::Chunk& parentChunk, StateReader& rdr);
+        void saveMicroOpState(StateWriter& wrtr) const;
+        bool loadMicroOpState(StateReader& rdr);
 
         // Jam handling
         enum class JamMode : uint8_t
@@ -808,6 +810,7 @@ class CPU
 
         bool microInstructionActive;
         bool executingMicroOp;
+        bool microOpStateRestored;
 
         uint8_t activeOpcode;
         uint16_t activeOpcodePC;

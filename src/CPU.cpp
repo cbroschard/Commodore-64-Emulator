@@ -32,6 +32,7 @@ CPU::CPU() :
     microOpIndex(0),
     microInstructionActive(false),
     executingMicroOp(false),
+    microOpStateRestored(false),
     activeOpcode(0xEA),
     activeOpcodePC(0),
     useMicroOps(false),
@@ -122,6 +123,10 @@ void CPU::saveState(StateWriter& wrtr) const
 
     wrtr.beginChunk("CPUX");
     saveStateExtendedPayload(wrtr);
+
+    // Preserve in-progress CPU instruction execution.
+    saveMicroOpState(wrtr);
+
     wrtr.endChunk();
 }
 
@@ -130,7 +135,9 @@ bool CPU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     if (std::memcmp(chunk.tag, "CPU0", 4) == 0)
     {
         rdr.enterChunkPayload(chunk);
+
         const bool ok = loadStatePayload(rdr);
+
         rdr.exitChunkPayload(chunk);
         return ok;
     }
@@ -138,7 +145,19 @@ bool CPU::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     if (std::memcmp(chunk.tag, "CPUX", 4) == 0)
     {
         rdr.enterChunkPayload(chunk);
-        const bool ok = loadStateExtendedPayload(chunk, rdr);
+
+        bool ok = loadStateExtendedPayload(chunk, rdr);
+
+        const size_t end = chunk.payloadOffset + chunk.length;
+
+        // Older CPUX chunks do not contain micro-op state.
+        if (ok && rdr.cursor() < end)
+            ok = loadMicroOpState(rdr);
+
+        // Reject incomplete or unexpected trailing data.
+        if (ok && rdr.cursor() != end)
+            ok = false;
+
         rdr.exitChunkPayload(chunk);
 
         return ok;
@@ -155,6 +174,8 @@ void CPU::saveStatePayload(StateWriter& wrtr) const
 
 bool CPU::loadStatePayload(StateReader& rdr)
 {
+    microOpStateRestored = false;
+
     CPUState state;
     if (!state.load(rdr)) return false;
 
@@ -248,6 +269,288 @@ bool CPU::loadStateExtendedPayload(const StateReader::Chunk& parentChunk, StateR
         if (!rdr.readBool(irqPollValid))
             return false;
     }
+
+    return true;
+}
+
+void CPU::saveMicroOpState(StateWriter& wrtr) const
+{
+    // Micro-operation state format version.
+    wrtr.writeU32(1);
+
+    // Execution configuration and current sequence.
+    wrtr.writeBool(useMicroOps);
+    wrtr.writeU8(static_cast<uint8_t>(microSequenceType));
+
+    wrtr.writeBool(microInstructionActive);
+    wrtr.writeU8(microOpCount);
+    wrtr.writeU8(microOpIndex);
+
+    // Current instruction.
+    wrtr.writeU8(activeOpcode);
+    wrtr.writeU16(activeOpcodePC);
+
+    // Pending opcode fetch.
+    wrtr.writeBool(pendingOpcodeFetch);
+    wrtr.writeU16(pendingOpcodeAddress);
+
+    // Interrupt sequence state.
+    wrtr.writeU16(microInterruptVectorAddress);
+    wrtr.writeU8(microInterruptSPBefore);
+    wrtr.writeBool(microBRKNMIHijacked);
+
+    // Intermediate addressing state.
+    wrtr.writeU16(microAddress);
+    wrtr.writeU16(microBaseAddress);
+    wrtr.writeBool(microPageCrossed);
+
+    wrtr.writeU8(microTemp);
+    wrtr.writeU8(microZP);
+
+    wrtr.writeU8(microPtrLow);
+    wrtr.writeU8(microPtrHigh);
+    wrtr.writeU16(microPointerAddress);
+
+    wrtr.writeU8(microJmpLow);
+    wrtr.writeU8(microJmpHigh);
+
+    // Branch execution state.
+    wrtr.writeU8(static_cast<uint8_t>(microBranchOffset));
+    wrtr.writeBool(microBranchTaken);
+    wrtr.writeU16(microOldPC);
+
+    // Subroutine and interrupt return state.
+    wrtr.writeU16(microReturnAddress);
+    wrtr.writeU8(microReturnLow);
+    wrtr.writeU8(microReturnHigh);
+    wrtr.writeU8(microStatus);
+
+    wrtr.writeU8(microVectorLow);
+    wrtr.writeU8(microVectorHigh);
+
+    // Read-modify-write state.
+    wrtr.writeU8(microRMWOldValue);
+    wrtr.writeU8(microRMWNewValue);
+
+    // Serialize the current micro-operation sequence.
+    for (size_t i = 0; i < microOpCount; ++i)
+    {
+        const auto& op = microOps[i];
+
+        wrtr.writeU8(static_cast<uint8_t>(op.kind));
+        wrtr.writeU8(static_cast<uint8_t>(op.busType));
+        wrtr.writeU16(op.address);
+        wrtr.writeU8(op.value);
+        wrtr.writeBool(op.useMicroAddress);
+        wrtr.writeU8(static_cast<uint8_t>(op.index));
+        wrtr.writeU8(static_cast<uint8_t>(op.action));
+        wrtr.writeBool(op.pollInterrupts);
+    }
+}
+
+bool CPU::loadMicroOpState(StateReader& rdr)
+{
+    microOpStateRestored = false;
+
+    uint32_t version = 0;
+
+    if (!rdr.readU32(version))
+        return false;
+
+    if (version != 1)
+        return false;
+
+    uint8_t sequenceType = 0;
+
+    if (!rdr.readBool(useMicroOps))
+        return false;
+
+    if (!rdr.readU8(sequenceType))
+        return false;
+
+    if (sequenceType > static_cast<uint8_t>(CpuMicroSequenceType::NMI))
+        return false;
+
+    microSequenceType = static_cast<CpuMicroSequenceType>(sequenceType);
+
+    if (!rdr.readBool(microInstructionActive))
+        return false;
+
+    if (!rdr.readU8(microOpCount))
+        return false;
+
+    if (!rdr.readU8(microOpIndex))
+        return false;
+
+    // Validate sequence boundaries.
+    if (microOpCount > microOps.size())
+        return false;
+
+    if (microOpIndex > microOpCount)
+        return false;
+
+    if (microInstructionActive && (microOpCount == 0 || microOpIndex >= microOpCount))
+        return false;
+
+    // Current instruction.
+    if (!rdr.readU8(activeOpcode))
+        return false;
+
+    if (!rdr.readU16(activeOpcodePC))
+        return false;
+
+    // Pending opcode fetch.
+    if (!rdr.readBool(pendingOpcodeFetch))
+        return false;
+
+    if (!rdr.readU16(pendingOpcodeAddress))
+        return false;
+
+    // Interrupt sequence state.
+    if (!rdr.readU16(microInterruptVectorAddress))
+        return false;
+
+    if (!rdr.readU8(microInterruptSPBefore))
+        return false;
+
+    if (!rdr.readBool(microBRKNMIHijacked))
+        return false;
+
+    // Intermediate addressing state.
+    if (!rdr.readU16(microAddress))
+        return false;
+
+    if (!rdr.readU16(microBaseAddress))
+        return false;
+
+    if (!rdr.readBool(microPageCrossed))
+        return false;
+
+    if (!rdr.readU8(microTemp))
+        return false;
+
+    if (!rdr.readU8(microZP))
+        return false;
+
+    if (!rdr.readU8(microPtrLow))
+        return false;
+
+    if (!rdr.readU8(microPtrHigh))
+        return false;
+
+    if (!rdr.readU16(microPointerAddress))
+        return false;
+
+    if (!rdr.readU8(microJmpLow))
+        return false;
+
+    if (!rdr.readU8(microJmpHigh))
+        return false;
+
+    // Branch execution state.
+    uint8_t branchOffset = 0;
+
+    if (!rdr.readU8(branchOffset))
+        return false;
+
+    microBranchOffset = static_cast<int8_t>(branchOffset);
+
+    if (!rdr.readBool(microBranchTaken))
+        return false;
+
+    if (!rdr.readU16(microOldPC))
+        return false;
+
+    // Subroutine and interrupt return state.
+    if (!rdr.readU16(microReturnAddress))
+        return false;
+
+    if (!rdr.readU8(microReturnLow))
+        return false;
+
+    if (!rdr.readU8(microReturnHigh))
+        return false;
+
+    if (!rdr.readU8(microStatus))
+        return false;
+
+    if (!rdr.readU8(microVectorLow))
+        return false;
+
+    if (!rdr.readU8(microVectorHigh))
+        return false;
+
+    // Read-modify-write state.
+    if (!rdr.readU8(microRMWOldValue))
+        return false;
+
+    if (!rdr.readU8(microRMWNewValue))
+        return false;
+
+    // Clear the existing sequence storage.
+    microOps = {};
+
+    // Restore the saved micro-operation sequence.
+    for (size_t i = 0; i < microOpCount; ++i)
+    {
+        auto& op = microOps[i];
+
+        uint8_t kind = 0;
+        uint8_t busType = 0;
+        uint8_t index = 0;
+        uint8_t action = 0;
+
+        if (!rdr.readU8(kind))
+            return false;
+
+        if (!rdr.readU8(busType))
+            return false;
+
+        if (!rdr.readU16(op.address))
+            return false;
+
+        if (!rdr.readU8(op.value))
+            return false;
+
+        if (!rdr.readBool(op.useMicroAddress))
+            return false;
+
+        if (!rdr.readU8(index))
+            return false;
+
+        if (!rdr.readU8(action))
+            return false;
+
+        if (!rdr.readBool(op.pollInterrupts))
+            return false;
+
+        // Validate serialized enum values.
+        if (kind > static_cast<uint8_t>(CpuMicroOpKind::ApplyAbsoluteIndex))
+            return false;
+
+        if (busType > static_cast<uint8_t>(CpuBusCycleType::StackWrite))
+            return false;
+
+        if (index > static_cast<uint8_t>(CpuIndexReg::Y))
+            return false;
+
+        if (action > static_cast<uint8_t>(CpuMicroAction::ReadInterruptVectorHigh))
+            return false;
+
+        op.kind = static_cast<CpuMicroOpKind>(kind);
+        op.busType = static_cast<CpuBusCycleType>(busType);
+        op.index = static_cast<CpuIndexReg>(index);
+        op.action = static_cast<CpuMicroAction>(action);
+    }
+
+    // These flags describe transient execution inside
+    // the current C++ function call.
+    executingMicroOp = false;
+    busCycleActive = false;
+    currentBusCycle = {};
+
+    // Mark the micro-operation context as successfully restored.
+    microOpStateRestored = true;
 
     return true;
 }
@@ -8347,47 +8650,67 @@ void CPU::postLoadState()
     // Normalize status register.
     SR = (SR | 0x20) & ~0x10;
 
-    // Reconnect timing config from restored mode.
+    // Reconnect timing configuration.
     setMode(mode_);
 
+    // Clear transient bus execution state.
     currentBusCycle = {};
     busCycleActive = false;
-
-    pendingOpcodeFetch = false;
-    pendingOpcodeAddress = 0;
-
-    microOps = {};
-    microOpCount = 0;
-    microOpIndex = 0;
-    microInstructionActive = false;
     executingMicroOp = false;
 
-    activeOpcode = 0xEA;
-    activeOpcodePC = PC;
+    // Older save states do not contain micro-operation
+    // execution context.
+    if (!microOpStateRestored)
+    {
+        clearMicroOps();
 
-    microAddress = 0;
-    microBaseAddress = 0;
-    microPageCrossed = false;
-    microTemp = 0;
-    microZP = 0;
-    microPtrLow = 0;
-    microPtrHigh = 0;
-    microPointerAddress = 0;
-    microJmpLow = 0;
-    microJmpHigh = 0;
-    microBranchOffset = 0;
-    microBranchTaken = false;
-    microOldPC = 0;
-    microReturnAddress = 0;
-    microReturnLow = 0;
-    microReturnHigh = 0;
-    microStatus = 0;
-    microVectorLow = 0;
-    microVectorHigh = 0;
-    microRMWOldValue = 0;
-    microRMWNewValue = 0;
+        pendingOpcodeFetch = false;
+        pendingOpcodeAddress = 0;
 
-    // Do not carry stale per-instruction diagnostic state into the restored run.
+        activeOpcode = 0xEA;
+        activeOpcodePC = PC;
+
+        microAddress = 0;
+        microBaseAddress = 0;
+        microPageCrossed = false;
+
+        microTemp = 0;
+        microZP = 0;
+
+        microPtrLow = 0;
+        microPtrHigh = 0;
+        microPointerAddress = 0;
+
+        microJmpLow = 0;
+        microJmpHigh = 0;
+
+        microBranchOffset = 0;
+        microBranchTaken = false;
+        microOldPC = 0;
+
+        microReturnAddress = 0;
+        microReturnLow = 0;
+        microReturnHigh = 0;
+        microStatus = 0;
+
+        microVectorLow = 0;
+        microVectorHigh = 0;
+
+        microRMWOldValue = 0;
+        microRMWNewValue = 0;
+
+        microInterruptVectorAddress = 0;
+        microInterruptSPBefore = 0;
+        microBRKNMIHijacked = false;
+
+        rdyLine = true;
+        aecLine = true;
+
+        if (vic)
+            aecLine = vic->getAEC();
+    }
+
+    // Clear stale per-instruction diagnostic information.
     lastAddressDebug = {};
     lastInterruptEntry = {};
     lastBranch = {};
@@ -8400,20 +8723,26 @@ void CPU::postLoadState()
     lastPLA = {};
     lastPLP = {};
 
-    // Keep last opcode display sane.
-    lastOpcodePC = PC;
-    lastOpcode = 0xEA;
-    lastOpcodeUsedMicroOps = false;
-    lastOpcodeMicroOpCapable = false;
-    lastMicroOpCount = 0;
-    lastMicroOpIndexAtEnd = 0;
-
-    rdyLine = true;
-    aecLine = true;
-
-    if (vic)
+    // Synchronize opcode diagnostics with restored execution.
+    if (microInstructionActive)
     {
-        aecLine = vic->getAEC();
+        lastOpcodePC = activeOpcodePC;
+        lastOpcode = activeOpcode;
+
+        lastOpcodeUsedMicroOps = true;
+        lastOpcodeMicroOpCapable = true;
+        lastMicroOpCount = microOpCount;
+        lastMicroOpIndexAtEnd = 0;
+    }
+    else
+    {
+        lastOpcodePC = PC;
+        lastOpcode = 0xEA;
+
+        lastOpcodeUsedMicroOps = false;
+        lastOpcodeMicroOpCapable = false;
+        lastMicroOpCount = 0;
+        lastMicroOpIndexAtEnd = 0;
     }
 }
 

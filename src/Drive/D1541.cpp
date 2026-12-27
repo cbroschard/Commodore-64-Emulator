@@ -62,7 +62,7 @@ void D1541::saveState(StateWriter& wrtr) const
 {
     wrtr.beginChunk("D541");
 
-    wrtr.writeU32(2);
+    wrtr.writeU32(3);
     wrtr.writeU8(static_cast<uint8_t>(deviceNumber));
 
     wrtr.writeBool(diskLoaded);
@@ -72,6 +72,9 @@ void D1541::saveState(StateWriter& wrtr) const
     // CPU state
     driveCPU.saveStatePayload(wrtr);
     driveCPU.saveStateExtendedPayload(wrtr);
+
+    // Version 3: Preserve in-progress CPU execution.
+    driveCPU.saveMicroOpState(wrtr);
 
     // Mechanics / GCR
     wrtr.writeBool(motorOn);
@@ -121,7 +124,7 @@ bool D1541::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     uint32_t ver = 0;
 
     if (!rdr.readU32(ver))                                  { rdr.exitChunkPayload(chunk); return false; }
-    if (ver != 2)                                           { rdr.exitChunkPayload(chunk); return false; }
+    if (ver != 2 && ver != 3)                               { rdr.exitChunkPayload(chunk); return false; }
 
     uint8_t dev = 0;
     if (!rdr.readU8(dev))                                   { rdr.exitChunkPayload(chunk); return false; }
@@ -177,6 +180,10 @@ bool D1541::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     if (!driveCPU.loadStatePayload(rdr))                    { rdr.exitChunkPayload(chunk); return false; }
     if (!driveCPU.loadStateExtendedPayload(chunk, rdr))     { rdr.exitChunkPayload(chunk); return false; }
 
+    // Version 3: Restore in-progress CPU execution.
+    if (ver >= 3)
+        if (!driveCPU.loadMicroOpState(rdr))                { rdr.exitChunkPayload(chunk); return false; }
+
     if (!rdr.readBool(motorOn))                             { rdr.exitChunkPayload(chunk); return false; }
     if (!rdr.readU8(currentTrack))                          { rdr.exitChunkPayload(chunk); return false; }
     if (!rdr.readU8(currentSector))                         { rdr.exitChunkPayload(chunk); return false; }
@@ -224,6 +231,10 @@ bool D1541::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     forceSyncIEC();
     peripheralAssertSrq(srqAsserted);
     updateIRQ();
+
+    // Finalize CPU restoration without discarding
+    // the restored micro-operation execution context.
+    driveCPU.postLoadState();
 
     uiLedWasOn = d1541mem.getVIA2().isLedOn();
 
