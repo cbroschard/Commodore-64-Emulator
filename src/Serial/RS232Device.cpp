@@ -46,7 +46,7 @@ RS232Device::~RS232Device() = default;
 void RS232Device::saveState(StateWriter& wrtr) const
 {
     wrtr.beginChunk("RS23");
-    wrtr.writeU32(3); // version
+    wrtr.writeU32(4); // version
 
     // Configuration
     wrtr.writeU32(config.baud);
@@ -106,6 +106,9 @@ void RS232Device::saveState(StateWriter& wrtr) const
     writeByteQueue(txBytes);
     writeByteQueue(rxBytes);
 
+    // Version 4: Preserve pending receive start bit.
+    wrtr.writeBool(rxStartPending);
+
     wrtr.endChunk();
 }
 
@@ -117,7 +120,7 @@ bool RS232Device::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         uint32_t ver = 0;
         if (!rdr.readU32(ver))                                      { rdr.exitChunkPayload(chunk); return false; }
-        if (ver != 3)                                               { rdr.exitChunkPayload(chunk); return false; }
+        if (ver != 3 && ver != 4)                                   { rdr.exitChunkPayload(chunk); return false; }
 
         // Configuration
         if (!rdr.readU32(config.baud))                              { rdr.exitChunkPayload(chunk); return false; }
@@ -207,6 +210,17 @@ bool RS232Device::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         if (!readByteQueue(txBytes))                                { rdr.exitChunkPayload(chunk); return false; }
         if (!readByteQueue(rxBytes))                                { rdr.exitChunkPayload(chunk); return false; }
+
+        // Version 4: Restore pending receive start bit.
+        if (ver >= 4)
+        {
+            if (!rdr.readBool(rxStartPending))                      { rdr.exitChunkPayload(chunk); return false; }
+        }
+        else
+        {
+            // Legacy snapshots did not preserve this flag.
+            rxStartPending = false;
+        }
 
         rdr.exitChunkPayload(chunk);
 
