@@ -67,7 +67,7 @@ void Vic::saveState(StateWriter& wrtr) const
 
     // VICX = Runtime
     wrtr.beginChunk("VICX");
-    wrtr.writeU32(11); // version
+    wrtr.writeU32(12); // version
 
     // Dump video mode
     wrtr.writeU8(static_cast<uint8_t>(mode_));
@@ -174,6 +174,9 @@ void Vic::saveState(StateWriter& wrtr) const
         wrtr.writeI32(s.outputRepeat);
         wrtr.writeBool(s.rowPrepared);
         wrtr.writeBool(s.rowDataLatched);
+
+        // Version 12: Preserve sprite output sequencer state.
+        wrtr.writeBool(s.outputStarted);
 
         wrtr.writeI32(s.outputXStart);
         wrtr.writeI32(s.outputWidth);
@@ -283,7 +286,7 @@ bool Vic::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         uint32_t ver = 0;
         if (!rdr.readU32(ver))                                          { rdr.exitChunkPayload(chunk); return false; }
-        if (ver < 2 || ver > 11)                                        { rdr.exitChunkPayload(chunk); return false; }
+        if (ver < 2 || ver > 12)                                        { rdr.exitChunkPayload(chunk); return false; }
 
         uint8_t m = 0;
         if (!rdr.readU8(m))                                             { rdr.exitChunkPayload(chunk); return false; }
@@ -492,6 +495,17 @@ bool Vic::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
             if (!rdr.readI32(s.outputRepeat))                       { rdr.exitChunkPayload(chunk); return false; }
             if (!rdr.readBool(s.rowPrepared))                       { rdr.exitChunkPayload(chunk); return false; }
             if (!rdr.readBool(s.rowDataLatched))                    { rdr.exitChunkPayload(chunk); return false; }
+
+            // Version 12: Restore sprite output sequencer state.
+            if (ver >= 12)
+            {
+                if (!rdr.readBool(s.outputStarted))                 { rdr.exitChunkPayload(chunk); return false; }
+            }
+            else
+            {
+                // Reconstruct the output state for older snapshots.
+                s.outputStarted = s.rowPrepared && (s.outputBit > 0 || s.outputRepeat > 0);
+            }
 
             if (!rdr.readI32(s.outputXStart))                       { rdr.exitChunkPayload(chunk); return false; }
             if (!rdr.readI32(s.outputWidth))                        { rdr.exitChunkPayload(chunk); return false; }
