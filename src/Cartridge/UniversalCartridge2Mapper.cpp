@@ -92,7 +92,7 @@ uint8_t UniversalCartridge2Mapper::read(uint16_t address)
         if (address >= 0xA000 && address <= 0xBFFF)
             return cart->readRAM(ramHighOffset(address));
 
-        if (address >= 0xE000 && address <= 0xFFFF)
+        if (address >= 0xE000)
             return cart->readRAM(ramHighOffset(address));
     }
 
@@ -190,7 +190,7 @@ uint8_t UniversalCartridge2Mapper::peek(uint16_t address) const
         if (address >= 0xA000 && address <= 0xBFFF)
             return cart->peekRAM(ramHighOffset(address));
 
-        if (address >= 0xE000 && address <= 0xFFFF)
+        if (address >= 0xE000)
             return cart->peekRAM(ramHighOffset(address));
     }
 
@@ -222,7 +222,7 @@ bool UniversalCartridge2Mapper::readDrivesBus(uint16_t address) const
             return address >= 0x8000 && address <= 0x9FFF;
 
         case UC2Mode::Ultimax:
-            return (address >= 0x8000 && address <= 0x9FFF) || (address >= 0xE000 && address <= 0xFFFF);
+            return (address >= 0x8000 && address <= 0x9FFF) || (address >= 0xE000);
 
         case UC2Mode::Off:
             return false;
@@ -337,8 +337,7 @@ bool UniversalCartridge2Mapper::romReadHandledByMapper(uint16_t address) const
             return address >= 0x8000 && address <= 0x9FFF;
 
         case UC2Mode::Ultimax:
-            return (address >= 0x8000 && address <= 0x9FFF) ||
-                   (address >= 0xE000 && address <= 0xFFFF);
+            return (address >= 0x8000 && address <= 0x9FFF) || (address >= 0xE000);
 
         case UC2Mode::Off:
             return false;

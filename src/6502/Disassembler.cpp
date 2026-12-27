@@ -43,9 +43,8 @@ std::string Disassembler::disassembleRange(uint16_t start, uint16_t end, uint16_
     std::ostringstream out;
     uint16_t pc = start;
 
-    while (pc <= end && pc < 0x10000)
+    while (pc <= end)
     {
-        if (pc + 3 < pc) break;
         uint8_t opcode = bus.peek(pc);
         const InstructionInfo& info = OPCODES[opcode];
 
@@ -54,7 +53,11 @@ std::string Disassembler::disassembleRange(uint16_t start, uint16_t end, uint16_
 
         // Advance PC by instruction length
         uint16_t nextPC = pc + info.length;
-        if (nextPC <= pc) break;  // detect wrap-around
+
+        // Detect address wraparound or invalid instruction length.
+        if (nextPC <= pc)
+            break;
+
         pc = nextPC;
     }
 

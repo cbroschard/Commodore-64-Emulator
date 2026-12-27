@@ -263,7 +263,7 @@ void Vic::handleCycle58Decisions()
 {
     traceVicCycleCheckpoint("cycle-58", registers.raster, currentCycle);
 
-    if (registers.raster >= 0 && registers.raster < static_cast<int>(rasterRowStates.size()))
+    if (registers.raster < rasterRowStates.size())
         rasterRowStates[registers.raster].displayRc = vicState.rc;
 
     advanceCharacterSequencerAtCycle58();

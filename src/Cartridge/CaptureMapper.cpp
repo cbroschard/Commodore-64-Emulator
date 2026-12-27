@@ -86,7 +86,7 @@ uint8_t CaptureMapper::read(uint16_t address)
     }
 
     // Capture high ROM during Ultimax mode.
-    if (mode == Mode::Freeze && address >= 0xE000 && address <= 0xFFFF)
+    if (mode == Mode::Freeze && address >= 0xE000)
     {
         if (!romHEnabled)
             return cart->sampleDataBus();
@@ -145,7 +145,7 @@ uint8_t CaptureMapper::peek(uint16_t address) const
         return cart->readCartridge(0x1FF8, cartLocation::HI_E000);
 
     // Capture high ROM in freeze/Ultimax mode.
-    if (mode == Mode::Freeze && address >= 0xE000 && address <= 0xFFFF)
+    if (mode == Mode::Freeze && address >= 0xE000)
     {
         if (!romHEnabled)
             return cart->sampleDataBus();
@@ -301,7 +301,7 @@ CartridgeWriteRoute CaptureMapper::cpuWriteRoute(uint16_t address) const
 
 bool CaptureMapper::romReadHandledByMapper(uint16_t address) const
 {
-    return mode == Mode::Freeze && address >= 0xE000 && address <= 0xFFFF;
+    return mode == Mode::Freeze && address >= 0xE000;
 }
 
 bool CaptureMapper::readDrivesBus(uint16_t address) const
@@ -315,7 +315,7 @@ bool CaptureMapper::readDrivesBus(uint16_t address) const
     if (registersEnabled && address == 0xFFF8)
         return true;
 
-    if (mode == Mode::Freeze && address >= 0xE000 && address <= 0xFFFF)
+    if (mode == Mode::Freeze && address >= 0xE000)
         return romHEnabled;
 
     return false;
