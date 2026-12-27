@@ -54,6 +54,8 @@ void BMPDataTurbo2000Mapper::reset()
 
 uint8_t BMPDataTurbo2000Mapper::read(uint16_t address)
 {
+    (void)address;
+
     if (!cart)
         return 0xFF;
 

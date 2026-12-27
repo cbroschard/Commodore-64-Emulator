@@ -69,11 +69,14 @@ uint8_t RexUtilityMapper::read(uint16_t address)
 
 void RexUtilityMapper::write(uint16_t address, uint8_t value)
 {
-    // No-op
+    (void)address;
+    (void)value;
 }
 
 bool RexUtilityMapper::loadIntoMemory(uint8_t bank)
 {
+    (void)bank;
+
     if (!cart)
         return false;
 

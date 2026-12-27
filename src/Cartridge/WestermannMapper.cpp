@@ -14,12 +14,13 @@ WestermannMapper::~WestermannMapper() = default;
 
 void WestermannMapper::saveState(StateWriter& wrtr) const
 {
-    // no-op
+    (void)wrtr;
 }
 
 bool WestermannMapper::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 {
-    // No-op
+    (void)chunk;
+    (void)rdr;
     return true;
 }
 
@@ -39,7 +40,8 @@ uint8_t WestermannMapper::read(uint16_t address)
 
 void WestermannMapper::write(uint16_t address, uint8_t value)
 {
-    // No-op
+    (void)address;
+    (void)value;
 }
 
 bool WestermannMapper::loadIntoMemory(uint8_t bank)

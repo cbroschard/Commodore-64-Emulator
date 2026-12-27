@@ -135,13 +135,13 @@ bool D2031Memory::initialize(const std::string& D2031LoROM, const std::string& D
     std::fill(D2031ROM2.begin(), D2031ROM2.end(), 0x00);
 
     // Try to load in ROM files passed in via config
-    if (!loadROM(D2031LoROM, D2031ROM1, ROM_SIZE, "2031 ROM Lo") || !loadROM(D2031HiROM, D2031ROM2, ROM_SIZE, "2031 ROM Hi"))
+    if (!loadROM(D2031LoROM, D2031ROM1, ROM_SIZE) || !loadROM(D2031HiROM, D2031ROM2, ROM_SIZE))
         return false;
 
     return true;
 }
 
-bool D2031Memory::loadROM(const std::string& filename, std::vector<uint8_t>& targetBuffer, size_t expectedSize, const std::string& romName)
+bool D2031Memory::loadROM(const std::string& filename, std::vector<uint8_t>& targetBuffer, size_t expectedSize)
 {
     std::ifstream file(filename, std::ios::binary | std::ios::ate);
     if (!file.is_open())

@@ -18,10 +18,10 @@ D1541Memory::D1541Memory()
 
 D1541Memory::~D1541Memory() = default;
 
-void D1541Memory::attachPeripheralInstance(Peripheral* parentPeripheral)
+void D1541Memory::attachPeripheralInstance(Peripheral* instance)
 {
     // Attach the drive first
-    this->parentPeripheral = parentPeripheral;
+    parentPeripheral = instance;
 
     // Attach the chips to the drive
     via1.attachPeripheralInstance(parentPeripheral, D1541VIA::VIARole::VIA1_IECBus);
@@ -134,7 +134,7 @@ bool D1541Memory::initialize(const std::string& D1541LoROM, const std::string& D
     std::fill(D1541ROM2.begin(), D1541ROM2.end(), 0x00);
 
     // Try to load in ROM files passed in via config
-    if (!loadROM(D1541LoROM, D1541ROM1, ROM_SIZE, "1541 ROM Lo") || !loadROM(D1541HiROM, D1541ROM2, ROM_SIZE, "1541 ROM Hi"))
+    if (!loadROM(D1541LoROM, D1541ROM1, ROM_SIZE) || !loadROM(D1541HiROM, D1541ROM2, ROM_SIZE))
     {
         return false;
     }
@@ -142,7 +142,7 @@ bool D1541Memory::initialize(const std::string& D1541LoROM, const std::string& D
     return true;
 }
 
-bool D1541Memory::loadROM(const std::string& filename, std::vector<uint8_t>& targetBuffer, size_t expectedSize, const std::string& romName)
+bool D1541Memory::loadROM(const std::string& filename, std::vector<uint8_t>& targetBuffer, size_t expectedSize)
 {
     std::ifstream file(filename, std::ios::binary | std::ios::ate);
     if (!file.is_open())

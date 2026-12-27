@@ -82,7 +82,7 @@ class D2031Memory : public DriveMemoryBase
         static constexpr uint16_t VIA2_END      = 0x1FFF;
 
         // ROM Loader
-        bool loadROM(const std::string& filename, std::vector<uint8_t>& targetBuffer, size_t expectedSize, const std::string& romName);
+        bool loadROM(const std::string& filename, std::vector<uint8_t>& targetBuffer, size_t expectedSize);
 };
 
 #endif // D2031MEMORY_H

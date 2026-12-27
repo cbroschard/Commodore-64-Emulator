@@ -59,6 +59,8 @@ void Prophet64Mapper::reset()
 
 uint8_t Prophet64Mapper::read(uint16_t address)
 {
+    (void)address;
+
     if (!cart)
         return 0xFF;
 

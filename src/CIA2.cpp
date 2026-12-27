@@ -267,6 +267,8 @@ void CIA2::portAOutputChanged(uint8_t value)
 
 void CIA2::portBOutputChanged(uint8_t value)
 {
+    (void)value;
+
     if (userPort)
         userPort->portBChanged(getPortBLatch(), getPortBDDR());
 }

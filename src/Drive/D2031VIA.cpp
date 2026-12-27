@@ -474,6 +474,8 @@ void D2031VIA::onDDRAChanged(uint8_t oldDDR, uint8_t newDDR)
 
 void D2031VIA::onDDRBChanged(uint8_t oldDDR, uint8_t newDDR)
 {
+    (void)oldDDR;
+
     if (viaRole == VIARole::VIA1_IEEE488Bus)
     {
         updateIEEE488OutputsFromPortB();

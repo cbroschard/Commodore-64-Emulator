@@ -180,7 +180,7 @@ class D4040Memory : public DriveMemoryBase
         std::vector<uint8_t> D4040ROM3;
 
          // ROM Loader
-        bool loadROM(const std::string& filename, std::vector<uint8_t>& targetBuffer, size_t expectedSize, const std::string& romName);
+        bool loadROM(const std::string& filename, std::vector<uint8_t>& targetBuffer, size_t expectedSize);
 
         static uint16_t normalizeAddress(uint16_t address);
 };

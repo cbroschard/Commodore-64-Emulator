@@ -287,27 +287,31 @@ void D4040VIA::onPortAOutputChanged(uint8_t oldValue, uint8_t newValue)
 
 void D4040VIA::onPortBOutputChanged(uint8_t oldValue, uint8_t newValue)
 {
-
+    (void)oldValue;
+    (void)newValue;
 }
 
 void D4040VIA::onDDRAChanged(uint8_t oldDDR, uint8_t newDDR)
 {
-
+    (void)oldDDR;
+    (void)newDDR;
 }
 
 void D4040VIA::onDDRBChanged(uint8_t oldDDR, uint8_t newDDR)
 {
-
+    (void)oldDDR;
+    (void)newDDR;
 }
 
 void D4040VIA::onPCRChanged(uint8_t oldValue, uint8_t newValue)
 {
-
+    (void)oldValue;
+    (void)newValue;
 }
 
 void D4040VIA::onAttachedToPeripheral()
 {
-
+    //no-op
 }
 
 DriveVIA6522::MechanicsInfo D4040VIA::getMechanicsInfo() const

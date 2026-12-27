@@ -711,6 +711,8 @@ void IECBus::listen(int deviceNumber)
 
 void IECBus::unListen(int deviceNumber)
 {
+    (void)deviceNumber;
+
     if (romControlledIEC)
         return;
 
@@ -750,6 +752,8 @@ void IECBus::talk(int deviceNumber)
 
 void IECBus::unTalk(int deviceNumber)
 {
+    (void)deviceNumber;
+
     if (romControlledIEC)
         return;
 

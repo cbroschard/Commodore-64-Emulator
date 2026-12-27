@@ -56,6 +56,8 @@ void DreanMapper::reset()
 
 uint8_t DreanMapper::read(uint16_t address)
 {
+    (void)address;
+
     if (!cart)
         return 0xFF;
 

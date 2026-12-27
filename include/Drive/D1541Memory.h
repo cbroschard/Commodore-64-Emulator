@@ -26,7 +26,7 @@ class D1541Memory : public DriveMemoryBase
         virtual ~D1541Memory();
 
         // Pointers
-        void attachPeripheralInstance(Peripheral* parentPeripheral);
+        void attachPeripheralInstance(Peripheral* instance);
 
         // Tick to advance the VIA chips
         void tick(uint32_t cycles);
@@ -85,7 +85,7 @@ class D1541Memory : public DriveMemoryBase
         static const uint16_t VIA2_END =  0x1FFF;
 
         // ROM Loader
-        bool loadROM(const std::string& filename, std::vector<uint8_t>& targetBuffer, size_t expectedSize, const std::string& romName);
+        bool loadROM(const std::string& filename, std::vector<uint8_t>& targetBuffer, size_t expectedSize);
 };
 
 #endif // D1541MEMORY_H

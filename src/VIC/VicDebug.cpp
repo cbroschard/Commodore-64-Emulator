@@ -324,6 +324,7 @@ Vic::VicBadlineDebugSnapshot Vic::getBadlineDebugSnapshot() const
 
 uint8_t Vic::vicReadForDebug(uint16_t address, int raster) const
 {
+    (void)raster;
     return bus ? bus->vicRead(address) : 0;
 }
 

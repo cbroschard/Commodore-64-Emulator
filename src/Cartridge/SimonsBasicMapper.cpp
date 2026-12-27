@@ -75,6 +75,8 @@ uint8_t SimonsBasicMapper::read(uint16_t address)
 
 void SimonsBasicMapper::write(uint16_t address, uint8_t value)
 {
+    (void)value;
+
     if (!cart) return;
 
     if (address == 0xDE00)
@@ -88,6 +90,8 @@ void SimonsBasicMapper::write(uint16_t address, uint8_t value)
 
 bool SimonsBasicMapper::loadIntoMemory(uint8_t bank)
 {
+    (void)bank;
+
     if (!cart) return false;
 
     // Clear LO + HI banks first (fill with 0xFF)

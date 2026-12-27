@@ -162,6 +162,7 @@ void ExpertMapper::tick(uint32_t elapsedCycles)
 
 bool ExpertMapper::loadIntoMemory(uint8_t bank)
 {
+    (void)bank;
     return true;
 }
 

@@ -312,9 +312,8 @@ bool D4040Memory::initialize(const std::string& fdcROM, const std::string& D4040
     std::fill(D4040ROM3.begin(), D4040ROM3.end(), 0xFF);
 
     // Try to load in ROM files passed in via config
-    if (!loadROM(fdcROM, D4040FDCROM, FDC_ROM_SIZE, "4040 Controller ROM") ||
-        !loadROM(D4040LoROM, D4040ROM1, ROM_SIZE, "4040 ROM Lo") || !loadROM(D4040HiROM1, D4040ROM2, ROM_SIZE, "4040 ROM Hi1")
-        || !loadROM(D4040HiROM2, D4040ROM3, ROM_SIZE, "4040 ROM Hi2"))
+    if (!loadROM(fdcROM, D4040FDCROM, FDC_ROM_SIZE) || !loadROM(D4040LoROM, D4040ROM1, ROM_SIZE)
+        || !loadROM(D4040HiROM1, D4040ROM2, ROM_SIZE) || !loadROM(D4040HiROM2, D4040ROM3, ROM_SIZE))
     {
         return false;
     }
@@ -322,7 +321,7 @@ bool D4040Memory::initialize(const std::string& fdcROM, const std::string& D4040
     return true;
 }
 
-bool D4040Memory::loadROM(const std::string& filename, std::vector<uint8_t>& targetBuffer, size_t expectedSize, const std::string& romName)
+bool D4040Memory::loadROM(const std::string& filename, std::vector<uint8_t>& targetBuffer, size_t expectedSize)
 {
     std::ifstream file(filename, std::ios::binary | std::ios::ate);
     if (!file.is_open())
