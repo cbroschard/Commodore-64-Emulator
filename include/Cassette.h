@@ -25,7 +25,7 @@ class Cassette
         virtual ~Cassette();
 
         // Pointers
-        inline void attachBusInstance(Bus* bus) { this->bus = bus; }
+        inline void attachBusInstance(Bus* instance) { bus = instance; }
 
         // State management
         void saveState(StateWriter& wrtr) const;

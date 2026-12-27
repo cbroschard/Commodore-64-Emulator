@@ -26,7 +26,7 @@ class TraceManager
         TraceManager();
         virtual ~TraceManager();
 
-        inline void attachCPUInstance(CPU* cpu) { this->cpu = cpu; }
+        inline void attachCPUInstance(CPU* instance) { cpu = instance; }
 
         enum class TraceCat : uint32_t
         {

@@ -45,8 +45,8 @@ class CartridgeMapper
         virtual uint8_t peek(uint16_t address) const;
         virtual void write(uint16_t address, uint8_t value ) = 0;
 
-        inline virtual void attachBusInstance(Bus* bus) { this->bus = bus; }
-        inline virtual void attachCartridgeInstance(Cartridge* cart) { this->cart = cart; }
+        inline virtual void attachBusInstance(Bus* instance) { bus = instance; }
+        inline virtual void attachCartridgeInstance(Cartridge* instance) { cart = instance; }
 
         virtual bool loadIntoMemory(uint8_t bank) = 0;
 

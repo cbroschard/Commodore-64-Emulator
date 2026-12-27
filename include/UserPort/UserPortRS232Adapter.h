@@ -20,7 +20,7 @@ class UserPortRS232Adapter : public UserPortDevice
         UserPortRS232Adapter();
         virtual ~UserPortRS232Adapter();
 
-        void attachRS232DeviceInstance(RS232Device* rs232Device) { this->rs232Device = rs232Device; }
+        void attachRS232DeviceInstance(RS232Device* instance) { rs232Device = instance; }
 
         // State management
         void saveState(StateWriter& wrtr) const;

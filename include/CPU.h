@@ -33,13 +33,13 @@ class CPU
         virtual ~CPU();
 
         // Pointers
-        inline void attachCPUBusInstance(CPUBus* bus) { this->bus = bus; }
-        inline void attachDataBusLatchInstance(DataBusLatch* dataBus) { this->dataBus = dataBus; }
-        inline void attachExecutionHistoryInstance(ExecutionHistory* executionHistory) { this->executionHistory = executionHistory; }
-        inline void attachIRQLineInstance(IRQLine* IRQ) { this->IRQ = IRQ; }
-        inline void attachNMILineInstance(NMILine* nmiSourceLine) { this->nmiSourceLine = nmiSourceLine; }
-        inline void attachTraceManagerInstance(TraceManager* traceMgr) { this->traceMgr = traceMgr; }
-        inline void attachVICInstance(Vic* vic) { this->vic = vic; }
+        inline void attachCPUBusInstance(CPUBus* instance) { this->bus = instance; }
+        inline void attachDataBusLatchInstance(DataBusLatch* instance) { this->dataBus = instance; }
+        inline void attachExecutionHistoryInstance(ExecutionHistory* instance) { this->executionHistory = instance; }
+        inline void attachIRQLineInstance(IRQLine* instance) { this->IRQ = instance; }
+        inline void attachNMILineInstance(NMILine* instance) { this->nmiSourceLine = instance; }
+        inline void attachTraceManagerInstance(TraceManager* instance) { this->traceMgr = instance; }
+        inline void attachVICInstance(Vic* instance) { this->vic = instance; }
 
         struct CPUState
         {

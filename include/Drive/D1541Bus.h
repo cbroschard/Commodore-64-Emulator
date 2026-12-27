@@ -19,7 +19,7 @@ class D1541Bus : public CPUBus
         D1541Bus();
         virtual ~D1541Bus();
 
-        inline void attachMemoryInstance(D1541Memory* mem) { this->mem = mem; }
+        inline void attachMemoryInstance(D1541Memory* instance) { mem = instance; }
 
         uint8_t read(uint16_t address) override;
         void write(uint16_t address, uint8_t value) override;

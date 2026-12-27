@@ -21,8 +21,8 @@ class FDC177x : public DriveFDCBase
         FDC177x();
         virtual ~FDC177x();
 
-        inline void attachFloppyeControllerHostInstance(FloppyControllerHost* host) { this->host = host; }
-        inline void attachPeripheralInstance(Peripheral* parentPeripheral) { this->parentPeripheral = parentPeripheral; }
+        inline void attachFloppyeControllerHostInstance(FloppyControllerHost* instance) { host = instance; }
+        inline void attachPeripheralInstance(Peripheral* instance) { parentPeripheral = instance; }
 
         void saveState(StateWriter& wrtr) const;
         bool loadState(StateReader& rdr);

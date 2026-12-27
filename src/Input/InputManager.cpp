@@ -49,9 +49,9 @@ InputManager::~InputManager()
     }
 }
 
-void InputManager::attachCIA1Instance(CIA1* cia1)
+void InputManager::attachCIA1Instance(CIA1* instance)
 {
-    this->cia1 = cia1;
+    cia1 = instance;
 
     if (cia1)
     {
@@ -60,9 +60,9 @@ void InputManager::attachCIA1Instance(CIA1* cia1)
     }
 }
 
-void InputManager::attachSIDInstance(SIDManager* sid)
+void InputManager::attachSIDInstance(SIDManager* instance)
 {
-    this->sid = sid;
+    sid = instance;
 
     if (sid)
     {

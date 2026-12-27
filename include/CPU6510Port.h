@@ -35,8 +35,8 @@ class CPU6510Port
 
         uint8_t getEffectivePort() const;
 
-        void attachPLAInstance(PLA* pla) { this->pla = pla; }
-        void attachCassetteInstance(Cassette* cass) { this->cass = cass; }
+        void attachPLAInstance(PLA* instance) { pla = instance; }
+        void attachCassetteInstance(Cassette* instance) { cass = instance; }
 
         // Cassette API
         inline bool getCassetteSenseLow() const { return cassetteSenseLow; }

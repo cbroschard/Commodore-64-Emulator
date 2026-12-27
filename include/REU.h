@@ -30,10 +30,10 @@ class REU
         REU();
         virtual ~REU();
 
-        inline void attachBusInstance(Bus* bus) { this->bus = bus; }
-        inline void attachCPUInstance(CPU* cpu) { this->cpu = cpu; }
-        inline void attachDataBusLatchInstance(DataBusLatch* dataBus) { this->dataBus = dataBus; }
-        inline void attachIRQLineInstance(IRQLine* irq) { this->irq = irq; }
+        inline void attachBusInstance(Bus* instance) { bus = instance; }
+        inline void attachCPUInstance(CPU* instance) { cpu = instance; }
+        inline void attachDataBusLatchInstance(DataBusLatch* instance) { dataBus = instance; }
+        inline void attachIRQLineInstance(IRQLine* instance) { irq = instance; }
 
         void saveState(StateWriter& wrtr) const;
         bool loadState(const StateReader::Chunk& chunk, StateReader& rdr);

@@ -39,13 +39,13 @@ class SID
         explicit SID(double sampleRate);
         ~SID();
 
-        inline void attachCIA1Instance(CIA1* cia1) { this->cia1 = cia1; }
-        inline void attachControlPort1Instance(ControlPort* port) { controlPort1 = port; }
-        inline void attachControlPort2Instance(ControlPort* port) { controlPort2 = port; }
-        inline void attachCPUInstance(CPU* cpu) { this->cpu = cpu; }
-        inline void attachDataBusLatchInstance(DataBusLatch* dataBus) { this->dataBus = dataBus; }
-        inline void attachTraceManagerInstance(TraceManager* traceMgr) { this->traceMgr = traceMgr; }
-        inline void attachVICInstance(Vic* vicII) { this->vicII = vicII; }
+        inline void attachCIA1Instance(CIA1* instance) { cia1 = instance; }
+        inline void attachControlPort1Instance(ControlPort* instance) { controlPort1 = instance; }
+        inline void attachControlPort2Instance(ControlPort* instance) { controlPort2 = instance; }
+        inline void attachCPUInstance(CPU* instance) { cpu = instance; }
+        inline void attachDataBusLatchInstance(DataBusLatch* instance) { dataBus = instance; }
+        inline void attachTraceManagerInstance(TraceManager* instance) { traceMgr = instance; }
+        inline void attachVICInstance(Vic* instance) { vicII = instance; }
 
         // State management
         void saveState(StateWriter& wrtr) const;

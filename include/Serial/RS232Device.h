@@ -48,9 +48,9 @@ class RS232Device
         };
 
         // Pointer attachment
-        inline void attachPeerDevice(RS232Device* peer) { this->peer = peer; }
+        inline void attachPeerDevice(RS232Device* instance) { peer = instance; }
         inline void detachPeerDevice() { peer = nullptr; }
-        inline void attachEndpoint(RS232Endpoint* endpoint) { this->endpoint = endpoint; }
+        inline void attachEndpoint(RS232Endpoint* instance) { endpoint = instance; }
         inline void detachEndpoint() { endpoint = nullptr; }
 
         RS232Endpoint* getEndpoint() { return endpoint; }

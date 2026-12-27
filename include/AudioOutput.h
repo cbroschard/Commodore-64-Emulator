@@ -43,7 +43,7 @@ class AudioOutput
         AudioOutput(AudioOutput&&) = delete;
         AudioOutput& operator=(AudioOutput&&) = delete;
 
-        inline void attachSIDInstance(SIDManager* sid) { this->sid = sid; }
+        inline void attachSIDInstance(SIDManager* instance) { sid = instance; }
 
         bool playAudio();
         void pauseAudio();

@@ -23,7 +23,7 @@ class Keyboard
         Keyboard();
         virtual ~Keyboard();
 
-        inline void attachNMILineInstance(NMILine* nmiLine) { this->nmiLine = nmiLine; }
+        inline void attachNMILineInstance(NMILine* instance) { nmiLine = instance; }
 
         // Define the 8x8 matrix to represent the keyboard (8 rows, 8 columns)
         uint8_t keyMatrix[8];

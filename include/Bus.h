@@ -37,23 +37,23 @@ class Bus : public CPUBus
         virtual ~Bus();
 
         // Pointers
-        inline void attachCassetteInstance(Cassette* cass) { this->cass = cass; }
-        inline void attachCartridgeInstance(Cartridge* cart) { this->cart = cart; }
-        inline void attachCIA1Instance(CIA1* cia1) { this->cia1 = cia1; }
-        inline void attachCIA2Instance(CIA2* cia2) { this->cia2 = cia2; }
-        inline void attachCPUInstance(CPU* cpu) { this->cpu = cpu; }
-        inline void attachCPU6510PortInstance(CPU6510Port* cpu6510Port) { this->cpu6510Port = cpu6510Port; }
-        inline void attachDataBusLatchInstance(DataBusLatch* dataBus) { this->dataBus = dataBus; }
-        inline void attachDebugManagerInstance(DebugManager* debugManager) { this->debugManager = debugManager; }
-        inline void attachMemoryInstance(Memory* mem) { this->mem = mem; }
-        inline void attachMonitorInstance(MLMonitor* monitor) { this->monitor = monitor; }
-        inline void attachPLAInstance(PLA* pla) { this->pla = pla; }
-        inline void attachREUInstance(REU* reu) { this->reu = reu; }
-        inline void attachSIDInstance(SIDManager* sid) { this->sid = sid; }
-        inline void attachSwiftLinkInstance(SwiftLink* swiftLink) { this->swiftLink = swiftLink; }
-        inline void attachTraceManagerInstance(TraceManager* traceMgr) { this->traceMgr = traceMgr; }
-        inline void attachTurbo232Instance(Turbo232* turbo232) { this->turbo232 = turbo232; }
-        inline void attachVICInstance(Vic* vic) { this->vic = vic; }
+        inline void attachCassetteInstance(Cassette* instance) { cass = instance; }
+        inline void attachCartridgeInstance(Cartridge* instance) { cart = instance; }
+        inline void attachCIA1Instance(CIA1* instance) { cia1 = instance; }
+        inline void attachCIA2Instance(CIA2* instance) { cia2 = instance; }
+        inline void attachCPUInstance(CPU* instance) { cpu = instance; }
+        inline void attachCPU6510PortInstance(CPU6510Port* instance) { cpu6510Port = instance; }
+        inline void attachDataBusLatchInstance(DataBusLatch* instance) { dataBus = instance; }
+        inline void attachDebugManagerInstance(DebugManager* instance) { debugManager = instance; }
+        inline void attachMemoryInstance(Memory* instance) { mem = instance; }
+        inline void attachMonitorInstance(MLMonitor* instance) { monitor = instance; }
+        inline void attachPLAInstance(PLA* instance) { pla = instance; }
+        inline void attachREUInstance(REU* instance) { reu = instance; }
+        inline void attachSIDInstance(SIDManager* instance) { sid = instance; }
+        inline void attachSwiftLinkInstance(SwiftLink* instance) { swiftLink = instance; }
+        inline void attachTraceManagerInstance(TraceManager* instance) { traceMgr = instance; }
+        inline void attachTurbo232Instance(Turbo232* instance) { turbo232 = instance; }
+        inline void attachVICInstance(Vic* instance) { vic = instance; }
 
         uint8_t read(uint16_t address) override;
         void write(uint16_t address, uint8_t value) override;

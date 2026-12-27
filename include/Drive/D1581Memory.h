@@ -31,7 +31,7 @@ class D1581Memory : public DriveMemoryBase
         D1581Memory();
         virtual ~D1581Memory();
 
-        inline void attachCPUInstance(CPU* driveCPU) { this->driveCPU = driveCPU; }
+        inline void attachCPUInstance(CPU* instance) { this->driveCPU = instance; }
         uint8_t debugPeekRAM(uint16_t address) const;
         void attachPeripheralInstance(Peripheral* parentPeripheral);
 

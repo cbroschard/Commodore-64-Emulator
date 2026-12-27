@@ -20,7 +20,7 @@ class D1581CIA : public DriveCIA
         D1581CIA();
         ~D1581CIA() override;
 
-        inline void attachPeripheralInstance(Peripheral* parentPeripheral) { this->parentPeripheral = parentPeripheral; }
+        inline void attachPeripheralInstance(Peripheral* instance) { parentPeripheral = instance; }
 
         void reset() override;
 

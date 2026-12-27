@@ -43,10 +43,10 @@ class PLA
             uint16_t offset;
         };
 
-        inline void attachCartridgeInstance(Cartridge* cart) { this->cart = cart; }
-        inline void attachCPUInstance(CPU* cpu) { this->cpu = cpu; }
-        inline void attachTraceManagerInstance(TraceManager* traceMgr) { this->traceMgr = traceMgr; }
-        inline void attachVICInstance(Vic* vic) { this->vic = vic; }
+        inline void attachCartridgeInstance(Cartridge* instance) { cart = instance; }
+        inline void attachCPUInstance(CPU* instance) { cpu = instance; }
+        inline void attachTraceManagerInstance(TraceManager* instance) { traceMgr = instance; }
+        inline void attachVICInstance(Vic* instance) { vic = instance; }
 
         // Standard reset routine
         void reset();

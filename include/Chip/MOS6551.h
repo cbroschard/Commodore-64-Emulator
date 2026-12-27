@@ -24,7 +24,7 @@ class MOS6551
         void saveState(StateWriter& wrtr) const;
         bool loadState(const StateReader::Chunk& chunk, StateReader& rdr);
 
-        inline void attachEndpoint(RS232Endpoint* endpoint) { this->endpoint = endpoint; }
+        inline void attachEndpoint(RS232Endpoint* instance) { endpoint = instance; }
         inline void detachEndpoint() { endpoint = nullptr; }
 
         inline bool isExternalBaudSelected() const { return (controlRegister & CTRL_SBR_MASK) == 0; }

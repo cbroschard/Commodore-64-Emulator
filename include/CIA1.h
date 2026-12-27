@@ -26,13 +26,13 @@ class CIA1 : public CIA6526
         virtual ~CIA1();
 
         // Pointers
-        inline void attachBusInstance(Bus* bus) { this->bus = bus; }
-        inline void attachCassetteInstance(Cassette* cass) { this->cass = cass; }
-        inline void attachControlPort1Instance(ControlPort* port) { controlPort1 = port; portBOutputChanged(getPortBOutput()); }
-        inline void attachControlPort2Instance(ControlPort* port) { controlPort2 = port; portAOutputChanged(getPortAOutput()); }
-        inline void attachIRQLineInstance(IRQLine* IRQ) { this->IRQ = IRQ; }
-        inline void attachKeyboardInstance(Keyboard* keyb) { this->keyb = keyb; }
-        inline void attachVicInstance(Vic* vic) { this->vic = vic; }
+        inline void attachBusInstance(Bus* instance) { bus = instance; }
+        inline void attachCassetteInstance(Cassette* instance) { cass = instance; }
+        inline void attachControlPort1Instance(ControlPort* instance) { controlPort1 = instance; portBOutputChanged(getPortBOutput()); }
+        inline void attachControlPort2Instance(ControlPort* instance) { controlPort2 = instance; portAOutputChanged(getPortAOutput()); }
+        inline void attachIRQLineInstance(IRQLine* instance) { IRQ = instance; }
+        inline void attachKeyboardInstance(Keyboard* instance) { keyb = instance; }
+        inline void attachVicInstance(Vic* instance) { vic = instance; }
 
         // State management
         void saveState(StateWriter& wrtr) const;

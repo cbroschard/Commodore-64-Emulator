@@ -28,9 +28,9 @@ class D4040Bus : public CPUBus
         D4040Bus(Processor processor);
         ~D4040Bus();
 
-        inline void attachDriveInstance(D4040* drive) { this->drive = drive; }
-        inline void attachMemoryInstance(D4040Memory* mem) { this->mem = mem; }
-        inline void attachIEEE488DeviceInstance(IEEE488Device* ieee488Device) { this->ieee488Device = ieee488Device; }
+        inline void attachDriveInstance(D4040* instance) { drive = instance; }
+        inline void attachMemoryInstance(D4040Memory* instance) { mem = instance; }
+        inline void attachIEEE488DeviceInstance(IEEE488Device* instance) { ieee488Device = instance; }
 
         uint8_t read(uint16_t address) override;
         void write(uint16_t address, uint8_t value) override;

@@ -131,7 +131,7 @@ class IECBus
         PhysicalSnapshot snapshotPhysical() const;
 
         // Pointers
-        inline void attachCIA2Instance(CIA2* cia2) { this->cia2 = cia2; }
+        inline void attachCIA2Instance(CIA2* instance) { cia2 = instance; }
 
         // State management
         void saveState(StateWriter& wrtr) const;

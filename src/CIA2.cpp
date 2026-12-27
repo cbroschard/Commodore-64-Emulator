@@ -202,11 +202,11 @@ uint8_t CIA2::readPortA()
         else
             result &= ~MASK_DATA_IN;
 
-        CPU* cpu = getCPU();
+        CPU* cpuInstance = getCPU();
 
-        if (cpu)
+        if (cpuInstance)
         {
-            const uint16_t pc = cpu->getPC();
+            const uint16_t pc = cpuInstance->getPC();
 
             // Record KERNAL serial receive activity.
             const bool kernalReceive = pc >= 0xEE5A && pc <= 0xEE74;
@@ -215,7 +215,7 @@ uint8_t CIA2::readPortA()
             const bool geosFastloader = (pc >= 0x97D9 && pc <= 0x98D8) || (pc >= 0x6852 && pc <= 0x688F);
 
             if (kernalReceive || geosFastloader)
-                iecBus->recordC64Read(cpu->getTotalCycles(), pc, result);
+                iecBus->recordC64Read(cpuInstance->getTotalCycles(), pc, result);
         }
     }
 
@@ -252,8 +252,8 @@ void CIA2::portAOutputChanged(uint8_t value)
 
     recomputeIEC();
 
-    TraceManager* traceMgr = getTraceManager();
-    if (traceMgr && traceMgr->ciaDetailOn(2, TraceManager::TraceDetail::CIA_IEC))
+    TraceManager* traceMgrInstance = getTraceManager();
+    if (traceMgrInstance && traceMgrInstance->ciaDetailOn(2, TraceManager::TraceDetail::CIA_IEC))
     {
         std::ostringstream out;
         out << "[CIA2:IEC] PRA write=$"
@@ -261,7 +261,7 @@ void CIA2::portAOutputChanged(uint8_t value)
             << std::setw(2) << std::setfill('0')
             << int(value);
 
-        traceMgr->recordCustomEvent(out.str(), makeCIAStamp());
+        traceMgrInstance->recordCustomEvent(out.str(), makeCIAStamp());
     }
 }
 
@@ -338,13 +338,13 @@ void CIA2::clkChanged(bool level)
 
                 decodeIECCommand(cmd);
 
-                TraceManager* traceMgr = getTraceManager();
-                if (traceMgr && traceMgr->ciaDetailOn(2, TraceManager::TraceDetail::CIA_IEC))
+                TraceManager* traceMgrInstance = getTraceManager();
+                if (traceMgrInstance && traceMgrInstance->ciaDetailOn(2, TraceManager::TraceDetail::CIA_IEC))
                 {
                     std::ostringstream out;
                     out << "[CIA2:IEC] CMD byte=$"
                         << std::hex << std::uppercase << std::setw(2) << std::setfill('0') << int(cmd);
-                    traceMgr->recordCustomEvent(out.str(), makeCIAStamp());
+                    traceMgrInstance->recordCustomEvent(out.str(), makeCIAStamp());
                 }
 
                 iecCmdShiftReg = 0;
@@ -364,12 +364,12 @@ void CIA2::dataChanged(bool state)
 {
     lastDataLevel = state;
 
-    TraceManager* traceMgr = getTraceManager();
-    if (traceMgr && traceMgr->ciaDetailOn(2, TraceManager::TraceDetail::CIA_IEC))
+    TraceManager* traceMgrInstance = getTraceManager();
+    if (traceMgrInstance && traceMgrInstance->ciaDetailOn(2, TraceManager::TraceDetail::CIA_IEC))
     {
         std::ostringstream out;
         out << "[CIA2:IEC] DATA=" << (state ? "H" : "L");
-        traceMgr->recordCustomEvent(out.str(), makeCIAStamp());
+        traceMgrInstance->recordCustomEvent(out.str(), makeCIAStamp());
     }
 }
 
@@ -380,15 +380,15 @@ void CIA2::atnChanged(bool assertedLow)
     atnLine = assertedLow;
     lastAtnLevel = assertedLow;
 
-    TraceManager* traceMgr = getTraceManager();
-    if (traceMgr && traceMgr->ciaDetailOn(2, TraceManager::TraceDetail::CIA_IEC))
+    TraceManager* traceMgrInstance = getTraceManager();
+    if (traceMgrInstance && traceMgrInstance->ciaDetailOn(2, TraceManager::TraceDetail::CIA_IEC))
     {
         std::ostringstream out;
         out << "[CIA2:IEC] ATN=" << (assertedLow ? "L" : "H")
             << " falling=" << (fallingEdge ? "Y" : "N")
             << " listen=" << (listening ? "Y" : "N")
             << " talk=" << (talking ? "Y" : "N");
-        traceMgr->recordCustomEvent(out.str(), makeCIAStamp());
+        traceMgrInstance->recordCustomEvent(out.str(), makeCIAStamp());
     }
 
     if (!iecProtocolEnabled) return;
@@ -423,14 +423,14 @@ void CIA2::srqChanged(bool level)
 {
     const bool falling = lastSrqLevel && !level;
 
-    TraceManager* traceMgr = getTraceManager();
-    if (traceMgr && traceMgr->ciaDetailOn(2, TraceManager::TraceDetail::CIA_IEC))
+    TraceManager* traceMgrInstance = getTraceManager();
+    if (traceMgrInstance && traceMgrInstance->ciaDetailOn(2, TraceManager::TraceDetail::CIA_IEC))
     {
         std::ostringstream out;
         out << "[CIA2:IEC] SRQ=" << (level ? "H" : "L")
             << " falling=" << (falling ? "Y" : "N");
 
-        traceMgr->recordCustomEvent(out.str(), makeCIAStamp());
+        traceMgrInstance->recordCustomEvent(out.str(), makeCIAStamp());
     }
 
     if (falling)
@@ -458,9 +458,9 @@ void CIA2::decodeIECCommand(uint8_t cmd)
 
     auto traceIec = [&](const std::string& text)
     {
-        TraceManager* traceMgr = getTraceManager();
-        if (traceMgr && traceMgr->ciaDetailOn(2, TraceManager::TraceDetail::CIA_IEC))
-            traceMgr->recordCustomEvent(text, makeCIAStamp());
+        TraceManager* traceMgrInstance= getTraceManager();
+        if (traceMgrInstance && traceMgrInstance->ciaDetailOn(2, TraceManager::TraceDetail::CIA_IEC))
+            traceMgrInstance->recordCustomEvent(text, makeCIAStamp());
     };
 
     switch (code)
@@ -759,9 +759,9 @@ void CIA2::recomputeIEC()
     if (CPU* cpu = getCPU())
         iecBus->recordC64Output(cpu->getTotalCycles(), cpu->getPC(), getPortALatch(), getPortADDR());
 
-    TraceManager* traceMgr = getTraceManager();
+    TraceManager* traceMgrInstance= getTraceManager();
 
-    if (traceMgr && traceMgr->ciaDetailOn(2, TraceManager::TraceDetail::CIA_IEC))
+    if (traceMgrInstance && traceMgrInstance->ciaDetailOn(2, TraceManager::TraceDetail::CIA_IEC))
     {
         std::ostringstream out;
         out << "[CIA2:IEC] DRIVE "
@@ -772,18 +772,18 @@ void CIA2::recomputeIEC()
             << std::setw(2) << std::setfill('0') << int(getPortALatch())
             << " DDRA=$" << std::setw(2) << int(getPortADDR());
 
-        traceMgr->recordCustomEvent(out.str(), makeCIAStamp());
+        traceMgrInstance->recordCustomEvent(out.str(), makeCIAStamp());
     }
 }
 
 TraceManager::Stamp CIA2::makeCIAStamp() const
 {
-    TraceManager* traceMgr = getTraceManager();
+    TraceManager* traceMgrInstance= getTraceManager();
 
-    if (!traceMgr)
+    if (!traceMgrInstance)
         return { 0, 0, 0 };
 
-    return traceMgr->makeStamp(
+    return traceMgrInstance->makeStamp(
         getCPU() ? getCPU()->getTotalCycles() : 0,
         vic ? vic->getCurrentRaster() : 0,
         vic ? vic->getRasterDot() : 0);

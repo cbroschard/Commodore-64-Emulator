@@ -17,7 +17,7 @@ class TraceCommand : public MonitorCommand
         TraceCommand();
         virtual ~TraceCommand();
 
-        inline void attachTraceManagerInstance(TraceManager* traceMgr) { this->traceMgr = traceMgr; }
+        inline void attachTraceManagerInstance(TraceManager* instance) { traceMgr = instance; }
 
         int order() const override;
 

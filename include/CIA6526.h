@@ -26,9 +26,9 @@ class CIA6526
         CIA6526();
         virtual ~CIA6526();
 
-        inline void attachCPUInstance(CPU* cpu) { this->cpu = cpu; }
-        inline void attachDataBusLatchInstance(DataBusLatch* dataBus) { this->dataBus = dataBus; }
-        inline void attachTraceManagerInstance(TraceManager* traceMgr) { this->traceMgr = traceMgr; }
+        inline void attachCPUInstance(CPU* instance) { cpu = instance; }
+        inline void attachDataBusLatchInstance(DataBusLatch* instance) { dataBus = instance; }
+        inline void attachTraceManagerInstance(TraceManager* instance) { traceMgr = instance; }
 
         virtual void reset();
 

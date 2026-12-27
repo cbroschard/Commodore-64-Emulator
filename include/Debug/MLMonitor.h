@@ -37,7 +37,7 @@ class MLMonitor
         inline void setRunningFlag(bool flag) { running = flag; }
         inline bool getRunningFlag() const { return running; }
 
-        inline void attachMLMonitorBackendInstance(MLMonitorBackend* monbackend) { this->monbackend = monbackend; }
+        inline void attachMLMonitorBackendInstance(MLMonitorBackend* instance) { monbackend = instance; }
         inline MLMonitorBackend* mlmonitorbackend() const { return monbackend; }
         void attachTraceManagerInstance(class TraceManager* tm);
 

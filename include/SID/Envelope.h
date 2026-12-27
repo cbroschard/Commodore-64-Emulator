@@ -52,7 +52,7 @@ class Envelope
         inline void setExponentialPeriod(uint32_t value) { exponentialPeriod = std::max<uint32_t>(1, value); }
         inline void setState(Envelope::State value) { state = value; }
         inline void setRateCounter(uint16_t value) { rateCounter = value; }
-        inline void setHoldZero(bool state) { holdZero = state; }
+        inline void setHoldZero(bool status) { holdZero = status; }
 
         void setADSR(uint8_t attack, uint8_t decay, uint8_t sustain, uint8_t release);
         void setEnvelopeCounter(uint8_t value);

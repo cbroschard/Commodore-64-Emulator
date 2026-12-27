@@ -23,29 +23,29 @@ class MLMonitorBackend
         virtual ~MLMonitorBackend();
 
         // Pointer functions
-        inline void attachBusInstance(Bus* c64Bus) { this->c64Bus = c64Bus; }
-        inline void attachCartridgeInstance(Cartridge* cart) { this->cart = cart; }
-        inline void attachCassetteInstance(Cassette* cass) { this->cass = cass; }
-        inline void attachCIA1Instance(CIA1* cia1) { this->cia1 = cia1; }
-        inline void attachCIA2Instance(CIA2* cia2) { this->cia2 = cia2; }
-        inline void attachComputerInstance(Computer* host) { this->host = host; }
-        inline void attachCPUInstance(CPU* cpu) { this->cpu = cpu; }
-        inline void attachCPUBusInstance(CPUBus* bus) { this->bus = bus; }
-        inline void attachDataBusLatchInstance(DataBusLatch* dataBusLatch) { this->dataBusLatch = dataBusLatch; }
-        inline void attachExecutionHistoryInstance(ExecutionHistory* executionHistory) { this->executionHistory = executionHistory; }
-        inline void attachInputManagerInstance(InputManager* inputMgr) { this->inputMgr = inputMgr; }
-        inline void attachIRQLineInstance(IRQLine* irq) { this->irq = irq; }
-        inline void attachIECBusInstance(IECBus* iecBus) { this->iecBus = iecBus; }
-        inline void attachIEEE488BusInstance(IEEE488Bus* ieee488Bus) { this->ieee488Bus = ieee488Bus; }
-        inline void attachKeyboardInstance(Keyboard* keyb) { this->keyb = keyb; }
-        inline void attachPLAInstance(PLA* pla) { this->pla = pla; }
-        inline void attachREUInstance(REU* reu) { this->reu = reu; }
-        inline void attachSIDInstance(SIDManager* sid) { this->sid = sid; }
-        inline void attachSIDControllerInstance(SIDController* sidController) { this->sidController = sidController; }
-        inline void attachSwiftLinkInstance(SwiftLink* swiftLink) { this->swiftLink = swiftLink; }
-        inline void attachTurbo232Instance(Turbo232* turbo232) { this->turbo232 = turbo232; }
-        inline void attachUserPortInstance(UserPort* userPort) { this->userPort = userPort; }
-        inline void attachVICInstance(Vic* vic) { this->vic = vic; }
+        inline void attachBusInstance(Bus* instance) { c64Bus = instance; }
+        inline void attachCartridgeInstance(Cartridge* instance) { cart = instance; }
+        inline void attachCassetteInstance(Cassette* instance) { cass = instance; }
+        inline void attachCIA1Instance(CIA1* instance) { cia1 = instance; }
+        inline void attachCIA2Instance(CIA2* instance) { cia2 = instance; }
+        inline void attachComputerInstance(Computer* instance) { host = instance; }
+        inline void attachCPUInstance(CPU* instance) { cpu = instance; }
+        inline void attachCPUBusInstance(CPUBus* instance) { bus = instance; }
+        inline void attachDataBusLatchInstance(DataBusLatch* instance) { dataBusLatch = instance; }
+        inline void attachExecutionHistoryInstance(ExecutionHistory* instance) { executionHistory = instance; }
+        inline void attachInputManagerInstance(InputManager* instance) { inputMgr = instance; }
+        inline void attachIRQLineInstance(IRQLine* instance) { irq = instance; }
+        inline void attachIECBusInstance(IECBus* instance) { iecBus = instance; }
+        inline void attachIEEE488BusInstance(IEEE488Bus* instance) { ieee488Bus = instance; }
+        inline void attachKeyboardInstance(Keyboard* instance) { keyb = instance; }
+        inline void attachPLAInstance(PLA* instance) { pla = instance; }
+        inline void attachREUInstance(REU* instance) { reu = instance; }
+        inline void attachSIDInstance(SIDManager* instance) { sid = instance; }
+        inline void attachSIDControllerInstance(SIDController* instance) { sidController = instance; }
+        inline void attachSwiftLinkInstance(SwiftLink* instance) { swiftLink = instance; }
+        inline void attachTurbo232Instance(Turbo232* instance) { turbo232 = instance; }
+        inline void attachUserPortInstance(UserPort* instance) { userPort = instance; }
+        inline void attachVICInstance(Vic* instance) { vic = instance; }
 
          using CPUState = CPU::CPUState;
 

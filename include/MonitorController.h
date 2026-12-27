@@ -21,7 +21,7 @@ class MonitorController
         MonitorController(std::atomic<bool>& uiPausedRef);
         virtual ~MonitorController() noexcept;
 
-        inline void attachMonitorInstance(MLMonitor* monitor) { this->monitor = monitor; }
+        inline void attachMonitorInstance(MLMonitor* instance) { monitor = instance; }
 
         void open();     // ensure open + pause
         void close();    // close + resume if we paused

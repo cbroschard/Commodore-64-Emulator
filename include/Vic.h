@@ -34,13 +34,13 @@ class Vic
         virtual ~Vic();
 
         // Pointer functions
-        inline void attachBusInstance(Bus* bus) { this->bus = bus; }
-        inline void attachCPUInstance(CPU* cpu) { this->cpu = cpu; }
-        inline void attachIVideoSinkInstance(IVideoSink* sink) { this->sink = sink; }
-        inline void attachCIA2Instance(CIA2* cia2) { this->cia2 = cia2; }
-        inline void attachDataBusLatchInstance(DataBusLatch* dataBus) { this->dataBus = dataBus; }
-        inline void attachIRQLineInstance(IRQLine* IRQ) { this->IRQ = IRQ; }
-        inline void attachTraceManagerInstance(TraceManager* traceMgr) { this->traceMgr = traceMgr; }
+        inline void attachBusInstance(Bus* instance) { bus = instance; }
+        inline void attachCPUInstance(CPU* instance) { cpu = instance; }
+        inline void attachIVideoSinkInstance(IVideoSink* instance) { sink = instance; }
+        inline void attachCIA2Instance(CIA2* instance) { cia2 = instance; }
+        inline void attachDataBusLatchInstance(DataBusLatch* instance) { dataBus = instance; }
+        inline void attachIRQLineInstance(IRQLine* instance) { IRQ = instance; }
+        inline void attachTraceManagerInstance(TraceManager* instance) { traceMgr = instance; }
 
         // Setter for video mode
         void setMode(VideoMode mode);

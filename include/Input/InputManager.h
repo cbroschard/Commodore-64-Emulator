@@ -37,10 +37,10 @@ class InputManager
         InputManager();
         virtual ~InputManager();
 
-        inline void attachKeyboardInstance(Keyboard* keyb) { this->keyb = keyb; }
-        inline void attachMonitorControllerInstance(MonitorController* monitorCtl) { this->monitorCtl = monitorCtl; }
-        void attachCIA1Instance(CIA1* cia1);
-        void attachSIDInstance(SIDManager* sid);
+        inline void attachKeyboardInstance(Keyboard* instance) { keyb = instance; }
+        inline void attachMonitorControllerInstance(MonitorController* instance) { monitorCtl = instance; }
+        void attachCIA1Instance(CIA1* instance);
+        void attachSIDInstance(SIDManager* instance);
 
         // Mouse attachment
         inline Mouse1351* getMouse1() const { return mouse1.get(); }

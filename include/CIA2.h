@@ -25,10 +25,10 @@ class CIA2 : public CIA6526
         CIA2();
         virtual ~CIA2();
 
-        inline void attachNMILineInstance(NMILine* nmiLine) { this->nmiLine = nmiLine; }
-        inline void attachIECBusInstance(IECBus* iecBus) { this->iecBus = iecBus; recomputeIEC(); }
-        inline void attachUserPortInstance(UserPort* userPort) { this->userPort = userPort; }
-        inline void attachVicInstance(Vic* vic) { this->vic = vic; }
+        inline void attachNMILineInstance(NMILine* instance) { nmiLine = instance; }
+        inline void attachIECBusInstance(IECBus* instance) { iecBus = instance; recomputeIEC(); }
+        inline void attachUserPortInstance(UserPort* instance) { userPort = instance; }
+        inline void attachVicInstance(Vic* instance) { vic = instance; }
 
         // State management
         void saveState(StateWriter& wrtr) const;

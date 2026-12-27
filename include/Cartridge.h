@@ -35,13 +35,13 @@ class Cartridge
         Cartridge();
         virtual ~Cartridge();
 
-        inline void attachBusInstance(Bus* bus) { this->bus = bus; }
-        inline void attachCPUInstance(CPU* cpu) { this->cpu = cpu; }
-        inline void attachDataBusLatchInstance(DataBusLatch* dataBus) { this->dataBus = dataBus; }
-        inline void attachHostInstance(ICartridgeHost* host) { this->host = host; }
-        inline void attachIEEE488BusInstance(IEEE488Bus* ieee488Bus) { this->ieee488Bus = ieee488Bus; }
-        inline void attachTraceManagerInstance(TraceManager* traceMgr) { this->traceMgr = traceMgr; }
-        inline void attachVicInstance(Vic* vic) { this->vic = vic; }
+        inline void attachBusInstance(Bus* instance) { bus = instance; }
+        inline void attachCPUInstance(CPU* instance) { cpu = instance; }
+        inline void attachDataBusLatchInstance(DataBusLatch* instance) { dataBus = instance; }
+        inline void attachHostInstance(ICartridgeHost* instance) { host = instance; }
+        inline void attachIEEE488BusInstance(IEEE488Bus* instance) { ieee488Bus = instance; }
+        inline void attachTraceManagerInstance(TraceManager* instance) { traceMgr = instance; }
+        inline void attachVicInstance(Vic* instance) { vic = instance; }
 
         inline double getCPUClockHz() const { return host ? host->getCPUClockHz() : 0.0; }
 

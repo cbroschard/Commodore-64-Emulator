@@ -18,7 +18,7 @@ class D2031Bus : public CPUBus
         D2031Bus();
         ~D2031Bus() override;
 
-        inline void attachMemoryInstance(D2031Memory* mem) { this->mem = mem; }
+        inline void attachMemoryInstance(D2031Memory* instance) { mem = instance; }
 
         uint8_t read(uint16_t address) override;
         void write(uint16_t address, uint8_t value) override;

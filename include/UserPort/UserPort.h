@@ -20,7 +20,7 @@ class UserPort
         UserPort();
         virtual ~UserPort();
 
-        inline void attachDevice(UserPortDevice* device) { this->device = device; }
+        inline void attachDevice(UserPortDevice* instance) { device = instance; }
         inline void detachDevice() { device = nullptr; }
 
         void reset();
