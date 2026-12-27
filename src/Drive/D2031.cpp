@@ -98,7 +98,7 @@ void D2031::reset()
 void D2031::saveState(StateWriter& wrtr) const
 {
     wrtr.beginChunk("D231");
-    wrtr.writeU32(1); // Version
+    wrtr.writeU32(2); // Version
     wrtr.writeU8(static_cast<uint8_t>(deviceNumber));
 
     wrtr.writeBool(diskLoaded);
@@ -149,6 +149,9 @@ void D2031::saveState(StateWriter& wrtr) const
     driveCPU.saveStatePayload(wrtr);
     driveCPU.saveStateExtendedPayload(wrtr);
 
+    // Version 2: Preserve in-progress CPU execution.
+    driveCPU.saveMicroOpState(wrtr);
+
     d2031mem.saveState(wrtr);
     d2031mem.getVIA1().saveState(wrtr);
     d2031mem.getVIA2().saveState(wrtr);
@@ -187,7 +190,7 @@ bool D2031::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
     uint32_t ver = 0;
     if (!rdr.readU32(ver))                                  { rdr.exitChunkPayload(chunk); return false; }
-    if (ver != 1)                                           { rdr.exitChunkPayload(chunk); return false; }
+    if (ver != 1 && ver != 2)                               { rdr.exitChunkPayload(chunk); return false; }
 
     uint8_t dev = 0;
     if (!rdr.readU8(dev))                                   { rdr.exitChunkPayload(chunk); return false; }
@@ -325,6 +328,10 @@ bool D2031::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     if (!driveCPU.loadStatePayload(rdr))                    { rdr.exitChunkPayload(chunk); return false; }
     if (!driveCPU.loadStateExtendedPayload(chunk, rdr))     { rdr.exitChunkPayload(chunk); return false; }
 
+    // Version 2: Restore in-progress CPU execution.
+    if (ver >= 2)
+        if (!driveCPU.loadMicroOpState(rdr))                { rdr.exitChunkPayload(chunk); return false; }
+
     if (!d2031mem.loadState(rdr))                           { rdr.exitChunkPayload(chunk); return false; }
     if (!d2031mem.getVIA1().loadState(rdr))                 { rdr.exitChunkPayload(chunk); return false; }
     if (!d2031mem.getVIA2().loadState(rdr))                 { rdr.exitChunkPayload(chunk); return false; }
@@ -450,6 +457,10 @@ bool D2031::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     // ============================================================
 
     uiLedWasOn = d2031mem.getVIA2().isLedOn();
+
+    // Finalize CPU restoration while preserving
+    // the restored micro-operation execution context.
+    driveCPU.postLoadState();
 
     return true;
 }

@@ -67,7 +67,7 @@ D1571::~D1571() = default;
 void D1571::saveState(StateWriter& wrtr) const
 {
     wrtr.beginChunk("D157");
-    wrtr.writeU32(2);
+    wrtr.writeU32(3);
     wrtr.writeU8(static_cast<uint8_t>(deviceNumber));
 
     // Disk attachment info must come before CPU/chip state
@@ -82,6 +82,9 @@ void D1571::saveState(StateWriter& wrtr) const
     // Dump the CPU state
     driveCPU.saveStatePayload(wrtr);
     driveCPU.saveStateExtendedPayload(wrtr);
+
+    // Version 3: Preserve in-progress CPU execution.
+    driveCPU.saveMicroOpState(wrtr);
 
     // Mechanics / runtime state
     wrtr.writeBool(motorOn);
@@ -155,7 +158,7 @@ bool D1571::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     // Header / identity
     uint32_t ver = 0;
     if (!rdr.readU32(ver))                                  { rdr.exitChunkPayload(chunk); return false; }
-    if (ver != 2)                                           { rdr.exitChunkPayload(chunk); return false; }
+    if (ver != 2 && ver != 3)                               { rdr.exitChunkPayload(chunk); return false; }
 
     uint8_t devU8 = 0;
     if (!rdr.readU8(devU8))                                 { rdr.exitChunkPayload(chunk); return false; }
@@ -232,6 +235,10 @@ bool D1571::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     if (!driveCPU.loadStatePayload(rdr))                    { rdr.exitChunkPayload(chunk); return false; }
     if (!driveCPU.loadStateExtendedPayload(chunk, rdr))     { rdr.exitChunkPayload(chunk); return false; }
 
+    // Version 3: Restore in-progress CPU execution.
+    if (ver >= 3)
+        if (!driveCPU.loadMicroOpState(rdr))                { rdr.exitChunkPayload(chunk); return false; }
+
     // Mechanics / runtime state
     if (!rdr.readBool(motorOn))                             { rdr.exitChunkPayload(chunk); return false; }
 
@@ -301,6 +308,10 @@ bool D1571::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
     // IRQ line derived from VIA/CIA/FDC state
     updateIRQ();
+
+    // Finalize CPU restoration while preserving
+    // the restored micro-operation execution context.
+    driveCPU.postLoadState();
 
     // Derived from the restored VIA2 state
     uiLedWasOn = d1571mem.getVIA2().isLedOn();

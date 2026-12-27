@@ -108,7 +108,7 @@ void D4040::saveState(StateWriter& wrtr) const
     wrtr.beginChunk("4040");
 
     // Version 2
-    wrtr.writeU32(2);
+    wrtr.writeU32(3);
 
     wrtr.writeU8(static_cast<uint8_t>(deviceNumber));
 
@@ -118,11 +118,17 @@ void D4040::saveState(StateWriter& wrtr) const
     driveCPU.saveStatePayload(wrtr);
     driveCPU.saveStateExtendedPayload(wrtr);
 
+    // Version 3: Preserve DOS CPU execution context.
+    driveCPU.saveMicroOpState(wrtr);
+
     // -----------------------------------------
     // Controller CPU (6504)
     // -----------------------------------------
     controllerCPU.saveStatePayload(wrtr);
     controllerCPU.saveStateExtendedPayload(wrtr);
+
+    // Version 3: Preserve controller CPU execution context.
+    controllerCPU.saveMicroOpState(wrtr);
 
     // -----------------------------------------
     // Shared drive memory
@@ -189,7 +195,7 @@ bool D4040::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     if (!rdr.readU32(ver))
         ok = false;
 
-    if (ok && ver != 2)
+    if (ok && ver != 2 && ver != 3)
         ok = false;
 
     if (ok && !rdr.readU8(savedDeviceNumber))
@@ -208,6 +214,10 @@ bool D4040::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     if (ok && !driveCPU.loadStateExtendedPayload(chunk, rdr))
         ok = false;
 
+    // Version 3: Restore DOS CPU execution context.
+    if (ok && ver >= 3 && !driveCPU.loadMicroOpState(rdr))
+        ok = false;
+
     // -----------------------------------------
     // Controller CPU (6504)
     // -----------------------------------------
@@ -215,6 +225,10 @@ bool D4040::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         ok = false;
 
     if (ok && !controllerCPU.loadStateExtendedPayload(chunk, rdr))
+        ok = false;
+
+    // Version 3: Restore controller CPU execution context.
+    if (ok && ver >= 3 && !controllerCPU.loadMicroOpState(rdr))
         ok = false;
 
     // -----------------------------------------
@@ -312,6 +326,10 @@ bool D4040::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     // Recompute interrupt outputs from restored
     // hardware state.
     updateIRQ();
+
+    // Finalize restoration of both processors.
+    driveCPU.postLoadState();
+    controllerCPU.postLoadState();
 
     return true;
 }

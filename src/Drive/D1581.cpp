@@ -66,7 +66,7 @@ void D1581::saveState(StateWriter& wrtr) const
     wrtr.beginChunk("D158");
 
     // Version
-    wrtr.writeU32(3);
+    wrtr.writeU32(4);
 
     // Identity / basic config
     wrtr.writeU8(static_cast<uint8_t>(deviceNumber));
@@ -84,6 +84,9 @@ void D1581::saveState(StateWriter& wrtr) const
     // CPU state
     driveCPU.saveStatePayload(wrtr);
     driveCPU.saveStateExtendedPayload(wrtr);
+
+    // Version 4: Preserve in-progress CPU execution.
+    driveCPU.saveMicroOpState(wrtr);
 
     // Mechanics / runtime state
     wrtr.writeBool(motorOn);
@@ -120,7 +123,7 @@ bool D1581::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     // Version
     uint32_t ver = 0;
     if (!rdr.readU32(ver))                                  { rdr.exitChunkPayload(chunk); return false; }
-    if (ver != 2 && ver != 3)                               { rdr.exitChunkPayload(chunk); return false; }
+    if (ver != 2 && ver != 3 && ver != 4)                   { rdr.exitChunkPayload(chunk); return false; }
 
     // Identity / basic config
     uint8_t devU8 = 0;
@@ -198,6 +201,16 @@ bool D1581::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
     if (!driveCPU.loadStatePayload(rdr))                    { rdr.exitChunkPayload(chunk); return false; }
     if (!driveCPU.loadStateExtendedPayload(chunk, rdr))     { rdr.exitChunkPayload(chunk); return false; }
 
+    // Version 4: Restore in-progress CPU execution.
+    if (ver >= 4)
+    {
+        if (!driveCPU.loadMicroOpState(rdr))
+        {
+            rdr.exitChunkPayload(chunk);
+            return false;
+        }
+    }
+
     // Mechanics / runtime state
     if (!rdr.readBool(motorOn))                             { rdr.exitChunkPayload(chunk); return false; }
     if (!rdr.readU8(currentTrack))                          { rdr.exitChunkPayload(chunk); return false; }
@@ -262,6 +275,10 @@ bool D1581::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
     // IRQ is derived from the restored CIA and FDC states.
     updateIRQ();
+
+    // Finalize CPU restoration while preserving
+    // the restored micro-operation execution context.
+    driveCPU.postLoadState();
 
     // UI state is derived rather than serialized
     uiTrack = currentTrack;
