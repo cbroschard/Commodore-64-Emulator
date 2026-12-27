@@ -765,6 +765,20 @@ bool StateManager::loadInternal(const std::string& path)
             std::cout << "Loaded Cassette\n";
             #endif
         }
+        else if (std::memcmp(chunk.tag, "TAP0", 4) == 0 || std::memcmp(chunk.tag, "DMP0", 4) == 0)
+        {
+            // Cassette hardware and tape image must already
+            // be restored before restoring playback state.
+            if (!cassetteStateRestored)
+                return false;
+
+            if (!components_.cass->loadState(chunk, rdr))
+                return false;
+
+            #ifdef Debug
+            std::cout << "Loaded Tape Playback State\n";
+            #endif
+        }
         else if (std::memcmp(chunk.tag, "REU0", 4) == 0)
         {
             if (!components_.reu->loadState(chunk, rdr))
