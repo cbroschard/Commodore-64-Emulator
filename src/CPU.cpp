@@ -606,6 +606,7 @@ void CPU::reset()
     microPageCrossed            = false;
     microInstructionActive      = false;
     executingMicroOp            = false;
+    microOpStateRestored        = false;
     activeOpcode                = 0xEA;
     activeOpcodePC              = 0;
     microTemp                   = 0;
