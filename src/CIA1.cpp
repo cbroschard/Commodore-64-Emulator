@@ -164,8 +164,8 @@ void CIA1::reset()
 
 int CIA1::getSelectedPotPort() const
 {
-    const uint8_t portA = getPortAOutput();
-    const uint8_t select = portA & 0xC0;
+    const uint8_t portAOut = getPortAOutput();
+    const uint8_t select = portAOut & 0xC0;
 
     switch (select)
     {
@@ -303,12 +303,12 @@ void CIA1::irqLineChanged(bool active)
 
 TraceManager::Stamp CIA1::makeCIAStamp() const
 {
-    TraceManager* traceMgr = getTraceManager();
+    TraceManager* traceMgrInstance = getTraceManager();
 
-    if (!traceMgr)
+    if (!traceMgrInstance)
         return TraceManager::Stamp{};
 
-    return traceMgr->makeStamp(getCPU() ? getCPU()->getTotalCycles() : 0, vic ? vic->getCurrentRaster() : 0, vic ? vic->getRasterDot() : 0);
+    return traceMgrInstance->makeStamp(getCPU() ? getCPU()->getTotalCycles() : 0, vic ? vic->getCurrentRaster() : 0, vic ? vic->getRasterDot() : 0);
 }
 
 void CIA1::updateLightPenInput(uint8_t sampleEndDot)
