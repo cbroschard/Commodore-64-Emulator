@@ -6,6 +6,7 @@
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
 #include <algorithm>
+#include <cmath>
 #include <deque>
 #include <vector>
 #include "Drive/Drive.h"
@@ -45,6 +46,9 @@ void IEEE488Bus::saveState(StateWriter& wrtr) const
 
         // Participant type
         wrtr.writeBool(device.device != nullptr);
+
+        // Fractional drive clock scheduling.
+        wrtr.writeF64(device.cycleAccumulator);
 
         // Data bus output
         wrtr.writeU8(device.dio);
@@ -96,7 +100,7 @@ void IEEE488Bus::saveState(StateWriter& wrtr) const
     }
 }
 
-bool IEEE488Bus::loadState(StateReader& rdr)
+bool IEEE488Bus::loadState(StateReader& rdr, uint32_t version)
 {
     // Do not restore while dispatching bus callbacks.
     if (dispatchingChanges)
@@ -119,6 +123,8 @@ bool IEEE488Bus::loadState(StateReader& rdr)
     {
         DeviceId id = 0;
         bool peripheral = false;
+
+        double cycleAccumulator = 0.0;
 
         uint8_t dio = 0xFF;
 
@@ -147,6 +153,16 @@ bool IEEE488Bus::loadState(StateReader& rdr)
 
         if (!rdr.readBool(saved.peripheral))
             return false;
+
+        // Version 2: Restore fractional drive clock scheduling.
+        if (version >= 2)
+        {
+            if (!rdr.readF64(saved.cycleAccumulator))
+                return false;
+
+            if (!std::isfinite(saved.cycleAccumulator) || saved.cycleAccumulator < 0.0)
+                return false;
+        }
 
         if (!rdr.readU8(saved.dio))
             return false;
@@ -306,6 +322,7 @@ bool IEEE488Bus::loadState(StateReader& rdr)
         if (!device)
             return false;
 
+        device->cycleAccumulator = saved.cycleAccumulator;
         device->dio = saved.dio;
 
         device->dav = saved.dav;
@@ -331,10 +348,6 @@ bool IEEE488Bus::loadState(StateReader& rdr)
     resolveSignalsWithoutNotification();
 
     dispatchingChanges = false;
-
-    // Reset fractional clock scheduling after state restoration.
-    for (auto& entry : devices)
-        entry.cycleAccumulator = 0.0;
 
     return true;
 }

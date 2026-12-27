@@ -127,7 +127,7 @@ bool StateManager::save(const std::string& path)
     {
         wrtr.beginChunk("I488");
 
-        wrtr.writeU32(1); // IEEE-488 state format
+        wrtr.writeU32(2); // IEEE-488 state format
 
         components_.ieee488Bus->saveState(wrtr);
 
@@ -734,11 +734,11 @@ bool StateManager::loadInternal(const std::string& path)
 
             bool ok = rdr.readU32(version);
 
-            if (ok && version != 1)
+            if (ok && version != 1 && version != 2)
                 ok = false;
 
             if (ok)
-                ok = components_.ieee488Bus->loadState(rdr);
+                ok = components_.ieee488Bus->loadState(rdr, version);
 
             rdr.exitChunkPayload(chunk);
 

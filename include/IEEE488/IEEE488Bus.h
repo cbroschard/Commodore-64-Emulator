@@ -46,7 +46,7 @@ class IEEE488Bus
 
         // Save/load state
         void saveState(StateWriter& wrtr) const;
-        bool loadState(StateReader& rdr);
+        bool loadState(StateReader& rdr, uint32_t version);
 
         void reset();
 
