@@ -5,6 +5,7 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <cmath>
 #include "CIA2.h"
 #include "Drive/Drive.h"
 #include "IEC/IECBus.h"
@@ -41,7 +42,7 @@ IECBus::~IECBus() = default;
 void IECBus::saveState(StateWriter& wrtr) const
 {
     wrtr.beginChunk("IEC0");
-    wrtr.writeU32(2); //version
+    wrtr.writeU32(3); //version
 
     wrtr.writeU8(static_cast<uint8_t>(currentState));
 
@@ -120,6 +121,36 @@ void IECBus::saveState(StateWriter& wrtr) const
         );
     }
 
+    // Version 3: Preserve independent drive clock scheduling.
+    uint32_t driveCount = 0;
+
+    for (const auto& [num, registration] : registeredDevices)
+    {
+        if (registration.peripheral &&
+            registration.peripheral->asDrive())
+        {
+            ++driveCount;
+        }
+    }
+
+    wrtr.writeU32(driveCount);
+
+    for (const auto& [num, registration] : registeredDevices)
+    {
+        Peripheral* peripheral = registration.peripheral;
+
+        if (!peripheral || !peripheral->asDrive())
+            continue;
+
+        wrtr.writeI32(static_cast<int32_t>(num));
+
+        const auto it = driveCycleAccumulators.find(peripheral);
+
+        const double accumulator = it != driveCycleAccumulators.end() ? it->second : 0.0;
+
+        wrtr.writeF64(accumulator);
+    }
+
     wrtr.endChunk();
 }
 
@@ -132,7 +163,7 @@ bool IECBus::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
     uint32_t ver = 0;
     if (!rdr.readU32(ver))                                          { rdr.exitChunkPayload(chunk); return false; }
-    if (ver != 1 && ver != 2)                                       { rdr.exitChunkPayload(chunk); return false; }
+    if (ver != 1 && ver != 2 && ver != 3)                           { rdr.exitChunkPayload(chunk); return false; }
 
     uint8_t st = 0;
     if (!rdr.readU8(st))                                            { rdr.exitChunkPayload(chunk); return false; }
@@ -259,7 +290,76 @@ bool IECBus::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         device->assertAtn = atn != iecDrivesAtnLow.end() && atn->second;
     }
 
-    // Re-resolve and notify everyone
+    // Default scheduling state for legacy snapshots.
+    for (auto& [peripheral, accumulator] : driveCycleAccumulators)
+        accumulator = 0.0;
+
+    // Version 3: Restore independent drive clock scheduling.
+    if (ver >= 3)
+    {
+        uint32_t driveCount = 0;
+
+        if (!rdr.readU32(driveCount) || driveCount > registeredDevices.size())
+        {
+            rdr.exitChunkPayload(chunk);
+            return false;
+        }
+
+        std::map<Peripheral*, double> restoredAccumulators;
+
+        for (uint32_t i = 0; i < driveCount; ++i)
+        {
+            int32_t deviceNumber = -1;
+            double accumulator = 0.0;
+
+            if (!rdr.readI32(deviceNumber) || !rdr.readF64(accumulator))
+            {
+                rdr.exitChunkPayload(chunk);
+                return false;
+            }
+
+            // Reject invalid timing values.
+            if (!std::isfinite(accumulator) || accumulator < 0.0)
+            {
+                rdr.exitChunkPayload(chunk);
+                return false;
+            }
+
+            const RegisteredDevice* registration = findRegisteredDevice(static_cast<int>(deviceNumber));
+
+            if (!registration || !registration->peripheral || !registration->peripheral->asDrive())
+            {
+                rdr.exitChunkPayload(chunk);
+                return false;
+            }
+
+            // Reject duplicate drive entries.
+            const auto result = restoredAccumulators.emplace(registration->peripheral, accumulator);
+
+            if (!result.second)
+            {
+                rdr.exitChunkPayload(chunk);
+                return false;
+            }
+        }
+
+        // Ensure every attached drive has scheduling state.
+        for (const auto& [num, registration] : registeredDevices)
+        {
+            Peripheral* peripheral = registration.peripheral;
+
+            if (peripheral && peripheral->asDrive() && restoredAccumulators.find(peripheral) == restoredAccumulators.end())
+            {
+                rdr.exitChunkPayload(chunk);
+                return false;
+            }
+        }
+
+        for (const auto& [peripheral, accumulator] : restoredAccumulators)
+            driveCycleAccumulators[peripheral] = accumulator;
+    }
+
+    // Re-resolve and notify everyone.
     updateSrqLine();
     recalcAndNotify();
 
