@@ -17,7 +17,7 @@ class AudioOutput;
 class SIDController
 {
     public:
-        SIDController(AudioOutput& audioOutput, SIDManager& sidManager);
+        SIDController(AudioOutput& audioInstance, SIDManager& sidManagerInstance);
         ~SIDController();
 
         // CHIP Management

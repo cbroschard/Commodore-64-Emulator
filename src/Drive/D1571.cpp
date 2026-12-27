@@ -9,7 +9,7 @@
 #include "Drive/D1571Bus.h"
 #include "Drive/D1571.h"
 
-D1571::D1571(int deviceNumber, const std::string& romName) :
+D1571::D1571(int deviceNum, const std::string& romName) :
     motorOn(false),
     mediaPath(MediaPath::GCR_D64),
     atnLineLow(false),
@@ -41,7 +41,7 @@ D1571::D1571(int deviceNumber, const std::string& romName) :
     uiSector(0),
     uiLedWasOn(false)
 {
-    setDeviceNumber(deviceNumber);
+    setDeviceNumber(deviceNum);
     d1571mem.attachPeripheralInstance(this);
     d1571Bus.attachMemoryInstance(&d1571mem);
     driveCPU.attachCPUBusInstance(&d1571Bus);

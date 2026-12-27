@@ -9,13 +9,13 @@
 #include "ControlPort/ControlPortDevice.h"
 #include <stdexcept>
 
-ControlPort::ControlPort(int port) :
+ControlPort::ControlPort(int portNumber) :
     device(nullptr),
-    port(port),
+    port(portNumber),
     outputLatch(0x1F),
     outputDDR(0x00)
 {
-    if (port != 1 && port != 2)
+    if (portNumber != 1 && portNumber != 2)
         throw std::invalid_argument("Control port must be either 1 or 2!");
 }
 
@@ -35,9 +35,9 @@ bool ControlPort::loadDeviceState(StateReader& rdr)
     return device->loadState(rdr);
 }
 
-void ControlPort::attachDevice(ControlPortDevice* device)
+void ControlPort::attachDevice(ControlPortDevice* instance)
 {
-    this->device = device;
+    device = instance;
 
     syncDeviceOutputs();
 }

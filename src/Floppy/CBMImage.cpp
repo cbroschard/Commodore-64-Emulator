@@ -201,8 +201,8 @@ bool CBMImage::writeFile(const std::string& fileName, const std::vector<uint8_t>
     deleteFile(fileName);
 
     // Allocate a sector chain for the data
-    struct TrackSector { uint8_t track, sector; };
-    std::vector<TrackSector> chain;
+    struct FileTrackSector { uint8_t track, sector; };
+    std::vector<FileTrackSector> chain;
     size_t bytesRemaining = fileData.size();
     size_t dataOffset = 0;
 

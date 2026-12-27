@@ -343,7 +343,7 @@ class Cartridge
         void traceActiveWindows(const char* why);
 
         static uint16_t selectInitialBank(const std::vector<Cartridge::chipSection>& sections);
-        bool mapCpuAddrToCartOffset(uint16_t cpuAddr, Cartridge::WiringMode wiringMode, cartLocation& outLoc, uint16_t& outOffset);
+        bool mapCpuAddrToCartOffset(uint16_t cpuAddr, Cartridge::WiringMode requestedMode, cartLocation& outLoc, uint16_t& outOffset);
         std::unique_ptr<CartridgeMapper> createMapper(CartridgeType t);
 
         // Cart RAM helpers

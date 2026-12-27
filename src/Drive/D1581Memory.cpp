@@ -19,9 +19,9 @@ D1581Memory::D1581Memory() :
 
 D1581Memory::~D1581Memory() = default;
 
-void D1581Memory::attachPeripheralInstance(Peripheral* parentPeripheral)
+void D1581Memory::attachPeripheralInstance(Peripheral* instance)
 {
-    this->parentPeripheral = parentPeripheral;
+    parentPeripheral = instance;
 
     cia.attachPeripheralInstance(parentPeripheral);
     fdc.attachPeripheralInstance(parentPeripheral);

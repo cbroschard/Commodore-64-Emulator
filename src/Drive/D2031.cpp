@@ -7,9 +7,9 @@
 // strictly prohibited without the prior written consent of the author.
 #include "Drive/D2031.h"
 
-D2031::D2031(int deviceNumber, const std::string& loRom, const std::string& hiRom)
+D2031::D2031(int deviceNum, const std::string& loRom, const std::string& hiRom)
 {
-    setDeviceNumber(deviceNumber);
+    setDeviceNumber(deviceNum);
 
     d2031mem.attachPeripheralInstance(this);
     d2031Bus.attachMemoryInstance(&d2031mem);

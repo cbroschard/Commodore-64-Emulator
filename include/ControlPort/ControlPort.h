@@ -18,7 +18,7 @@ class StateWriter;
 class ControlPort
 {
     public:
-        explicit ControlPort(int port);
+        explicit ControlPort(int portNumber);
         ~ControlPort();
 
         // Device save state
@@ -26,7 +26,7 @@ class ControlPort
         bool loadDeviceState(StateReader& rdr);
 
         // Device management
-        void attachDevice(ControlPortDevice* device);
+        void attachDevice(ControlPortDevice* instance);
         void detachDevice();
 
         ControlPortDevice* getDevice() const;

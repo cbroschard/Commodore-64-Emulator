@@ -18,10 +18,10 @@ D1571Memory::D1571Memory() :
 
 D1571Memory::~D1571Memory() = default;
 
-void D1571Memory::attachPeripheralInstance(Peripheral* parentPeripheral)
+void D1571Memory::attachPeripheralInstance(Peripheral* instance)
 {
     // Attach the drive first
-    this->parentPeripheral = parentPeripheral;
+    parentPeripheral = instance;
 
     // Attach the chips to the drive
     via1.attachPeripheralInstance(parentPeripheral, DriveVIA6522::VIARole::VIA1_IECBus);

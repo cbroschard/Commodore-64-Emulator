@@ -36,7 +36,7 @@ class Vic;
 class SID
 {
     public:
-        explicit SID(double sampleRate);
+        explicit SID(double initialSampleRate);
         ~SID();
 
         inline void attachCIA1Instance(CIA1* instance) { cia1 = instance; }

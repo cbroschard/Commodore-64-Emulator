@@ -5062,19 +5062,19 @@ void MLMonitorBackend::dumpDriveCPU(int id, DriveBusType busType, uint32_t cpuId
     Drive* drive = resolved.drive;
 
     // First attempt to access the CPU through DriveHardware.
-    const CPU* cpu = drive->getHardwareCPU(cpuId);
+    const CPU* driveCPU = drive->getHardwareCPU(cpuId);
 
     // Temporary backward compatibility for drives that have
     // not implemented the new hardware interface yet.
-    if (!cpu && cpuId == 0)
+    if (!driveCPU && cpuId == 0)
     {
         const auto hardware = drive->enumerateDriveHardware();
 
         if (hardware.empty())
-            cpu = drive->getDriveCPU();
+            driveCPU = drive->getDriveCPU();
     }
 
-    if (!cpu)
+    if (!driveCPU)
     {
         std::cout << "Drive " << id
                   << " does not have CPU hardware ID "
@@ -5083,7 +5083,7 @@ void MLMonitorBackend::dumpDriveCPU(int id, DriveBusType busType, uint32_t cpuId
     }
 
     // Get current cpu state
-    CPUState st = cpu->getState();
+    CPUState st = driveCPU->getState();
 
     auto hex2 = [](uint32_t v){
         std::ostringstream s;
@@ -5141,18 +5141,18 @@ void MLMonitorBackend::driveCPUStep(int id, DriveBusType busType, uint32_t cpuId
     }
 
     Drive* drive = resolved.drive;
-    CPU* cpu = drive->getHardwareCPU(cpuId);
+    CPU* driveCPU = drive->getHardwareCPU(cpuId);
 
     // Backward compatibility for drives not yet migrated.
-    if (!cpu && cpuId == 0)
+    if (!driveCPU && cpuId == 0)
     {
         const auto hardware = drive->enumerateDriveHardware();
 
         if (hardware.empty())
-            cpu = drive->getDriveCPU();
+            driveCPU = drive->getDriveCPU();
     }
 
-    if (!cpu)
+    if (!driveCPU)
     {
         std::cout << "Drive " << id
                   << " does not have CPU hardware ID "
@@ -5182,7 +5182,7 @@ void MLMonitorBackend::driveCPUStep(int id, DriveBusType busType, uint32_t cpuId
         return;
     }
 
-    uint16_t pc = cpu->getPC();
+    uint16_t pc = driveCPU->getPC();
 
     // Disassemble through the selected CPU's bus.
     std::string disASM = Disassembler::disassembleAt(pc, *cpuBus);
@@ -5260,9 +5260,9 @@ void MLMonitorBackend::driveCPUStep(int id, DriveBusType busType, uint32_t cpuId
             // Temporary compatibility for drives not yet migrated.
             if (cpuId == 0 && drive->enumerateDriveHardware().empty())
             {
-                cpu->tick();
+                driveCPU->tick();
 
-                uint32_t cycles = cpu->getElapsedCycles();
+                uint32_t cycles = driveCPU->getElapsedCycles();
 
                 if (cycles == 0)
                     cycles = 1;
@@ -5280,7 +5280,7 @@ void MLMonitorBackend::driveCPUStep(int id, DriveBusType busType, uint32_t cpuId
     }
 
     // Dump CPU registers
-    auto st = cpu->getState();
+    auto st = driveCPU->getState();
     auto hex2 = [](uint32_t v)
     {
         std::ostringstream s;
@@ -5550,7 +5550,7 @@ void MLMonitorBackend::dumpDriveState(int id, DriveBusType busType)
             return;
         }
 
-        const auto snapshot = ieee488Bus->snapshotPhysical();
+        const auto busSnapshot = ieee488Bus->snapshotPhysical();
 
         // IEEE-488 uses true = high/released.
         auto level = [](bool high)
@@ -5591,21 +5591,21 @@ void MLMonitorBackend::dumpDriveState(int id, DriveBusType busType)
         std::cout << "IEEE-488 physical bus:\n";
 
         std::cout << "  Handshake:        "
-                  << "DAV="  << level(snapshot.dav)  << "  "
-                  << "NRFD=" << level(snapshot.nrfd) << "  "
-                  << "NDAC=" << level(snapshot.ndac) << "\n";
+                  << "DAV="  << level(busSnapshot.dav)  << "  "
+                  << "NRFD=" << level(busSnapshot.nrfd) << "  "
+                  << "NDAC=" << level(busSnapshot.ndac) << "\n";
 
         std::cout << "  Control:          "
-                  << "ATN=" << level(snapshot.atn) << "  "
-                  << "EOI=" << level(snapshot.eoi) << "  "
-                  << "IFC=" << level(snapshot.ifc) << "\n";
+                  << "ATN=" << level(busSnapshot.atn) << "  "
+                  << "EOI=" << level(busSnapshot.eoi) << "  "
+                  << "IFC=" << level(busSnapshot.ifc) << "\n";
 
         std::cout << "  Other:            "
-                  << "REN=" << level(snapshot.ren) << "  "
-                  << "SRQ=" << level(snapshot.srq) << "\n";
+                  << "REN=" << level(busSnapshot.ren) << "  "
+                  << "SRQ=" << level(busSnapshot.srq) << "\n";
 
         std::cout << "  Data bus:         DIO=$"
-                  << hex2(snapshot.dio) << "\n";
+                  << hex2(busSnapshot.dio) << "\n";
 
         std::cout << "  (H=released/high, L=asserted/low)\n\n";
 
@@ -5615,13 +5615,13 @@ void MLMonitorBackend::dumpDriveState(int id, DriveBusType busType)
         std::cout << "IEEE-488 participants:\n";
 
         std::cout << "  Controllers:      "
-                  << snapshot.controllerCount << "\n";
+                  << busSnapshot.controllerCount << "\n";
 
         std::cout << "  Devices:          "
-                  << snapshot.deviceCount << "\n";
+                  << busSnapshot.deviceCount << "\n";
 
         std::cout << "  Drives:           "
-                  << snapshot.driveCount << "\n\n";
+                  << busSnapshot.driveCount << "\n\n";
 
         // ----------------------------------------------
         // Pending electrical transitions
@@ -5629,7 +5629,7 @@ void MLMonitorBackend::dumpDriveState(int id, DriveBusType busType)
         std::cout << "IEEE-488 events:\n";
 
         std::cout << "  Pending transitions: "
-                  << snapshot.pendingTransitionCount
+                  << busSnapshot.pendingTransitionCount
                   << "\n";
 
         return;
@@ -5724,16 +5724,16 @@ void MLMonitorBackend::driveExecutionHistory(int id, const std::string& option, 
 
     Drive* drive = resolved.drive;
 
-    CPU* cpu = drive->getHardwareCPU(cpuId);
+    CPU* driveCPU = drive->getHardwareCPU(cpuId);
 
     // Backward compatibility for older drives.
-    if (!cpu && cpuId == 0)
+    if (!driveCPU && cpuId == 0)
     {
         if (drive->enumerateDriveHardware().empty())
-            cpu = drive->getDriveCPU();
+            driveCPU = drive->getDriveCPU();
     }
 
-    if (!cpu)
+    if (!driveCPU)
     {
         std::cout
             << "Drive " << id
@@ -5742,7 +5742,7 @@ void MLMonitorBackend::driveExecutionHistory(int id, const std::string& option, 
         return;
     }
 
-    ExecutionHistory* history = cpu->getExecutionHistory();
+    ExecutionHistory* history = driveCPU->getExecutionHistory();
 
     if (!history)
     {
@@ -5852,8 +5852,7 @@ void MLMonitorBackend::driveExecutionHistory(int id, const std::string& option, 
          i < available;
          ++i)
     {
-        const ExecutionHistoryEntry& entry =
-            (*history)[i];
+        const ExecutionHistoryEntry& entry = (*history)[i];
 
         out << std::uppercase
             << std::hex

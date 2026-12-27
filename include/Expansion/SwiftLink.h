@@ -18,7 +18,7 @@ class RS232Endpoint;
 class SwiftLink
 {
     public:
-        explicit SwiftLink(uint16_t baseAddress = 0xDE00);
+        explicit SwiftLink(uint16_t address = 0xDE00);
         virtual ~SwiftLink();
 
         inline void attachNMILineInstance(NMILine* instance) { nmiLine = instance; }

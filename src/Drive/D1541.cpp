@@ -8,7 +8,7 @@
 #include "Drive/D1541.h"
 #include "IEC/IECBus.h"
 
-D1541::D1541(int deviceNumber, const std::string& loRom, const std::string& hiRom) :
+D1541::D1541(int deviceNum, const std::string& loRom, const std::string& hiRom) :
     motorOn(false),
     diskLoaded(false),
     diskWriteProtected(false),
@@ -33,7 +33,7 @@ D1541::D1541(int deviceNumber, const std::string& loRom, const std::string& hiRo
     uiSector(0),
     uiLedWasOn(false)
 {
-    setDeviceNumber(deviceNumber);
+    setDeviceNumber(deviceNum);
     d1541mem.attachPeripheralInstance(this);
 
     d1541Bus.attachMemoryInstance(&d1541mem);

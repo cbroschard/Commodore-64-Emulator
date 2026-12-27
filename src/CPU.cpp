@@ -3972,28 +3972,24 @@ bool CPU::executeCurrentMicroOp()
 
                 case CpuMicroAction::StoreYAndHighPlusOne:
                 {
-                    const uint16_t address = op.useMicroAddress ? microAddress : op.address;
                     value = uint8_t(Y & uint8_t(((address >> 8) + 1) & 0xFF));
                     break;
                 }
 
                 case CpuMicroAction::StoreXAndHighPlusOne:
                 {
-                    const uint16_t address = op.useMicroAddress ? microAddress : op.address;
                     value = uint8_t(X & uint8_t(((address >> 8) + 1) & 0xFF));
                     break;
                 }
 
                 case CpuMicroAction::StoreAAndXAndHighPlusOne:
                 {
-                    const uint16_t address = op.useMicroAddress ? microAddress : op.address;
                     value = uint8_t(A & X & uint8_t(((address >> 8) + 1) & 0xFF));
                     break;
                 }
 
                 case CpuMicroAction::StoreSPFromAAndXAndHighPlusOne:
                 {
-                    const uint16_t address = op.useMicroAddress ? microAddress : op.address;
                     SP = uint8_t(A & X);
                     value = uint8_t(SP & uint8_t(((address >> 8) + 1) & 0xFF));
                     break;

@@ -12,7 +12,7 @@
 #include "Vic.h"
 #include "SID/SID.h"
 
-SID::SID(double sampleRate) :
+SID::SID(double initialSampleRate) :
     sidModel_(SIDModel::MOS6581),
     cia1(nullptr),
     controlPort1(nullptr),
@@ -34,14 +34,14 @@ SID::SID(double sampleRate) :
     recoveryStartSample(0.0),
     audioWasUnderrunning(false),
     underrunRecoverySamples(0),
-    sampleRate(sampleRate),
+    sampleRate(initialSampleRate),
     sidClockFrequency(0.0),
     sidCyclesPerAudioSample(0.0),
     sidCycleCounter(0.0),
-    voice1(sampleRate),
-    voice2(sampleRate),
-    voice3(sampleRate),
-    filterobj(sampleRate)
+    voice1(initialSampleRate),
+    voice2(initialSampleRate),
+    voice3(initialSampleRate),
+    filterobj(initialSampleRate)
 {
     std::memset(&sidRegisters, 0, sizeof(sidRegisters));
 

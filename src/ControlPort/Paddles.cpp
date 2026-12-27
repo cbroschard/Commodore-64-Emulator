@@ -10,14 +10,14 @@
 #include "StateReader.h"
 #include "StateWriter.h"
 
-Paddles::Paddles(int port) :
-    port(port),
+Paddles::Paddles(int portNumber) :
+    port(portNumber),
     x(0x80),
     y(0x80),
     buttonX(false),
     buttonY(false)
 {
-    if (port != 1 && port != 2)
+    if (portNumber != 1 && portNumber != 2)
     {
         throw std::invalid_argument("Paddle port must be either 1 or 2!");
     }

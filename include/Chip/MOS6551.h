@@ -18,7 +18,7 @@ class RS232Endpoint;
 class MOS6551
 {
     public:
-        explicit MOS6551(RS232Device& serial);
+        explicit MOS6551(RS232Device& instance);
         virtual ~MOS6551();
 
         void saveState(StateWriter& wrtr) const;

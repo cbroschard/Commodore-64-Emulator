@@ -14,7 +14,7 @@
 class Paddles : public ControlPortDevice
 {
     public:
-        explicit Paddles(int port);
+        explicit Paddles(int portNumber);
         ~Paddles() override;
 
         enum class Action

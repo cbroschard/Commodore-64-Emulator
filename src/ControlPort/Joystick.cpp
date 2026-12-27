@@ -9,11 +9,11 @@
 #include "StateReader.h"
 #include "StateWriter.h"
 
-Joystick::Joystick(int port) :
-    port(port),
+Joystick::Joystick(int portNumber) :
+    port(portNumber),
     state(0xFF)
 {
-    if (port != 1 && port != 2)
+    if (portNumber != 1 && portNumber != 2)
     {
         throw std::invalid_argument("Port must be set to either 1 or 2!");
     }

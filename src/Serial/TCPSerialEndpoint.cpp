@@ -91,22 +91,22 @@ bool TCPSerialEndpoint::connect(const std::string& host, uint16_t port)
 {
     disconnect();
 
-    NET_Address* address = NET_ResolveHostname(host.c_str());
+    NET_Address* resolvedAddress = NET_ResolveHostname(host.c_str());
 
-    if (!address)
+    if (!resolvedAddress)
         return false;
 
-    const NET_Status resolveStatus = NET_WaitUntilResolved(address, 5000);
+    const NET_Status resolveStatus = NET_WaitUntilResolved(resolvedAddress, 5000);
 
     if (resolveStatus != NET_SUCCESS)
     {
-        NET_UnrefAddress(address);
+        NET_UnrefAddress(resolvedAddress);
         return false;
     }
 
-    NET_StreamSocket* newSocket = NET_CreateClient(address, port, 0);
+    NET_StreamSocket* newSocket = NET_CreateClient(resolvedAddress, port, 0);
 
-    NET_UnrefAddress(address);
+    NET_UnrefAddress(resolvedAddress);
 
     if (!newSocket)
         return false;

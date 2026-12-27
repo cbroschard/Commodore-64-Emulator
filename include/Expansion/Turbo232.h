@@ -18,7 +18,7 @@ class RS232Endpoint;
 class Turbo232
 {
     public:
-        Turbo232(uint16_t baseAddress);
+        Turbo232(uint16_t address);
         virtual ~Turbo232();
 
         inline void attachNMILineInstance(NMILine* instance) { nmiLine = instance; }

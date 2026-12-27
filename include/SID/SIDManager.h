@@ -29,7 +29,7 @@ class Vic;
 class SIDManager
 {
     public:
-        SIDManager(double sampleRate, VideoMode mode);
+        SIDManager(double initialSampleRate, VideoMode initialMode);
         ~SIDManager();
 
         struct SIDConfig
@@ -49,13 +49,13 @@ class SIDManager
             double right = 0.0;
         };
 
-        void attachCIA1Instance(CIA1* cia1);
+        void attachCIA1Instance(CIA1* instance);
         void attachControlPort1Instance(ControlPort* port);
         void attachControlPort2Instance(ControlPort* port);
-        void attachCPUInstance(CPU* cpu);
-        void attachDataBusLatchInstance(DataBusLatch* dataBus);
-        void attachTraceManagerInstance(TraceManager* traceMgr);
-        void attachVICInstance(Vic* vicII);
+        void attachCPUInstance(CPU* instance);
+        void attachDataBusLatchInstance(DataBusLatch* instance);
+        void attachTraceManagerInstance(TraceManager* instance);
+        void attachVICInstance(Vic* instance);
 
         void saveState(StateWriter& wrtr) const;
         bool loadState(const StateReader::Chunk& chunk, StateReader& rdr);
@@ -92,8 +92,8 @@ class SIDManager
         inline std::size_t getSIDCount() const { return sidInstances.size(); }
 
         // Setters
-        void setMode(VideoMode mode);
-        void setSampleRate(double sampleRate);
+        void setMode(VideoMode newMode);
+        void setSampleRate(double newSampleRate);
         bool setSIDModel(uint8_t id, SIDModel model);
         bool setSIDAddress(uint8_t id, uint16_t address);
         bool setSIDEnabled(uint8_t id, bool enabled);

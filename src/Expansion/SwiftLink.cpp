@@ -11,11 +11,11 @@
 #include "Serial/RS232Endpoint.h"
 #include "Expansion/SwiftLink.h"
 
-SwiftLink::SwiftLink(uint16_t baseAddress) :
+SwiftLink::SwiftLink(uint16_t address) :
     serial(),
     acia(serial),
     nmiLine(nullptr),
-    baseAddress(baseAddress)
+    baseAddress(address)
 {
     acia.setBaudMultiplier(2.0);
 }

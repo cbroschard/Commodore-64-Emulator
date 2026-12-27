@@ -13,7 +13,7 @@
 class MPS803 : public Printer
 {
     public:
-        explicit MPS803(int deviceNumber = 4);
+        explicit MPS803(int deviceNum = 4);
         ~MPS803() override;
 
         // Save-state serialization

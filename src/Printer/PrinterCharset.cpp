@@ -20,23 +20,26 @@ PrinterCharset::PrinterCharset() :
 
 PrinterCharset::~PrinterCharset() = default;
 
-bool PrinterCharset::loadROM(const std::string& path, std::size_t romSize, std::size_t tableOffset, std::size_t characterCount,
-    int characterWidth, int characterHeight)
+bool PrinterCharset::loadROM(const std::string& path, std::size_t romSize, std::size_t tableOffset, std::size_t newCharacterCount,
+    int newCharacterWidth, int newCharacterHeight)
 {
     // Validate character dimensions.
-    if (characterCount == 0 || characterWidth <= 0 || characterHeight <= 0 || characterHeight > 8)
+    if (newCharacterCount == 0 ||
+        newCharacterWidth <= 0 ||
+        newCharacterHeight <= 0 ||
+        newCharacterHeight > 8)
         return false;
 
     if (tableOffset >= romSize)
         return false;
 
-    const std::size_t width = static_cast<std::size_t>(characterWidth);
+    const std::size_t width = static_cast<std::size_t>(newCharacterWidth);
 
     // Ensure the character table fits within the ROM.
-    if (characterCount > (romSize - tableOffset) / width)
+    if (newCharacterCount > (romSize - tableOffset) / width)
         return false;
 
-    const std::size_t tableSize = characterCount * width;
+    const std::size_t tableSize = newCharacterCount * width;
 
     // Open ROM in binary mode.
     std::ifstream file(path, std::ios::binary | std::ios::ate);
@@ -51,7 +54,8 @@ bool PrinterCharset::loadROM(const std::string& path, std::size_t romSize, std::
         return false;
 
     // Locate the character table.
-    file.seekg(static_cast<std::streamoff>(tableOffset), std::ios::beg);
+    file.seekg(static_cast<std::streamoff>(tableOffset),
+               std::ios::beg);
 
     if (!file)
         return false;
@@ -63,7 +67,7 @@ bool PrinterCharset::loadROM(const std::string& path, std::size_t romSize, std::
         return false;
 
     // Remove bits outside the printhead height.
-    const uint8_t mask = static_cast<uint8_t>((1u << characterHeight) - 1u);
+    const uint8_t mask = static_cast<uint8_t>((1u << newCharacterHeight) - 1u);
 
     for (auto& value : data)
         value &= mask;
@@ -71,9 +75,9 @@ bool PrinterCharset::loadROM(const std::string& path, std::size_t romSize, std::
     // Store the successfully loaded character table.
     characterData = std::move(data);
 
-    this->characterCount = characterCount;
-    this->characterWidth = characterWidth;
-    this->characterHeight = characterHeight;
+    characterCount = newCharacterCount;
+    characterWidth = newCharacterWidth;
+    characterHeight = newCharacterHeight;
 
     romPath = path;
     loaded = true;

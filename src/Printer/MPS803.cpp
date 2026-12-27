@@ -8,8 +8,8 @@
 #include <cstring>
 #include "Printer/MPS803.h"
 
-MPS803::MPS803(int deviceNumber) :
-    Printer(deviceNumber, PRINTABLE_WIDTH, PAGE_HEIGHT),
+MPS803::MPS803(int deviceNum) :
+    Printer(deviceNum, PRINTABLE_WIDTH, PAGE_HEIGHT),
     printHeadX(0),
     printHeadY(0),
     characterMode(CharacterMode::UppercaseGraphics),

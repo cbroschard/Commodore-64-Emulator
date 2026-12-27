@@ -31,7 +31,7 @@ class D1541 : public Drive, public IECDevice, public IECDriveDiagnostics, public
     public IDrivePositionView, public IDriveUiView
 {
     public:
-        D1541(int deviceNumber, const std::string& loRom, const std::string& hiRom);
+        D1541(int deviceNum, const std::string& loRom, const std::string& hiRom);
         virtual ~D1541();
 
         // IECDevice owns the IEC bus connection and line signaling.

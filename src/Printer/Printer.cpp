@@ -13,7 +13,7 @@
 #include "IEC/IECBus.h"
 #include "Printer/Printer.h"
 
-Printer::Printer(int deviceNumber, int paperWidth, int paperHeight) :
+Printer::Printer(int deviceNum, int paperWidth, int paperHeight) :
 
     output(paperWidth, paperHeight),
     online(true),
@@ -26,10 +26,10 @@ Printer::Printer(int deviceNumber, int paperWidth, int paperHeight) :
     attentionAddressReceived(false),
     endOfInformation(false)
 {
-    if (deviceNumber != 4 && deviceNumber != 5)
+    if (deviceNum != 4 && deviceNum != 5)
         throw std::invalid_argument("Printer device number must be 4 or 5!");
 
-    setDeviceNumber(deviceNumber);
+    setDeviceNumber(deviceNum);
 }
 
 Printer::~Printer() = default;

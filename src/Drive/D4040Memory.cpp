@@ -19,9 +19,9 @@ D4040Memory::D4040Memory() :
 
 D4040Memory::~D4040Memory() = default;
 
-void D4040Memory::attachPeripheralInstance(Peripheral* parentPeripheral)
+void D4040Memory::attachPeripheralInstance(Peripheral* instance)
 {
-    this->parentPeripheral = parentPeripheral;
+    parentPeripheral = instance;
     via.attachPeripheralInstance(parentPeripheral, DriveVIA6522::VIARole::VIA2_Mechanics);
 }
 

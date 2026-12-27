@@ -297,8 +297,8 @@ bool D4040Mechanism::loadState(StateReader& rdr)
     for (uint32_t i = 0; i < dirtyTrackCount; ++i)
     {
         uint8_t trackNumber = 0;
-        std::vector<uint8_t> trackData;
-        std::vector<uint8_t> syncMap;
+        std::vector<uint8_t> dirtyTrackData;
+        std::vector<uint8_t> dirtySyncMap;
 
         if (!rdr.readU8(trackNumber))
             return false;
@@ -306,15 +306,16 @@ bool D4040Mechanism::loadState(StateReader& rdr)
         if (trackNumber < 1 || trackNumber > 35)
             return false;
 
-        if (!rdr.readVectorU8(trackData))
+        if (!rdr.readVectorU8(dirtyTrackData))
             return false;
 
-        if (!rdr.readVectorU8(syncMap))
+        if (!rdr.readVectorU8(dirtySyncMap))
             return false;
 
         // Modified tracks must contain matching GCR
         // data and SYNC metadata.
-        if (trackData.empty() || trackData.size() != syncMap.size())
+        if (dirtyTrackData.empty() ||
+            dirtyTrackData.size() != dirtySyncMap.size())
             return false;
 
         // Reject duplicate track numbers.
@@ -323,8 +324,8 @@ bool D4040Mechanism::loadState(StateReader& rdr)
 
         GCRTrackStream stream;
 
-        stream.getTrackData() = std::move(trackData);
-        stream.getSyncMap() = std::move(syncMap);
+        stream.getTrackData() = std::move(dirtyTrackData);
+        stream.getSyncMap() = std::move(dirtySyncMap);
 
         restoredTracks.emplace(trackNumber, std::move(stream));
     }
@@ -415,9 +416,9 @@ void D4040Mechanism::updateStepperPhase(uint8_t newPhase)
         track = static_cast<uint8_t>(halfTrack / 2);
 }
 
-void D4040Mechanism::setSector(uint8_t sector)
+void D4040Mechanism::setSector(uint8_t newSector)
 {
-    this->sector = sector;
+    sector = newSector;
 }
 
 bool D4040Mechanism::writeGCRByte(size_t position, uint8_t value, bool writeSync)
@@ -736,9 +737,9 @@ uint8_t D4040Mechanism::getLoadedGCRTrack() const
     return loadedGCRTrack;
 }
 
-void D4040Mechanism::setLoadedGCRTrack(uint8_t track)
+void D4040Mechanism::setLoadedGCRTrack(uint8_t trackNumber)
 {
-    loadedGCRTrack = track;
+    loadedGCRTrack = trackNumber;
 }
 
 bool D4040Mechanism::isGCRValid() const
@@ -822,9 +823,9 @@ bool D4040Mechanism::decodeGCRByte(uint8_t encodedByte, const GCRCodec& codec, u
     return false;
 }
 
-const GCRTrackStream* D4040Mechanism::findDirtyTrack(uint8_t track) const
+const GCRTrackStream* D4040Mechanism::findDirtyTrack(uint8_t trackNumber) const
 {
-    const auto it = dirtyTracks.find(track);
+    const auto it = dirtyTracks.find(trackNumber);
 
     if (it == dirtyTracks.end())
         return nullptr;

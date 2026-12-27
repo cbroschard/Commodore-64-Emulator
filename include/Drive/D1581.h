@@ -31,7 +31,7 @@ class D1581 : public Drive, public IECDevice, public IECDriveDiagnostics, public
     public IDriveIndicatorView, public IDrivePositionView, public IDriveUiView
 {
     public:
-        D1581(int deviceNumber, const std::string& romNAME);
+        D1581(int deviceNum, const std::string& romNAME);
         virtual ~D1581();
 
         using IECDevice::iecBus;

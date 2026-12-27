@@ -37,7 +37,7 @@ class D1571 : public Drive, public IECDevice, public IECDriveDiagnostics, public
     public IDriveIndicatorView, public IDrivePositionView, public IDriveUiView
 {
     public:
-        D1571(int deviceNumber, const std::string& romName);
+        D1571(int deviceNum, const std::string& romName);
         virtual ~D1571();
 
         using IECDevice::iecBus;

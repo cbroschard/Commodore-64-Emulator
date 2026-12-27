@@ -30,7 +30,7 @@ class D1571Memory : public DriveMemoryBase
         D1571Memory();
         virtual ~D1571Memory();
 
-        void attachPeripheralInstance(Peripheral* parentPeripheral);
+        void attachPeripheralInstance(Peripheral* instance);
 
         // State management
         void saveState(StateWriter& wrtr) const;

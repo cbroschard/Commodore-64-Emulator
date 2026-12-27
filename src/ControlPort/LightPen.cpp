@@ -9,14 +9,14 @@
 #include "StateReader.h"
 #include "StateWriter.h"
 
-LightPen::LightPen(int port) :
-    port(port),
+LightPen::LightPen(int portNumber) :
+    port(portNumber),
     state(0xFF),
     targetX(0),
     targetY(0),
     pressed(false)
 {
-    if (port != 1)
+    if (portNumber != 1)
         throw std::invalid_argument("Light Pen must be attached to Control Port 1!");
 }
 
@@ -63,9 +63,9 @@ uint8_t LightPen::readDigital() const
     return static_cast<uint8_t>(state | 0xEF);
 }
 
-void LightPen::setPressed(bool pressed)
+void LightPen::setPressed(bool newPressed)
 {
-    this->pressed = pressed;
+    pressed = newPressed;
 
     if (!pressed)
         state |= 0x10;

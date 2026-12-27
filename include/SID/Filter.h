@@ -19,7 +19,7 @@
 class Filter
 {
     public:
-        Filter(double sampleRate);
+        Filter(double initialSampleRate);
         virtual ~Filter();
 
         // Process one audio sample through the filter.

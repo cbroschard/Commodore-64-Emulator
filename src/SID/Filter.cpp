@@ -7,9 +7,9 @@
 // strictly prohibited without the prior written consent of the author.
 #include "SID/Filter.h"
 
-Filter::Filter(double sampleRate) :
+Filter::Filter(double initialSampleRate) :
     model(SIDModel::MOS6581),
-    sampleRate(sampleRate),
+    sampleRate(initialSampleRate),
     cutoff(1000.0),
     resonance(0.0),
     f(0.0),

@@ -8,7 +8,7 @@
 #include "Drive/D1581.h"
 #include "IEC/IECBus.h"
 
-D1581::D1581(int deviceNumber, const std::string& romName) :
+D1581::D1581(int deviceNum, const std::string& romName) :
     motorOn(false),
     currentSide(0),
     atnLineLow(false),
@@ -30,7 +30,7 @@ D1581::D1581(int deviceNumber, const std::string& romName) :
     lastHostClkLow(false),
     pendingClkReleaseCycles(0)
 {
-    setDeviceNumber(deviceNumber);
+    setDeviceNumber(deviceNum);
 
     d1581mem.attachPeripheralInstance(this);
     d1581mem.attachCPUInstance(&driveCPU);

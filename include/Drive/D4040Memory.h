@@ -27,7 +27,7 @@ class D4040Memory : public DriveMemoryBase
         D4040Memory();
         ~D4040Memory();
 
-        void attachPeripheralInstance(Peripheral* parentPeripheral);
+        void attachPeripheralInstance(Peripheral* instance);
 
         void saveState(StateWriter& wrtr) const;
         bool loadState(StateReader& rdr);

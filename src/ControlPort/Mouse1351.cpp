@@ -12,14 +12,14 @@
 #include "StateReader.h"
 #include "StateWriter.h"
 
-Mouse1351::Mouse1351(int port) :
-    port(port),
+Mouse1351::Mouse1351(int portNumber) :
+    port(portNumber),
     x(0),
     y(0),
     leftButton(false),
     rightButton(false)
 {
-    if (port != 1 && port != 2)
+    if (portNumber != 1 && portNumber != 2)
     {
         throw std::invalid_argument("Mouse port must be either 1 or 2!");
     }

@@ -1267,20 +1267,25 @@ void Cartridge::traceActiveWindows(const char* why)
         return;
 
     auto stamp = traceMgr->makeStamp(cpu ? cpu->getTotalCycles() : 0, vic ? vic->getCurrentRaster() : 0,
-                vic ? vic->getRasterDot() : 0);
+        vic ? vic->getRasterDot() : 0);
 
-    const std::string mapper = getMapperName();
-    switch (wiringMode) {
-        case WiringMode::CART_8K:      // $8000-$9FFF
-            traceMgr->recordCartBank(mapper.c_str(), currentBank, 0x8000, 0x9FFF, stamp);
+    const std::string mapperName = getMapperName();
+
+    switch (wiringMode)
+    {
+        case WiringMode::CART_8K:
+            traceMgr->recordCartBank(mapperName.c_str(), currentBank, 0x8000, 0x9FFF, stamp);
             break;
-        case WiringMode::CART_16K:     // $8000-$BFFF
-            traceMgr->recordCartBank(mapper.c_str(), currentBank, 0x8000, 0xBFFF, stamp);
+
+        case WiringMode::CART_16K:
+            traceMgr->recordCartBank(mapperName.c_str(), currentBank, 0x8000, 0xBFFF, stamp);
             break;
-        case WiringMode::CART_ULTIMAX: // $8000-$9FFF and $E000-$FFFF
-            traceMgr->recordCartBank(mapper.c_str(), currentBank, 0x8000, 0x9FFF, stamp);
-            traceMgr->recordCartBank(mapper.c_str(), currentBank, 0xE000, 0xFFFF, stamp);
+
+        case WiringMode::CART_ULTIMAX:
+            traceMgr->recordCartBank(mapperName.c_str(), currentBank, 0x8000, 0x9FFF, stamp);
+            traceMgr->recordCartBank(mapperName.c_str(), currentBank, 0xE000, 0xFFFF, stamp);
             break;
+
         default:
             traceMgr->recordCustomEvent(std::string("CART map change (") + why + "): " + getMapperName());
             break;
@@ -1307,7 +1312,8 @@ uint16_t Cartridge::selectInitialBank(const std::vector<Cartridge::chipSection>&
     return has0 ? 0 : minBank;
 }
 
-bool Cartridge::mapCpuAddrToCartOffset(uint16_t cpuAddr, Cartridge::WiringMode wiringMode, cartLocation& outLoc, uint16_t& outOffset)
+bool Cartridge::mapCpuAddrToCartOffset(uint16_t cpuAddr, Cartridge::WiringMode requestedMode,
+                                       cartLocation& outLoc, uint16_t& outOffset)
 {
     // $8000-$9FFF always maps to cart LO when a cart is active
     if (cpuAddr >= 0x8000 && cpuAddr <= 0x9FFF)
@@ -1318,7 +1324,7 @@ bool Cartridge::mapCpuAddrToCartOffset(uint16_t cpuAddr, Cartridge::WiringMode w
     }
 
     // $A000-$BFFF only maps to cart HI in 16K mode
-    if (wiringMode == Cartridge::WiringMode::CART_16K)
+    if (requestedMode == Cartridge::WiringMode::CART_16K)
     {
         if (cpuAddr >= 0xA000 && cpuAddr <= 0xBFFF)
         {
@@ -1328,10 +1334,10 @@ bool Cartridge::mapCpuAddrToCartOffset(uint16_t cpuAddr, Cartridge::WiringMode w
         }
     }
 
-    // Ultimax high ROM at $E000-$FFFF maps into the dedicated E000 buffer
-    if (wiringMode == Cartridge::WiringMode::CART_ULTIMAX && cpuAddr >= 0xE000)
+    // Ultimax high ROM at $E000-$FFFF
+    if (requestedMode == Cartridge::WiringMode::CART_ULTIMAX && cpuAddr >= 0xE000)
     {
-        outLoc = cartLocation::HI_E000;   // <-- IMPORTANT
+        outLoc = cartLocation::HI_E000;
         outOffset = static_cast<uint16_t>(cpuAddr - 0xE000);
         return true;
     }

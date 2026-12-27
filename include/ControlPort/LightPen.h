@@ -15,7 +15,7 @@
 class LightPen : public ControlPortDevice
 {
     public:
-        LightPen(int port);
+        LightPen(int portNumber);
         virtual ~LightPen();
 
         // Device identification
@@ -30,7 +30,7 @@ class LightPen : public ControlPortDevice
         void reset() override;
 
         // Device state
-        void setPressed(bool pressed);
+        void setPressed(bool newPressed);
 
         void updateRaster(uint16_t x, uint16_t y);
         void setPosition(uint16_t x, uint16_t y);

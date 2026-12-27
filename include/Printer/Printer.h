@@ -21,7 +21,7 @@
 class Printer : public IECDevice, public Peripheral
 {
     public:
-        Printer(int devicenumber, int paperWidth, int paperHeight);
+        Printer(int deviceBum, int paperWidth, int paperHeight);
         virtual ~Printer();
 
         // Save-state serialization

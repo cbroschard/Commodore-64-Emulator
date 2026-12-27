@@ -25,7 +25,7 @@ class D2031Memory : public DriveMemoryBase
         D2031Memory();
         ~D2031Memory();
 
-        void attachPeripheralInstance(Peripheral* parentPeripheral);
+        void attachPeripheralInstance(Peripheral* instance);
 
         // State Management
         void saveState(StateWriter& wrtr) const;

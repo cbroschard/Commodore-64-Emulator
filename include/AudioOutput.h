@@ -21,7 +21,7 @@ class AudioOutput
         class AudioLockGuard
         {
             public:
-                AudioLockGuard(AudioOutput& audioOutput);
+                AudioLockGuard(AudioOutput& instance);
                 ~AudioLockGuard();
 
                 AudioLockGuard(const AudioLockGuard&) = delete;

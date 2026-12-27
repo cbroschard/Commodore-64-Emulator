@@ -165,8 +165,8 @@ void CIA6526::updateTimers(uint32_t cyclesElapsed)
 
         while (todTicks >= todIncrementThreshold)
         {
-            incrementTODClock(todTicks, todClock, todIncrementThreshold);
-            checkTODAlarm(todClock, todAlarm, todAlarmTriggered, interruptStatus, interruptEnable);
+            incrementTODClock();
+            checkTODAlarm();
         }
     }
 
@@ -770,7 +770,7 @@ void CIA6526::writeRegister(uint16_t address, uint8_t value)
 
     // Reevaluate the alarm after TOD clock or alarm writes.
     if (reg >= 0x08 && reg <= 0x0B)
-        checkTODAlarm(todClock, todAlarm, todAlarmTriggered, interruptStatus, interruptEnable);
+        checkTODAlarm();
 }
 
 CIA6526::TimerBClockSource CIA6526::getTimerBClockSource() const
@@ -936,35 +936,34 @@ void CIA6526::latchTODClock()
     todLatched = true;
 }
 
-void CIA6526::incrementTODClock(uint32_t& todTicks, uint8_t todClock[], uint32_t todIncrementThreshold)
+void CIA6526::incrementTODClock()
 {
     todTicks -= todIncrementThreshold;
 
     // Increment TOD clock
-    todClock[0]++; // Increment 1/10 seconds
+    todClock[0]++;
     if (todClock[0] >= 10)
     {
         todClock[0] = 0;
-        todClock[1]++; // Increment seconds
+        todClock[1]++;
         if (todClock[1] >= 60)
         {
             todClock[1] = 0;
-            todClock[2]++; // Increment minutes
+            todClock[2]++;
             if (todClock[2] >= 60)
             {
                 todClock[2] = 0;
-                todClock[3]++; // Increment hours
+                todClock[3]++;
                 if (todClock[3] >= 24)
                 {
-                    todClock[3] = 0; // Wrap around hours
+                    todClock[3] = 0;
                 }
             }
         }
     }
 }
 
-void CIA6526::checkTODAlarm(uint8_t todClock[], const uint8_t todAlarm[], bool& todAlarmTriggered, uint8_t& interruptStatus,
-                             uint8_t interruptEnable)
+void CIA6526::checkTODAlarm()
 {
     const bool matches =
         todClock[0] == todAlarm[0] &&

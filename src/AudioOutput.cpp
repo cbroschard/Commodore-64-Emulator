@@ -49,8 +49,8 @@ AudioOutput::~AudioOutput()
     stopAudio();
 }
 
-AudioOutput::AudioLockGuard::AudioLockGuard(AudioOutput& audioOutput) :
-    audioOutput(audioOutput),
+AudioOutput::AudioLockGuard::AudioLockGuard(AudioOutput& instance) :
+    audioOutput(instance),
     locked(audioOutput.lockAudio())
 {
 

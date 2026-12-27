@@ -338,16 +338,20 @@ PLA::memoryBank PLA::resolveBank(uint16_t addr) const
     return resolveBank(addr, gameLine, exROMLine);
 }
 
-PLA::memoryBank PLA::resolveBank(uint16_t addr, bool gameLine, bool exROMLine) const
+PLA::memoryBank PLA::resolveBank(uint16_t addr, bool gameSignal, bool exROMSignal) const
 {
     // Cartridge configuration derived from GAME/EXROM
     enum class CartCfg { None, Cart8K, Cart16K, Ultimax };
 
     CartCfg cfg;
-    if ( exROMLine &&  gameLine) cfg = CartCfg::None;
-    else if (!exROMLine &&  gameLine) cfg = CartCfg::Cart8K;
-    else if (!exROMLine && !gameLine) cfg = CartCfg::Cart16K;
-    else                               cfg = CartCfg::Ultimax;
+    if (exROMSignal && gameSignal)
+        cfg = CartCfg::None;
+    else if (!exROMSignal && gameSignal)
+        cfg = CartCfg::Cart8K;
+    else if (!exROMSignal && !gameSignal)
+        cfg = CartCfg::Cart16K;
+    else
+        cfg = CartCfg::Ultimax;
 
     // Game Killer uses normal C64 mapping below $E000,
     // but its cartridge ROM replaces the KERNAL at $E000-$FFFF.

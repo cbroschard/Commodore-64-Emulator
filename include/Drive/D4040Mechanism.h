@@ -63,7 +63,7 @@ class D4040Mechanism
         uint8_t getSector() const;
         uint8_t getHalfTrack() const;
         uint8_t getStepperPhase() const;
-        void setSector(uint8_t sector);
+        void setSector(uint8_t newSector);
 
         // Motor timing
         uint32_t getMotorSpinDownCycles() const;
@@ -94,7 +94,7 @@ class D4040Mechanism
         void setGCRPosition(size_t position);
 
         uint8_t getLoadedGCRTrack() const;
-        void setLoadedGCRTrack(uint8_t track);
+        void setLoadedGCRTrack(uint8_t trackNumber);
 
         bool isGCRValid() const;
         void setGCRValid(bool valid);
@@ -119,7 +119,7 @@ class D4040Mechanism
         // Returns true when a decoded byte is available.
         bool decodeGCRByte(uint8_t encodedByte, const GCRCodec& codec, uint8_t& decodedByte);
 
-        const GCRTrackStream* findDirtyTrack(uint8_t track) const;
+        const GCRTrackStream* findDirtyTrack(uint8_t trackNumber) const;
 
         const std::unordered_map<uint8_t, GCRTrackStream>& getDirtyTracks() const;
 

@@ -266,7 +266,7 @@ bool TAP::loadFile(const std::string& path, std::vector<uint8_t>& buffer)
 
 std::vector<TAP::tapePulse> TAP::parsePulses(VideoMode mode)
 {
-    std::vector<tapePulse> pulses;
+    std::vector<tapePulse> parsePulses;
     size_t pos = sizeof(header);
 
     const bool tapeIsNTSC = tapeIsNTSCFromHeader();
@@ -347,11 +347,11 @@ std::vector<TAP::tapePulse> TAP::parsePulses(VideoMode mode)
             // Consider gaps only if extremely long
             bool isGap = (scaled > 1000000);
 
-            pulses.push_back({scaled, isGap});
+            parsePulses.push_back({scaled, isGap});
         }
     }
 
-    return pulses;
+    return parsePulses;
 }
 
 bool TAP::currentBit() const

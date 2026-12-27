@@ -9,8 +9,8 @@
 #include "Serial/RS232Device.h"
 #include "Serial/RS232Endpoint.h"
 
-MOS6551::MOS6551(RS232Device& serial) :
-    serial(serial),
+MOS6551::MOS6551(RS232Device& instance) :
+    serial(instance),
     endpoint(nullptr),
     baudMultiplier(1.0)
 {

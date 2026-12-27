@@ -307,16 +307,16 @@ bool UniversalCartridge1Mapper::romReadHandledByMapper(uint16_t address) const
 
 UniversalCartridge1Mapper::UC1Control UniversalCartridge1Mapper::decodeControl(uint8_t value) const
 {
-    UC1Control ctrl{};
+    UC1Control decodedCtrl{};
 
-    ctrl.bank             = value & 0x07;
-    ctrl.ioDisabled       = (value & 0x08) != 0;
-    ctrl.sramWriteEnabled = (value & 0x10) != 0;
-    ctrl.sramSelected     = (value & 0x20) != 0;
-    ctrl.gameHigh         = (value & 0x40) != 0;
-    ctrl.exromHigh        = (value & 0x80) != 0;
+    decodedCtrl.bank             = value & 0x07;
+    decodedCtrl.ioDisabled       = (value & 0x08) != 0;
+    decodedCtrl.sramWriteEnabled = (value & 0x10) != 0;
+    decodedCtrl.sramSelected     = (value & 0x20) != 0;
+    decodedCtrl.gameHigh         = (value & 0x40) != 0;
+    decodedCtrl.exromHigh        = (value & 0x80) != 0;
 
-    return ctrl;
+    return decodedCtrl;
 }
 
 UniversalCartridge1Mapper::UC1Mode UniversalCartridge1Mapper::getMode() const

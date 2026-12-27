@@ -148,7 +148,7 @@ class PLA
         bool bankCacheValid;
 
         memoryBank resolveBank(uint16_t address) const;
-        memoryBank resolveBank(uint16_t address, bool gameLine, bool exROMLine) const;
+        memoryBank resolveBank(uint16_t address, bool gameSignal, bool exROMSignal) const;
 
         static const char* bankToString(PLA::memoryBank bank);
 

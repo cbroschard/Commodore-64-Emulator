@@ -12,7 +12,7 @@
 #include "SID/SID.h"
 #include "SID/SIDManager.h"
 
-SIDManager::SIDManager(double sampleRate, VideoMode mode) :
+SIDManager::SIDManager(double initialSampleRate, VideoMode initialMode) :
     cia1(nullptr),
     controlPort1(nullptr),
     controlPort2(nullptr),
@@ -20,12 +20,12 @@ SIDManager::SIDManager(double sampleRate, VideoMode mode) :
     dataBus(nullptr),
     traceMgr(nullptr),
     vicII(nullptr),
-    sampleRate(sampleRate),
-    mode(mode)
+    sampleRate(initialSampleRate),
+    mode(initialMode)
 {
     SIDConfig primarySID;
 
-    if (!std::isfinite(sampleRate) || sampleRate <= 0.0)
+    if (!std::isfinite(initialSampleRate) || initialSampleRate <= 0.0)
         throw std::invalid_argument("Invalid SID sample rate!");
 
     if (!addSID(primarySID))
@@ -34,9 +34,9 @@ SIDManager::SIDManager(double sampleRate, VideoMode mode) :
 
 SIDManager::~SIDManager() = default;
 
-void SIDManager::attachCIA1Instance(CIA1* cia1)
+void SIDManager::attachCIA1Instance(CIA1* instance)
 {
-    this->cia1 = cia1;
+    cia1 = instance;
 
     auto* primary = getPrimarySID();
 
@@ -70,36 +70,36 @@ void SIDManager::attachControlPort2Instance(ControlPort* port)
     primary->attachControlPort2Instance(controlPort2);
 }
 
-void SIDManager::attachCPUInstance(CPU* cpu)
+void SIDManager::attachCPUInstance(CPU* instance)
 {
-    this->cpu = cpu;
+    cpu = instance;
 
-    for (auto& instance : sidInstances)
-        instance.chip->attachCPUInstance(cpu);
+    for (auto& sidInstance : sidInstances)
+        sidInstance.chip->attachCPUInstance(cpu);
 }
 
-void SIDManager::attachDataBusLatchInstance(DataBusLatch* dataBusLatch)
+void SIDManager::attachDataBusLatchInstance(DataBusLatch* instance)
 {
-    this->dataBus = dataBusLatch;
+    dataBus = instance;
 
-    for (auto& instance : sidInstances)
-        instance.chip->attachDataBusLatchInstance(dataBus);
+    for (auto& sidInstance : sidInstances)
+        sidInstance.chip->attachDataBusLatchInstance(dataBus);
 }
 
-void SIDManager::attachTraceManagerInstance(TraceManager* traceMgr)
+void SIDManager::attachTraceManagerInstance(TraceManager* instance)
 {
-    this->traceMgr = traceMgr;
+    traceMgr = instance;
 
-    for (auto& instance : sidInstances)
-        instance.chip->attachTraceManagerInstance(traceMgr);
+    for (auto& sidInstance : sidInstances)
+        sidInstance.chip->attachTraceManagerInstance(traceMgr);
 }
 
-void SIDManager::attachVICInstance(Vic* vicII)
+void SIDManager::attachVICInstance(Vic* instance)
 {
-    this->vicII = vicII;
+    vicII = instance;
 
-    for (auto& instance : sidInstances)
-        instance.chip->attachVICInstance(vicII);
+    for (auto& sidInstance : sidInstances)
+        sidInstance.chip->attachVICInstance(vicII);
 }
 
 void SIDManager::saveState(StateWriter& wrtr) const
@@ -430,20 +430,20 @@ bool SIDManager::removeSID(uint8_t id)
     return true;
 }
 
-void SIDManager::setMode(VideoMode mode)
+void SIDManager::setMode(VideoMode newMode)
 {
-    this->mode = mode;
+    mode = newMode;
 
     for (auto& instance : sidInstances)
         instance.chip->setMode(mode);
 }
 
-void SIDManager::setSampleRate(double sampleRate)
+void SIDManager::setSampleRate(double newSampleRate)
 {
-    if (!std::isfinite(sampleRate) || sampleRate <= 0.0)
+    if (!std::isfinite(newSampleRate) || newSampleRate <= 0.0)
         throw std::invalid_argument("Invalid SID sample rate!");
 
-    this->sampleRate = sampleRate;
+    sampleRate = newSampleRate;
 
     for (auto& instance : sidInstances)
         instance.chip->setSampleRate(sampleRate);

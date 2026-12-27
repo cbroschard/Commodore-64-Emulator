@@ -758,8 +758,8 @@ void CIA2::recomputeIEC()
 
     iecBus->setC64IECOutputs(atnReleased, clkReleased, dataReleased);
 
-    if (CPU* cpu = getCPU())
-        iecBus->recordC64Output(cpu->getTotalCycles(), cpu->getPC(), getPortALatch(), getPortADDR());
+    if (CPU* cpuInstance = getCPU())
+        iecBus->recordC64Output(cpuInstance->getTotalCycles(), cpuInstance->getPC(), getPortALatch(), getPortADDR());
 
     TraceManager* traceMgrInstance= getTraceManager();
 

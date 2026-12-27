@@ -10,10 +10,10 @@
 #include "NMILine.h"
 #include "Expansion/Turbo232.h"
 
-Turbo232::Turbo232(uint16_t baseAddress) :
+Turbo232::Turbo232(uint16_t address) :
     acia(serial),
     nmiLine(nullptr),
-    baseAddress(baseAddress),
+    baseAddress(address),
     enhancedSpeedRegister(0x00)
 {
     acia.setBaudMultiplier(2.0);

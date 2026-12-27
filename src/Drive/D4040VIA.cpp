@@ -61,7 +61,7 @@ uint8_t D4040VIA::readRegister(uint16_t address)
     // Port A with handshake
     if (address == 0x01)
     {
-        const uint8_t value = readPortARegister(samplePortAInputs(), true);
+        value = readPortARegister(samplePortAInputs(), true);
         mechBytePending = false;
         return value;
     }

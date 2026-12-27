@@ -2468,10 +2468,10 @@ EmulatorUI::DriveLightColor EmulatorUI::toUiColor(IDriveIndicatorView::DriveIndi
 
 void EmulatorUI::drawDriveDiskMenu(const MediaViewState& v, int dev)
 {
-    char label[32];
-    std::snprintf(label, sizeof(label), "Drive %d", dev);
+    char driveLabel[32];
+    std::snprintf(driveLabel, sizeof(driveLabel), "Drive %d", dev);
 
-    if (!ImGui::BeginMenu(label))
+    if (!ImGui::BeginMenu(driveLabel))
         return;
 
     const bool ieee488Active = v.ieee488MapperActive;

@@ -26,7 +26,7 @@
 class D2031 : public Drive, public IDriveIndicatorView, public IDrivePositionView, public IDriveUiView
 {
     public:
-        D2031(int deviceNumber, const std::string& loRom, const std::string& hiRom);
+        D2031(int deviceNum, const std::string& loRom, const std::string& hiRom);
         ~D2031();
 
         void reset() override;

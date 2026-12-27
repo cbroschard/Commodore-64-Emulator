@@ -16,7 +16,7 @@
 class Joystick : public ControlPortDevice
 {
     public:
-        Joystick(int port);
+        Joystick(int portNumber);
         ~Joystick() override;
 
         enum direction

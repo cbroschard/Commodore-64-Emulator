@@ -19,10 +19,10 @@ D2031Memory::D2031Memory() :
 
 D2031Memory::~D2031Memory() = default;
 
-void D2031Memory::attachPeripheralInstance(Peripheral* parentPeripheral)
+void D2031Memory::attachPeripheralInstance(Peripheral* instance)
 {
     // Attach the drive first
-    this->parentPeripheral = parentPeripheral;
+    parentPeripheral = instance;
 
     // Attach the chips to the drive
     via1.attachPeripheralInstance(parentPeripheral, D2031VIA::VIARole::VIA1_IEEE488Bus);

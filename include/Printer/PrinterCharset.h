@@ -20,8 +20,8 @@ class PrinterCharset
         ~PrinterCharset();
 
         // Character ROM management
-        bool loadROM(const std::string& path, std::size_t romSize, std::size_t tableOffset, std::size_t characterCount,
-            int characterWidth, int characterHeight);
+        bool loadROM(const std::string& path, std::size_t romSize, std::size_t tableOffset, std::size_t newCharacterCount,
+            int newCharacterWidth, int newCharacterHeight);
 
         void unloadROM();
         bool isLoaded() const;

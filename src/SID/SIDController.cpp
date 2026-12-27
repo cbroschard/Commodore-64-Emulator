@@ -10,9 +10,9 @@
 #include "SID/SID.h"
 #include "SID/SIDController.h"
 
-SIDController::SIDController(AudioOutput& audioOutput, SIDManager& sidManager) :
-    audioOutput(audioOutput),
-    sidManager(sidManager)
+SIDController::SIDController(AudioOutput& audioInstance, SIDManager& sidManagerInstance) :
+    audioOutput(audioInstance),
+    sidManager(sidManagerInstance)
 {
 
 }

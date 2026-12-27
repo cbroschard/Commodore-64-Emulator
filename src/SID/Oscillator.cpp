@@ -23,11 +23,11 @@ static inline double polyBLEP(double t, double dt) {
     return 0.0;
 }
 
-Oscillator::Oscillator(double sampleRate) :
+Oscillator::Oscillator(double initialSampleRate) :
     syncSource(nullptr),
     ringSource(nullptr),
     noiseLFSR(0x7FFFF8),
-    sampleRate(sampleRate),
+    sampleRate(initialSampleRate),
     phase(0.0),
     sidClockFrequency(0.0),
     frequency(0.0),

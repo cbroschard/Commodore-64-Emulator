@@ -17,7 +17,7 @@
 class Oscillator
 {
     public:
-        Oscillator(double sampleRate);
+        Oscillator(double initialSampleRate);
         virtual ~Oscillator();
 
         // Getters

@@ -15,7 +15,7 @@
 class Mouse1351 : public ControlPortDevice
 {
     public:
-        explicit Mouse1351(int port);
+        explicit Mouse1351(int portNumber);
         ~Mouse1351() override;
 
         // Device identification
