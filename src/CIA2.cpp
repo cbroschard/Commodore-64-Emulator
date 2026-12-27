@@ -38,7 +38,7 @@ void CIA2::saveState(StateWriter& wrtr) const
 
     // Write CI2X chunk for runtime status
     wrtr.beginChunk("CI2X");
-    wrtr.writeU32(3); // version
+    wrtr.writeU32(4); // version
 
     // Base runtime state
     saveBaseRuntimeState(wrtr);
@@ -58,6 +58,9 @@ void CIA2::saveState(StateWriter& wrtr) const
     wrtr.writeBool(lastDataLevel);
     wrtr.writeU8(iecCmdShiftReg);
     wrtr.writeI32(iecCmdBitCount);
+
+    // Version 4: Preserve User Port FLAG2 edge state.
+    wrtr.writeBool(lastFlag2Level);
 
     // End the chunk
     wrtr.endChunk();
@@ -96,7 +99,7 @@ bool CIA2::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
 
         uint32_t ver = 0;
         if (!rdr.readU32(ver))                                              { rdr.exitChunkPayload(chunk); return false; }
-        if (ver < 1 || ver > 3)                                             { rdr.exitChunkPayload(chunk); return false; }
+        if (ver < 1 || ver > 4)                                             { rdr.exitChunkPayload(chunk); return false; }
 
         if (!loadBaseRuntimeState(rdr, ver >= 2, ver >= 3))                 { rdr.exitChunkPayload(chunk); return false; }
 
@@ -115,6 +118,17 @@ bool CIA2::loadState(const StateReader::Chunk& chunk, StateReader& rdr)
         if (!rdr.readBool(lastDataLevel))                                   { rdr.exitChunkPayload(chunk); return false; }
         if (!rdr.readU8(iecCmdShiftReg))                                    { rdr.exitChunkPayload(chunk); return false; }
         if (!rdr.readI32(iecCmdBitCount))                                   { rdr.exitChunkPayload(chunk); return false; }
+
+        // Version 4: Restore User Port FLAG2 edge state.
+        if (ver >= 4)
+        {
+            if (!rdr.readBool(lastFlag2Level))                              { rdr.exitChunkPayload(chunk); return false; }
+        }
+        else
+        {
+            // Legacy save states did not preserve FLAG2.
+            lastFlag2Level = true;
+        }
 
         // Normalize
         if (iecCmdBitCount < 0) iecCmdBitCount = 0;
