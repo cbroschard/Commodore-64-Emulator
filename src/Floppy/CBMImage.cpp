@@ -580,16 +580,24 @@ bool CBMImage::validateDirectory()
     return true;
 }
 
-size_t CBMImage::computeOffset(uint8_t track, uint8_t sector)
+size_t CBMImage::computeOffset(uint8_t track, uint16_t sector)
 {
-    auto sectorsInThisTrack = geom.sectorsPerTrack.at(track -1);
-    if (sector >= sectorsInThisTrack)
+    if (track == 0 || track > geom.sectorsPerTrack.size() || track > geom.trackOffsets.size())
+        throw std::out_of_range("Track number out of range");
+
+    const size_t trackIndex = static_cast<size_t>(track) - 1;
+    const int sectorsInThisTrack = geom.sectorsPerTrack[trackIndex];
+
+    if (sectorsInThisTrack <= 0 || sector >= sectorsInThisTrack)
         throw std::out_of_range("Sector number out of range");
 
     const size_t sz = sectorSize();
 
-    size_t offset = geom.trackOffsets[track -1] + static_cast<size_t>(sector) * sz
-        + (geom.hasPerSectorCRC ? static_cast<size_t>(sector) * 2 : 0);
+    const size_t offset = geom.trackOffsets[trackIndex] + static_cast<size_t>(sector) * sz + (geom.hasPerSectorCRC ?
+            static_cast<size_t>(sector) * 2 : 0);
+
+    if (offset > fileImageBuffer.size() || sz > fileImageBuffer.size() - offset)
+        throw std::out_of_range("Sector extends beyond disk image buffer");
 
     return offset;
 }

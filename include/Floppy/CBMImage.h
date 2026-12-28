@@ -59,7 +59,7 @@ class CBMImage : public Disk
         std::vector<TrackSector> bamLocations;  // Handle different BAM locations based on image format
         TrackSector directoryStart;   // Handle different directory start locations based on image format
 
-        size_t computeOffset(uint8_t track, uint8_t sector);
+        size_t computeOffset(uint8_t track, uint16_t sector);
 
         // Disk format helpers
         virtual void initializeGeometryForBlankImage() = 0;
