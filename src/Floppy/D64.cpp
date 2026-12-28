@@ -52,28 +52,7 @@ bool D64::loadDisk(const std::string& filePath)
 
 bool D64::saveDisk(const std::string& filePath)
 {
-    if (fileImageBuffer.empty())
-    {
-        std::cerr << "Error: No disk image loaded to save!" << std::endl;
-        return false;
-    }
-    // Open the output file in binary mode.
-    std::ofstream file(filePath, std::ios::binary);
-    if (!file.is_open())
-    {
-        std::cerr << "Failed to open file for writing: " << filePath << std::endl;
-        return false;
-    }
-
-    // Write the entire buffer to the file.
-    file.write(reinterpret_cast<const char*>(fileImageBuffer.data()), fileImageBuffer.size());
-    if (!file.good())
-    {
-        std::cerr << "Error occurred while writing to file: " << filePath << std::endl;
-        return false;
-    }
-    std::cout << "Disk saved successfully to: " << filePath << std::endl;
-    return true;
+    return saveDiskImage(filePath);
 }
 
 const std::vector<uint8_t>& D64::getRawImage() const

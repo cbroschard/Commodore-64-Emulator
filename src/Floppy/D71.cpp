@@ -52,22 +52,7 @@ bool D71::loadDisk(const std::string& filePath)
 
 bool D71::saveDisk(const std::string& filePath)
 {
-    if (fileImageBuffer.empty())
-    {
-        std::cerr << "Error: No disk image loaded to save!\n";
-        return false;
-    }
-
-    std::ofstream out(filePath, std::ios::binary);
-
-    if (!out.is_open())
-    {
-        std::cerr << "Error opening " << filePath << " for writing\n";
-        return false;
-    }
-
-    out.write(reinterpret_cast<const char*>(fileImageBuffer.data()), fileImageBuffer.size());
-    return out.good();
+    return saveDiskImage(filePath);
 }
 
 const std::vector<uint8_t>& D71::getRawImage() const

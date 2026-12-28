@@ -5,8 +5,10 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include "Floppy/Disk.h"
 
 Disk::Disk() = default;
@@ -59,6 +61,99 @@ bool Disk::loadDiskImage(const std::string& imagePath)
         writeTest.close();
 
     return true;
+}
+
+bool Disk::saveDiskImage(const std::string& imagePath)
+{
+    namespace fs = std::filesystem;
+
+    if (fileImageBuffer.empty())
+        return false;
+
+    if (fileImageBuffer.size() > static_cast<size_t>(std::numeric_limits<std::streamsize>::max()))
+        return false;
+
+    const fs::path destination(imagePath);
+
+    fs::path tempDirectory = destination;
+    tempDirectory += ".saving";
+
+    const fs::path tempPath = tempDirectory / "disk.tmp";
+
+    std::error_code ec;
+
+    if (!fs::create_directory(tempDirectory, ec) || ec)
+    {
+        std::cerr
+            << "[Disk] Unable to reserve temporary directory: "
+            << tempDirectory << '\n';
+
+        return false;
+    }
+
+    auto cleanup = [&]()
+    {
+        std::error_code cleanupError;
+
+        fs::remove(tempPath, cleanupError);
+
+        cleanupError.clear();
+        fs::remove(tempDirectory, cleanupError);
+    };
+
+    try
+    {
+        std::ofstream file(tempPath, std::ios::binary | std::ios::trunc);
+
+        if (!file)
+        {
+            cleanup();
+            return false;
+        }
+
+        file.write(reinterpret_cast<const char*>(fileImageBuffer.data()), static_cast<std::streamsize>(fileImageBuffer.size()));
+
+        file.flush();
+
+        const bool writeSuccessful = file.good();
+
+        file.close();
+
+        if (!writeSuccessful || file.fail())
+        {
+            cleanup();
+            return false;
+        }
+
+        ec.clear();
+
+        fs::rename(tempPath, destination, ec);
+
+        if (ec)
+        {
+            std::cerr
+                << "[Disk] Unable to replace disk image: "
+                << imagePath << ": "
+                << ec.message() << '\n';
+
+            cleanup();
+            return false;
+        }
+
+        cleanup();
+
+        return true;
+    }
+    catch (...)
+    {
+        cleanup();
+
+        std::cerr
+            << "[Disk] Unexpected disk save failure: "
+            << imagePath << '\n';
+
+        return false;
+    }
 }
 
 bool Disk::hasRawTrack(size_t halfTrack) const

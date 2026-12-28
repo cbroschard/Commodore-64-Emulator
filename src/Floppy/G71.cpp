@@ -72,14 +72,7 @@ bool G71::saveDisk(const std::string& filePath)
         std::copy(tracks[i].data.begin(), tracks[i].data.end(), fileImageBuffer.begin() + dataOffset);
     }
 
-    std::ofstream out(filePath, std::ios::binary | std::ios::trunc);
-
-    if (!out)
-        return false;
-
-    out.write(reinterpret_cast<const char*>(fileImageBuffer.data()), static_cast<std::streamsize>(fileImageBuffer.size()));
-
-    if (!out)
+    if (!saveDiskImage(filePath))
         return false;
 
     dirty = false;

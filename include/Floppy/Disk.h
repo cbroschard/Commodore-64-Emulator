@@ -56,6 +56,7 @@ class Disk
 
         // Disk image management
         bool loadDiskImage(const std::string& imagePath);
+        bool saveDiskImage(const std::string& imagePath);
         virtual const std::vector<uint8_t>& getRawImage() const = 0;
 
         // Helpers
