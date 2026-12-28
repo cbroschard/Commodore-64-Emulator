@@ -500,8 +500,24 @@ bool Cartridge::loadROM(const std::string& path)
 
         if (mapper && mapper->hasPersistence())
         {
-            persistencePath = makePersistencePath(path);
-            mapper->loadPersistence(persistencePath);
+            const std::string candidatePath = makePersistencePath(path);
+
+            std::error_code ec;
+
+            const bool persistenceExists = std::filesystem::exists(candidatePath, ec);
+
+            if (ec)
+                throw std::runtime_error("Unable to access cartridge persistence file: " + candidatePath + ": " + ec.message());
+
+            if (persistenceExists)
+            {
+                if (!mapper->loadPersistence(candidatePath))
+                    throw std::runtime_error("Unable to load cartridge persistence file: " + candidatePath);
+            }
+
+            // Enable persistence saving only after successful
+            // validation or when no persistence file exists.
+            persistencePath = candidatePath;
         }
 
         if (mapperType == Cartridge::CartridgeType::IEEE_488)

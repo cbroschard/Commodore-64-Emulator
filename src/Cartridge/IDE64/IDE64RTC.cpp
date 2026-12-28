@@ -211,9 +211,8 @@ bool IDE64RTC::loadPersistence(const std::string& path)
 {
     std::ifstream file(path, std::ios::binary);
 
-    // No persistence file yet is a valid first-run condition.
     if (!file.is_open())
-        return true;
+        return false;
 
     char magic[8] = {};
 
