@@ -199,7 +199,14 @@ std::vector<uint8_t> CBMImage::loadFileByName(const std::string& name)
 
                     if (nextTrack == 0)
                     {
-                        uint8_t lastByteCount = nextSector;
+                        if (nextSector == 0)
+                            return {};
+
+                        const size_t lastByteCount = static_cast<size_t>(nextSector) - 1;
+
+                        if (lastByteCount > block.size() - 2)
+                            return {};
+
                         fileData.insert(fileData.end(), block.begin() + 2, block.begin() + 2 + lastByteCount);
                         break;
                     }
@@ -219,6 +226,9 @@ std::vector<uint8_t> CBMImage::loadFileByName(const std::string& name)
 
 bool CBMImage::writeFile(const std::string& fileName, const std::vector<uint8_t>& fileData)
 {
+    if (fileData.empty())
+        return false;
+
     if (!validateDirectoryChain())
         return false;
 
@@ -257,9 +267,9 @@ bool CBMImage::writeFile(const std::string& fileName, const std::vector<uint8_t>
         }
         else
         {
-            // final block: byte 0 = 0, byte 1 = actual data length
-            size_t chunk = std::min<size_t>(fileData.size() - dataOffset, 254);
-            sectorBuf[1] = uint8_t(chunk);
+            // Final sector: byte 1 stores payload length plus one.
+            const size_t chunk = std::min<size_t>(fileData.size() - dataOffset, 254);
+            sectorBuf[1] = static_cast<uint8_t>(chunk + 1);
         }
 
         // Copy payload
@@ -324,20 +334,19 @@ bool CBMImage::writeFile(const std::string& fileName, const std::vector<uint8_t>
             dirBuf[entryOff + 3 + i] = asciiToPetscii(c);
         }
         else
-        {
             dirBuf[entryOff + 3 + i] = 0xA0;
-        }
     }
 
-    // file length in sectors, little-endian at offsets 30/31
-    uint16_t sectorCount = uint16_t(chain.size());
-    dirBuf[entryOff + 30] = uint8_t(sectorCount & 0xFF);
-    dirBuf[entryOff + 31] = uint8_t((sectorCount >> 8) & 0xFF);
+    // File length in sectors, little-endian.
+    // entryOff already includes the two-byte entry offset.
+    const uint16_t sectorCount = static_cast<uint16_t>(chain.size());
+
+    dirBuf[entryOff + 28] = static_cast<uint8_t>(sectorCount & 0xFF);
+    dirBuf[entryOff + 29] = static_cast<uint8_t>((sectorCount >> 8) & 0xFF);
 
     // Commit the updated directory sector
-    if (!writeSector(dirTrack, dirSector, dirBuf)) {
+    if (!writeSector(dirTrack, dirSector, dirBuf))
         return false;
-    }
 
     return true;
 }
