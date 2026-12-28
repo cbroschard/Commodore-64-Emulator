@@ -186,6 +186,10 @@ Computer::~Computer() noexcept
         if (components_.ui)
             components_.ui->releasePrinterPreviewTexture();
 
+        // Release physical gamepad handles before SDL shuts down.
+        if (components_.inputMgr)
+            components_.inputMgr->closeGamepads();
+
         // SDL-dependent objects must die before SDLContext.
         components_.sidController.reset();
         components_.audioOutput.reset();

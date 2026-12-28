@@ -36,6 +36,11 @@ InputManager::InputManager() :
 
 InputManager::~InputManager()
 {
+    closeGamepads();
+}
+
+void InputManager::closeGamepads() noexcept
+{
     if (pad1)
     {
         SDL_CloseGamepad(pad1);
@@ -47,6 +52,9 @@ InputManager::~InputManager()
         SDL_CloseGamepad(pad2);
         pad2 = nullptr;
     }
+
+    portPadId[1] = 0;
+    portPadId[2] = 0;
 }
 
 void InputManager::attachCIA1Instance(CIA1* instance)

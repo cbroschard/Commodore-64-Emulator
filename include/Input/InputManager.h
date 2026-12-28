@@ -37,6 +37,8 @@ class InputManager
         InputManager();
         virtual ~InputManager();
 
+        void closeGamepads() noexcept;
+
         inline void attachKeyboardInstance(Keyboard* instance) { keyb = instance; }
         inline void attachMonitorControllerInstance(MonitorController* instance) { monitorCtl = instance; }
         void attachCIA1Instance(CIA1* instance);
