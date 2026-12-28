@@ -5,7 +5,8 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
-#include <vector>
+#include <algorithm>
+#include <array>
 #include "AudioOutput.h"
 #include "SID/SID.h"
 #include "SID/SIDManager.h"
@@ -21,21 +22,31 @@ namespace
         if (!audioOutput || !stream || additionalAmount <= 0)
             return;
 
-        const int bytesPerFrame =  static_cast<int>(sizeof(Sint16)) * 2;
-        const int frameCount = additionalAmount / bytesPerFrame;
+        constexpr int channels = 2;
+        constexpr int bytesPerFrame = sizeof(Sint16) * channels;
+        constexpr int framesPerBlock = 2048;
 
-        if (frameCount <= 0)
-            return;
+        std::array<Sint16, framesPerBlock * channels> buffer;
 
-        std::vector<Sint16> buffer(frameCount * 2);
-        const int bytesToGenerate = frameCount * bytesPerFrame;
-        audioOutput->fillAudioBuffer(reinterpret_cast<Uint8*>(buffer.data()), bytesToGenerate);
+        int remainingFrames = additionalAmount / bytesPerFrame;
 
-        if (!SDL_PutAudioStreamData(stream, buffer.data(), bytesToGenerate))
-            SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Couldn't provide audio data: %s", SDL_GetError());
+        while (remainingFrames > 0)
+        {
+            const int framesToGenerate = std::min(remainingFrames, framesPerBlock);
+            const int bytesToGenerate = framesToGenerate * bytesPerFrame;
+
+            audioOutput->fillAudioBuffer(reinterpret_cast<Uint8*>(buffer.data()), bytesToGenerate);
+
+            if (!SDL_PutAudioStreamData(stream, buffer.data(), bytesToGenerate))
+            {
+                SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Couldn't provide audio data: %s", SDL_GetError());
+                return;
+            }
+
+            remainingFrames -= framesToGenerate;
+        }
     }
 }
-
 
 AudioOutput::AudioOutput() :
     sid(nullptr),
