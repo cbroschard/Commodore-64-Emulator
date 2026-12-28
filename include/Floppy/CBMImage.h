@@ -67,6 +67,8 @@ class CBMImage : public Disk
         virtual bool writeBlankBAM(const std::string& volumeName, const std::string& volumeID) = 0;
         virtual bool writeBlankDirectory() = 0;
 
+        bool deleteFileInternal(const std::string& fileName, bool missingIsSuccess);
+
         // Helpers for image validation
         bool isValidPETSCII(uint8_t c);
         bool validateHeader();

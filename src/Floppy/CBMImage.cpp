@@ -10,6 +10,44 @@
 #include <stdexcept>
 #include "Floppy/CBMImage.h"
 
+namespace
+{
+    class DiskWriteRollback
+    {
+        public:
+            DiskWriteRollback(std::vector<uint8_t>& buffer, bool& dirtyFlag)
+                : imageBuffer(buffer),
+                  dirty(dirtyFlag),
+                  originalBuffer(buffer),
+                  originalDirty(dirtyFlag)
+            {
+
+            }
+
+            ~DiskWriteRollback() noexcept
+            {
+                if (!committed)
+                {
+                    imageBuffer.swap(originalBuffer);
+                    dirty = originalDirty;
+                }
+            }
+
+            DiskWriteRollback(const DiskWriteRollback&) = delete;
+            DiskWriteRollback& operator=(const DiskWriteRollback&) = delete;
+
+            void commit() noexcept { committed = true; }
+
+        private:
+            std::vector<uint8_t>& imageBuffer;
+            bool& dirty;
+
+            std::vector<uint8_t> originalBuffer;
+            bool originalDirty;
+            bool committed = false;
+    };
+}
+
 CBMImage::CBMImage() = default;
 
 CBMImage::~CBMImage() = default;
@@ -232,8 +270,11 @@ bool CBMImage::writeFile(const std::string& fileName, const std::vector<uint8_t>
     if (!validateDirectoryChain())
         return false;
 
-    // Remove existing file if present
-    deleteFile(fileName);
+    DiskWriteRollback rollback(fileImageBuffer, dirty);
+
+    // Remove existing file if present.
+    if (!deleteFileInternal(fileName, true))
+        return false;
 
     // Allocate a sector chain for the data
     struct FileTrackSector { uint8_t track, sector; };
@@ -348,10 +389,17 @@ bool CBMImage::writeFile(const std::string& fileName, const std::vector<uint8_t>
     if (!writeSector(dirTrack, dirSector, dirBuf))
         return false;
 
+    rollback.commit();
+
     return true;
 }
 
 bool CBMImage::deleteFile(const std::string& fileName)
+{
+    return deleteFileInternal(fileName, false);
+}
+
+bool CBMImage::deleteFileInternal(const std::string& fileName, bool missingIsSuccess)
 {
     // Locate the directory entry
     uint8_t dirTrack  = directoryStart.track;   // usually 18
@@ -424,7 +472,7 @@ bool CBMImage::deleteFile(const std::string& fileName)
 
     if (!found)
     {
-        return false;  // file not found
+        return missingIsSuccess;;  // file not found
     }
 
     // Validate the complete file chain before freeing sectors.
@@ -460,9 +508,10 @@ bool CBMImage::deleteFile(const std::string& fileName)
     dirBuf[entryOffset + 0] = 0x00;  // clear fileType
     dirBuf[entryOffset + 1] = 0x00;  // clear startTrack
     dirBuf[entryOffset + 2] = 0x00;  // clear startSector
+
     std::fill(dirBuf.begin() + entryOffset + 3, dirBuf.begin() + entryOffset + 3 + 16, uint8_t(0xA0)); // PETSCII spaces
-    writeSector(entryTrack, entrySector, dirBuf);
-    return true;
+
+    return writeSector(entryTrack, entrySector, dirBuf);
 }
 
 bool CBMImage::renameFile(const std::string& oldName, const std::string& newName)
