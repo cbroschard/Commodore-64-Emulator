@@ -41,8 +41,21 @@ void VirtualModem::tick()
     {
         uint8_t value = 0;
 
+        // Preserve any remaining received data.
         while (tcp.readByte(value))
             receiveQueue.push(value);
+
+        // Detect a lost TCP connection.
+        if (!tcp.isConnected())
+        {
+            tcp.disconnect();
+            tcp.reset();
+
+            mode = Mode::Command;
+            commandBuffer.clear();
+
+            sendResponse("NO CARRIER");
+        }
     }
 }
 

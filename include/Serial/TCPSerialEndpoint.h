@@ -19,6 +19,12 @@ class TCPSerialEndpoint : public RS232Endpoint
         TCPSerialEndpoint();
         virtual ~TCPSerialEndpoint();
 
+        TCPSerialEndpoint(const TCPSerialEndpoint&) = delete;
+        TCPSerialEndpoint& operator=(const TCPSerialEndpoint&) = delete;
+
+        TCPSerialEndpoint(TCPSerialEndpoint&&) = delete;
+        TCPSerialEndpoint& operator=(TCPSerialEndpoint&&) = delete;
+
         void reset() override;
         void tick() override;
 
@@ -32,7 +38,6 @@ class TCPSerialEndpoint : public RS232Endpoint
         void writeByte(uint8_t value) override;
 
     private:
-        NET_Address* address;
         NET_StreamSocket* socket;
 
         std::queue<uint8_t> receiveQueue;

@@ -9,7 +9,6 @@
 #include "Serial/TCPSerialEndpoint.h"
 
 TCPSerialEndpoint::TCPSerialEndpoint() :
-    address(nullptr),
     socket(nullptr)
 {
     if (!NET_Init())
@@ -90,6 +89,7 @@ void TCPSerialEndpoint::tick()
 bool TCPSerialEndpoint::connect(const std::string& host, uint16_t port)
 {
     disconnect();
+    reset();
 
     NET_Address* resolvedAddress = NET_ResolveHostname(host.c_str());
 
@@ -131,12 +131,6 @@ void TCPSerialEndpoint::disconnect()
         NET_DestroyStreamSocket(socket);
         socket = nullptr;
     }
-
-    if (address)
-    {
-        NET_UnrefAddress(address);
-        address = nullptr;
-    }
 }
 
 bool TCPSerialEndpoint::isConnected() const
@@ -165,5 +159,8 @@ bool TCPSerialEndpoint::readByte(uint8_t& value)
 
 void TCPSerialEndpoint::writeByte(uint8_t value)
 {
+    if (!socket)
+        return;
+
     transmitQueue.push(value);
 }
