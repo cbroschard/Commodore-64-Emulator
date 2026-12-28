@@ -1457,8 +1457,76 @@ std::string Cartridge::makePersistencePath(const std::string& romPath) const
 
 void Cartridge::saveCurrentPersistence()
 {
-    if (mapper && mapper->hasPersistence() && !persistencePath.empty())
-        mapper->savePersistence(persistencePath);
+    namespace fs = std::filesystem;
+
+    if (!mapper || !mapper->hasPersistence() || persistencePath.empty())
+        return;
+
+    const fs::path destination(persistencePath);
+
+    fs::path tempDirectory = destination;
+    tempDirectory += ".saving";
+
+    const fs::path tempPath = tempDirectory / "cartridge.tmp";
+
+    std::error_code ec;
+
+    if (!fs::create_directory(tempDirectory, ec) || ec)
+    {
+        std::cerr
+            << "[Cartridge] Unable to reserve persistence "
+            << "temporary directory: "
+            << tempDirectory << '\n';
+
+        return;
+    }
+
+    auto cleanup = [&]()
+    {
+        std::error_code cleanupError;
+
+        fs::remove(tempPath, cleanupError);
+
+        cleanupError.clear();
+        fs::remove(tempDirectory, cleanupError);
+    };
+
+    try
+    {
+        if (!mapper->savePersistence(tempPath.string()))
+        {
+            std::cerr
+                << "[Cartridge] Unable to save persistence: "
+                << persistencePath << '\n';
+
+            cleanup();
+            return;
+        }
+
+        ec.clear();
+        fs::rename(tempPath, destination, ec);
+
+        if (ec)
+        {
+            std::cerr
+                << "[Cartridge] Unable to replace persistence: "
+                << persistencePath << ": "
+                << ec.message() << '\n';
+
+            cleanup();
+            return;
+        }
+
+        cleanup();
+    }
+    catch (...)
+    {
+        cleanup();
+
+        std::cerr
+            << "[Cartridge] Unexpected persistence save failure: "
+            << persistencePath << '\n';
+    }
 }
 
 void Cartridge::setExROMLine(bool level)

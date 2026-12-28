@@ -196,11 +196,15 @@ bool IDE64RTC::savePersistence(const std::string& path) const
     writeU8(rtcState.hourMode12 ? 1 : 0);
     writeU8(rtcState.hourPM ? 1 : 0);
 
-    file.write(
-        reinterpret_cast<const char*>(cmosRAM.data()),
-        static_cast<std::streamsize>(cmosRAM.size()));
+    file.write(reinterpret_cast<const char*>(cmosRAM.data()), static_cast<std::streamsize>(cmosRAM.size()));
 
-    return static_cast<bool>(file);
+    file.flush();
+
+    const bool writeSuccessful = file.good();
+
+    file.close();
+
+    return writeSuccessful && !file.fail();
 }
 
 bool IDE64RTC::loadPersistence(const std::string& path)

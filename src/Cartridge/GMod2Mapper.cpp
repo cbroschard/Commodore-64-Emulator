@@ -196,7 +196,13 @@ bool GMod2Mapper::savePersistence(const std::string& path) const
     out.write(reinterpret_cast<const char*>(flashData.data()),
               static_cast<std::streamsize>(flashData.size()));
 
-    return out.good();
+    out.flush();
+
+    const bool writeSuccessful = out.good();
+
+    out.close();
+
+    return writeSuccessful && !out.fail();
 }
 
 bool GMod2Mapper::loadPersistence(const std::string& path)

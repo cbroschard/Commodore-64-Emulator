@@ -5,6 +5,7 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <vector>
 #include "Cartridge.h"
 #include "Cartridge/RexRAMFloppyMapper.h"
 
@@ -206,7 +207,13 @@ bool RexRAMFloppyMapper::savePersistence(const std::string& path) const
             return false;
     }
 
-    return true;
+    file.flush();
+
+    const bool writeSuccessful = file.good();
+
+    file.close();
+
+    return writeSuccessful && !file.fail();
 }
 
 bool RexRAMFloppyMapper::loadPersistence(const std::string& path)
