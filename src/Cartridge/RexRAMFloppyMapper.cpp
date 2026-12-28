@@ -219,15 +219,17 @@ bool RexRAMFloppyMapper::loadPersistence(const std::string& path)
     if (!file)
         return false;
 
-    for (size_t i = 0; i < cart->ramSize(); ++i)
-    {
-        char value = 0;
+    const size_t ramSize = cart->ramSize();
 
-        if (!file.get(value))
-            return false;
+    // Read the complete RAM image before modifying cartridge RAM.
+    std::vector<uint8_t> loadedRAM(ramSize);
 
-        cart->writeRAM(i, static_cast<uint8_t>(static_cast<unsigned char>(value)));
-    }
+    if (!file.read(reinterpret_cast<char*>(loadedRAM.data()), static_cast<std::streamsize>(loadedRAM.size())))
+        return false;
+
+    // Apply the validated RAM image.
+    for (size_t i = 0; i < loadedRAM.size(); ++i)
+        cart->writeRAM(i, loadedRAM[i]);
 
     return true;
 }

@@ -112,20 +112,18 @@ bool SerialEEPROM93C86::load(StateReader& rdr)
 
 bool SerialEEPROM93C86::saveRaw(std::ostream& out) const
 {
-    out.write(reinterpret_cast<const char*>(data.data()),
-              static_cast<std::streamsize>(data.size()));
+    out.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
     return out.good();
 }
 
 bool SerialEEPROM93C86::loadRaw(std::istream& in)
 {
-    std::fill(data.begin(), data.end(), 0xFF);
+    decltype(data) loadedData{};
 
-    in.read(reinterpret_cast<char*>(data.data()),
-            static_cast<std::streamsize>(data.size()));
-
-    if (!in.good() && !in.eof())
+    if (!in.read(reinterpret_cast<char*>(loadedData.data()), static_cast<std::streamsize>(loadedData.size())))
         return false;
+
+    data = loadedData;
 
     return true;
 }
@@ -138,9 +136,7 @@ void SerialEEPROM93C86::setCS(bool level)
     cs = level;
 
     if (!cs)
-    {
         resetTransaction();
-    }
     else
     {
         shiftReg = 0;

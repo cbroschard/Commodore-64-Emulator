@@ -202,6 +202,7 @@ bool GMod2Mapper::savePersistence(const std::string& path) const
 bool GMod2Mapper::loadPersistence(const std::string& path)
 {
     std::ifstream in(path, std::ios::binary);
+
     if (!in.is_open())
         return false;
 
@@ -210,28 +211,43 @@ bool GMod2Mapper::loadPersistence(const std::string& path)
     uint32_t eepromSize = 0;
     uint32_t flashSize = 0;
 
-    in.read(magic, 4);
-    in.read(reinterpret_cast<char*>(&version), sizeof(version));
-    if (std::memcmp(magic, "GM2P", 4) != 0 || version != 1)
+    if (!in.read(magic, 4))
         return false;
 
-    in.read(reinterpret_cast<char*>(&eepromSize), sizeof(eepromSize));
+    if (!in.read(reinterpret_cast<char*>(&version), sizeof(version)))
+        return false;
+
+    if (std::memcmp(magic, "GM2P", 4) != 0 ||
+        version != 1)
+        return false;
+
+    if (!in.read(reinterpret_cast<char*>(&eepromSize), sizeof(eepromSize)))
+        return false;
+
     if (eepromSize != 2048)
         return false;
 
-    if (!eeprom.loadRaw(in))
+    // Load EEPROM into a temporary copy.
+    SerialEEPROM93C86 loadedEEPROM = eeprom;
+
+    if (!loadedEEPROM.loadRaw(in))
         return false;
 
-    in.read(reinterpret_cast<char*>(&flashSize), sizeof(flashSize));
+    if (!in.read(reinterpret_cast<char*>(&flashSize), sizeof(flashSize)))
+        return false;
+
     if (flashSize != FLASH_SIZE)
         return false;
 
-    flashData.assign(FLASH_SIZE, 0xFF);
-    in.read(reinterpret_cast<char*>(flashData.data()),
-            static_cast<std::streamsize>(flashData.size()));
+    // Load flash into temporary storage.
+    std::vector<uint8_t> loadedFlash(FLASH_SIZE, 0xFF);
 
-    if (!in.good() && !in.eof())
+    if (!in.read(reinterpret_cast<char*>(loadedFlash.data()), static_cast<std::streamsize>(loadedFlash.size())))
         return false;
+
+    // Apply only after the complete file has been read.
+    eeprom = loadedEEPROM;
+    flashData.swap(loadedFlash);
 
     flashInitialized = true;
     flashDirty = false;
