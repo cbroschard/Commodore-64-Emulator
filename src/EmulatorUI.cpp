@@ -2306,29 +2306,13 @@ bool EmulatorUI::updatePrinterPreviewTexture(SDL_Renderer* renderer, const Print
     if (printerPreviewTexture && printerTextureSnapshot == printer.pages && printerTexturePage == printerPreviewPage)
         return true;
 
-    // Recreate the texture if its dimensions changed.
-    if (!printerPreviewTexture || printerTextureWidth != page.width || printerTextureHeight != page.height)
-    {
-        releasePrinterPreviewTexture();
-
-        printerPreviewTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, page.width, page.height);
-
-        if (!printerPreviewTexture)
-            return false;
-
-        SDL_SetTextureScaleMode(printerPreviewTexture, SDL_SCALEMODE_NEAREST);
-        SDL_SetTextureBlendMode(printerPreviewTexture, SDL_BLENDMODE_NONE);
-
-        printerTextureWidth = page.width;
-        printerTextureHeight = page.height;
-    }
-
-    // Convert grayscale paper data to RGBA pixels.
+    // Validate the paper data before modifying SDL resources.
     const std::size_t pixelCount = static_cast<std::size_t>(page.width) * static_cast<std::size_t>(page.height);
 
     if (page.pixels.size() != pixelCount)
         return false;
 
+    // Convert grayscale paper data to RGBA pixels.
     std::vector<uint8_t> pixels(pixelCount * 4);
 
     for (std::size_t i = 0; i < pixelCount; ++i)
@@ -2341,8 +2325,41 @@ bool EmulatorUI::updatePrinterPreviewTexture(SDL_Renderer* renderer, const Print
         pixels[i * 4 + 3] = 255;
     }
 
-    if (!SDL_UpdateTexture(printerPreviewTexture, nullptr, pixels.data(), page.width * 4))
-        return false;
+    // Recreate the texture if its dimensions changed.
+    if (!printerPreviewTexture || printerTextureWidth != page.width || printerTextureHeight != page.height)
+    {
+        SDL_Texture* newTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+            page.width, page.height);
+
+        if (!newTexture)
+            return false;
+
+        SDL_SetTextureScaleMode(newTexture, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureBlendMode(newTexture, SDL_BLENDMODE_NONE);
+
+        // Upload before replacing the existing texture.
+        if (!SDL_UpdateTexture(newTexture, nullptr, pixels.data(), page.width * 4))
+        {
+            SDL_DestroyTexture(newTexture);
+            return false;
+        }
+
+        // The replacement is ready.
+        releasePrinterPreviewTexture();
+
+        printerPreviewTexture = newTexture;
+        printerTextureWidth = page.width;
+        printerTextureHeight = page.height;
+    }
+    else
+    {
+        // Update the existing texture.
+        if (!SDL_UpdateTexture(printerPreviewTexture, nullptr, pixels.data(), page.width * 4))
+        {
+            printerTextureSnapshot.reset();
+            return false;
+        }
+    }
 
     printerTextureSnapshot = printer.pages;
     printerTexturePage = printerPreviewPage;
