@@ -26,6 +26,12 @@ class SDLMonitorWindow
         SDLMonitorWindow();
         ~SDLMonitorWindow();
 
+        SDLMonitorWindow(const SDLMonitorWindow&) = delete;
+        SDLMonitorWindow& operator=(const SDLMonitorWindow&) = delete;
+
+        SDLMonitorWindow(SDLMonitorWindow&&) = delete;
+        SDLMonitorWindow& operator=(SDLMonitorWindow&&) = delete;
+
         bool isOpen() const { return opened; }
         bool open(const char* title, int w, int h, ExecFn exec, PromptFn prompt);
         void close();

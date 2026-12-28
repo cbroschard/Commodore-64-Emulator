@@ -8,6 +8,7 @@
 #include "SDLMonitorWindow.h"
 #include <algorithm>
 #include <cstring>
+#include <memory>
 
 // Color Definitions
 static const SDL_Color COL_TEXT   = {160, 160, 255, 255}; // C64 Light Blue
@@ -213,10 +214,10 @@ bool SDLMonitorWindow::open(const char* title, int w, int h, ExecFn exec, Prompt
     if (!win) return false;
 
     ren = SDL_CreateRenderer(win, nullptr);
+
     if (!ren)
     {
-        SDL_DestroyWindow(win);
-        win = nullptr;
+        close();
         return false;
     }
 
@@ -226,12 +227,7 @@ bool SDLMonitorWindow::open(const char* title, int w, int h, ExecFn exec, Prompt
 
     if (!fontTex)
     {
-        SDL_DestroyRenderer(ren);
-        SDL_DestroyWindow(win);
-
-        ren = nullptr;
-        win = nullptr;
-
+        close();
         return false;
     }
 
@@ -250,25 +246,43 @@ bool SDLMonitorWindow::open(const char* title, int w, int h, ExecFn exec, Prompt
     if (!SDL_StartTextInput(win))
         SDL_Log("Unable to start text input: %s", SDL_GetError());
 
-    appendLine("ML Monitor - type 'help' and press Enter", COL_HEADER);
-    appendLine("------------------------------------------", COL_HEADER);
+    try
+    {
+        appendLine("ML Monitor - type 'help' and press Enter", COL_HEADER);
+        appendLine("------------------------------------------", COL_HEADER);
+    }
+    catch (...)
+    {
+        close();
+        throw;
+    }
 
     return true;
 }
 
 void SDLMonitorWindow::close()
 {
-    if (!opened) return;
+    if (win)
+        SDL_StopTextInput(win);
 
-    SDL_StopTextInput(win);
+    if (fontTex)
+    {
+        SDL_DestroyTexture(fontTex);
+        fontTex = nullptr;
+    }
 
-    if (fontTex) SDL_DestroyTexture(fontTex);
-    fontTex = nullptr;
+    if (ren)
+    {
+        SDL_DestroyRenderer(ren);
+        ren = nullptr;
+    }
 
-    if (ren) SDL_DestroyRenderer(ren);
-    if (win) SDL_DestroyWindow(win);
-    ren = nullptr;
-    win = nullptr;
+    if (win)
+    {
+        SDL_DestroyWindow(win);
+        win = nullptr;
+    }
+
     opened = false;
 }
 
@@ -473,12 +487,13 @@ void SDLMonitorWindow::handleEvent(const SDL_Event& e)
         // Ctrl+V: paste.
         if (ctrl && e.key.key == SDLK_V)
         {
-            char* clip = SDL_GetClipboardText();
+            std::unique_ptr<char, decltype(&SDL_free)> clip(
+                SDL_GetClipboardText(), &SDL_free);
 
             if (clip)
             {
                 // Normalize CRLF to LF by ignoring '\r'.
-                for (const char* p = clip; *p; ++p)
+                for (const char* p = clip.get(); *p; ++p)
                 {
                     const char c = *p;
 
@@ -493,8 +508,6 @@ void SDLMonitorWindow::handleEvent(const SDL_Event& e)
                     else
                         addChar(c);
                 }
-
-                SDL_free(clip);
             }
 
             return;
