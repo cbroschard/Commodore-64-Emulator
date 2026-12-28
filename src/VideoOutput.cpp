@@ -84,6 +84,13 @@ VideoOutput::VideoOutput(const std::string& imguiConfigPath) :
     ignoreNextNormalResize(false),
     framebufferDestinationValid_(false)
 {
+    const size_t bufferSize = static_cast<size_t>(screenWidthWithBorder) * static_cast<size_t>(screenHeightWithBorder);
+
+    frontBuffer.assign(bufferSize, 0);
+    backBuffer.assign(bufferSize, 0);
+
+    rebuildPalette();
+
     const SDL_WindowFlags windowFlags = SDL_WINDOW_RESIZABLE;
 
     window = SDL_CreateWindow("Commodore 64 Emulator", screenWidthWithBorder * SCALE, screenHeightWithBorder * SCALE, windowFlags);
@@ -147,11 +154,6 @@ VideoOutput::VideoOutput(const std::string& imguiConfigPath) :
         );
     }
 
-    const size_t bufferSize = static_cast<size_t>(screenWidthWithBorder) * static_cast<size_t>(screenHeightWithBorder);
-
-    frontBuffer.assign(bufferSize, 0);
-    backBuffer.assign(bufferSize, 0);
-
     screenTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, screenWidthWithBorder,
         screenHeightWithBorder);
 
@@ -172,8 +174,6 @@ VideoOutput::VideoOutput(const std::string& imguiConfigPath) :
 
     if (!SDL_SetTextureScaleMode(screenTexture, SDL_SCALEMODE_NEAREST))
         SDL_Log("Unable to set nearest texture filtering: %s", SDL_GetError());
-
-    rebuildPalette();
 }
 
 VideoOutput::~VideoOutput()
@@ -560,42 +560,56 @@ void VideoOutput::setScreenDimensions(int visibleW, int visibleH, int horizontal
 {
     std::lock_guard<std::mutex> lk(renderMut);
 
-    framebufferDestinationValid_ = false;
+    const int newWidth = visibleW + 2 * horizontalBorderSize;
+    const int newHeight = visibleH + 2 * verticalBorderSize;
 
-    visibleScreenWidth  = visibleW;
+    const size_t bufferSize = static_cast<size_t>(newWidth) * static_cast<size_t>(newHeight);
+
+    // Allocate replacement framebuffers first.
+    std::vector<uint32_t> newFrontBuffer(bufferSize, 0);
+    std::vector<uint32_t> newBackBuffer(bufferSize, 0);
+
+    // Create the replacement texture before destroying
+    // the existing one.
+    SDL_Texture* newTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, newWidth,
+        newHeight);
+
+    if (!newTexture)
+    {
+        throw std::runtime_error(std::string("Couldn't recreate texture: ") + SDL_GetError());
+    }
+
+    if (!SDL_SetTextureScaleMode(newTexture, SDL_SCALEMODE_NEAREST))
+    {
+        SDL_Log("Unable to set nearest texture filtering: %s",
+                SDL_GetError());
+    }
+
+    // Replacement resources are ready.
+    if (screenTexture)
+        SDL_DestroyTexture(screenTexture);
+
+    screenTexture = newTexture;
+
+    frontBuffer.swap(newFrontBuffer);
+    backBuffer.swap(newBackBuffer);
+
+    // Commit the new dimensions.
+    visibleScreenWidth = visibleW;
     visibleScreenHeight = visibleH;
 
     horizontalBorder = horizontalBorderSize;
-    verticalBorder   = verticalBorderSize;
+    verticalBorder = verticalBorderSize;
 
-    screenWidthWithBorder = visibleW + 2 * horizontalBorder;
-    screenHeightWithBorder = visibleH + 2 * verticalBorder;
+    screenWidthWithBorder = newWidth;
+    screenHeightWithBorder = newHeight;
 
-    const size_t bufferSize = static_cast<size_t>(screenWidthWithBorder) * static_cast<size_t>(screenHeightWithBorder);
-
-    frontBuffer.assign(bufferSize, 0);
-    backBuffer.assign(bufferSize, 0);
     frameReady = false;
-
-    if (screenTexture)
-    {
-        SDL_DestroyTexture(screenTexture);
-        screenTexture = nullptr;
-    }
-
-    screenTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, screenWidthWithBorder,
-        screenHeightWithBorder);
-
-    if (!screenTexture)
-        throw std::runtime_error(std::string("Couldn't recreate texture: ") + SDL_GetError());
-
-    if (!SDL_SetTextureScaleMode(screenTexture, SDL_SCALEMODE_NEAREST))
-        SDL_Log("Unable to set nearest texture filtering: %s", SDL_GetError());
+    framebufferDestinationValid_ = false;
 
     const int menuBarHeight = static_cast<int>(ImGui::GetFrameHeight());
 
     SDL_SetWindowMinimumSize(window, screenWidthWithBorder, screenHeightWithBorder + menuBarHeight);
-    //SDL_SetWindowSize(window, screenWidthWithBorder * SCALE, screenHeightWithBorder * SCALE + menuBarHeight);
 }
 
 bool VideoOutput::windowToFramebuffer(float windowX, float windowY, int& framebufferX, int& framebufferY)
