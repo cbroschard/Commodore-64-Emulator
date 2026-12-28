@@ -507,8 +507,12 @@ bool Cartridge::loadROM(const std::string& path)
         if (mapperType == Cartridge::CartridgeType::IEEE_488)
         {
             auto* ieeeMapper = static_cast<IEEE488Mapper*>(mapper.get());
-            if (ieeeMapper && ieee488Bus)
-                ieeeMapper->attachIEEE488BusInstance(ieee488Bus);
+
+            if (!ieeeMapper || !ieee488Bus)
+                return false;
+
+            if (!ieeeMapper->attachIEEE488BusInstance(ieee488Bus))
+                return false;
         }
 
         // Load the selected bank through mapper logic
