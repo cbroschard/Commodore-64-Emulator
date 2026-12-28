@@ -20,9 +20,14 @@ std::vector<uint8_t> CBMImage::getDirectoryListing()
     uint8_t track = directoryStart.track;
     uint8_t sector = directoryStart.sector;
 
+    std::set<std::pair<uint8_t, uint8_t>> visitedDirectory;
+
     // Walk the directory chain
     while (track != 0)
     {
+        if (!visitedDirectory.emplace(track, sector).second)
+            return {};
+
         auto sectorData = readSector(track, sector);
         uint8_t nextTrack  = sectorData[0];
         uint8_t nextSector = sectorData[1];
@@ -63,9 +68,16 @@ std::vector<uint8_t> CBMImage::getDirectoryListing()
             // Count blocks by following the T/S chain
             size_t blocks = 0;
             uint8_t t = fileTrack, s = fileSector;
+
+            std::set<std::pair<uint8_t, uint8_t>> visitedFile;
+
             while (t != 0)
             {
+                if (!visitedFile.emplace(t, s).second)
+                    return {};
+
                 ++blocks;
+
                 auto blk = readSector(t, s);
                 t = blk[0];
                 s = blk[1];
@@ -132,8 +144,13 @@ std::vector<uint8_t> CBMImage::loadFileByName(const std::string& name)
     uint8_t track = directoryStart.track;
     uint8_t sector = directoryStart.sector;
 
+    std::set<std::pair<uint8_t, uint8_t>> visitedDirectory;
+
     while (track != 0)
     {
+        if (!visitedDirectory.emplace(track, sector).second)
+            return {};
+
         std::vector<uint8_t> sectorData = readSector(track, sector);
         track = sectorData[0];
         sector = sectorData[1];
@@ -169,8 +186,13 @@ std::vector<uint8_t> CBMImage::loadFileByName(const std::string& name)
                 uint8_t fileSector = sectorData[offset + 2];
                 std::vector<uint8_t> fileData;
 
+                std::set<std::pair<uint8_t, uint8_t>> visitedFile;
+
                 while (fileTrack != 0)
                 {
+                    if (!visitedFile.emplace(fileTrack, fileSector).second)
+                        return {};
+
                     std::vector<uint8_t> block = readSector(fileTrack, fileSector);
                     uint8_t nextTrack  = block[0];
                     uint8_t nextSector = block[1];
@@ -197,6 +219,9 @@ std::vector<uint8_t> CBMImage::loadFileByName(const std::string& name)
 
 bool CBMImage::writeFile(const std::string& fileName, const std::vector<uint8_t>& fileData)
 {
+    if (!validateDirectoryChain())
+        return false;
+
     // Remove existing file if present
     deleteFile(fileName);
 
@@ -255,10 +280,15 @@ bool CBMImage::writeFile(const std::string& fileName, const std::vector<uint8_t>
     size_t entryOff = 0;
     std::vector<uint8_t> dirBuf;
 
+    std::set<std::pair<uint8_t, uint8_t>> visitedDirectory;
+
     while (dirTrack != 0 && !slotFound)
     {
+        if (!visitedDirectory.emplace(dirTrack, dirSector).second)
+            return false;
+
         dirBuf = readSector(dirTrack, dirSector);
-        for (int i = 0; i < 8; ++i)
+            for (int i = 0; i < 8; ++i)
         {
             size_t off = 2 + i * 32;
             if (dirBuf[off] == 0x00)
@@ -326,8 +356,13 @@ bool CBMImage::deleteFile(const std::string& fileName)
     std::string normalized_fileName = fileName;
     std::transform(normalized_fileName.begin(), normalized_fileName.end(), normalized_fileName.begin(), ::toupper);
 
+    std::set<std::pair<uint8_t, uint8_t>> visitedDirectory;
+
     while (dirTrack != 0 && !found)
     {
+        if (!visitedDirectory.emplace(dirTrack, dirSector).second)
+            return false;
+
         dirBuf = readSector(dirTrack, dirSector);
 
         // scan all 8 entries in this sector
@@ -383,20 +418,29 @@ bool CBMImage::deleteFile(const std::string& fileName)
         return false;  // file not found
     }
 
-    // Follow and free each data block in the chain
+    // Validate the complete file chain before freeing sectors.
     uint8_t track  = dirBuf[entryOffset + 1];
     uint8_t sector = dirBuf[entryOffset + 2];
+
+    std::set<std::pair<uint8_t, uint8_t>> visitedFile;
+    std::vector<TrackSector> fileChain;
+
     while (track != 0)
     {
+        if (!visitedFile.emplace(track, sector).second)
+            return false;
+
         auto data = readSector(track, sector);
-        uint8_t nextTrack  = data[0];
-        uint8_t nextSector = data[1];
 
-        freeSector(track, sector);
+        fileChain.push_back({track, sector});
 
-        track  = nextTrack;
-        sector = nextSector;
+        track  = data[0];
+        sector = data[1];
     }
+
+    // Only free sectors after the chain has been validated.
+    for (const auto& block : fileChain)
+        freeSector(block.track, block.sector);
 
     // Clear out the directory slot re-read the sector only if it wasn’t the last one we loaded
     if (entryTrack != dirTrack || entrySector != dirSector)
@@ -426,8 +470,13 @@ bool CBMImage::renameFile(const std::string& oldName, const std::string& newName
     std::string normalized_oldName = oldName;
     std::transform(normalized_oldName.begin(), normalized_oldName.end(), normalized_oldName.begin(), ::toupper);
 
+    std::set<std::pair<uint8_t, uint8_t>> visitedDirectory;
+
     while (dirTrack != 0 && !found)
     {
+        if (!visitedDirectory.emplace(dirTrack, dirSector).second)
+            return false;
+
         dirBuf = readSector(dirTrack, dirSector);
 
         for (int i = 0; i < 8; ++i)
