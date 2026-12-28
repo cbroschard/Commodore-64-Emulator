@@ -25,16 +25,36 @@ bool Disk::loadDiskImage(const std::string& imagePath)
         return false;
     }
 
-    std::streamsize size = file.tellg();
-    file.seekg(0, std::ios::beg);
+    const std::streamoff size = file.tellg();
 
-    fileImageBuffer.resize(size);
+    constexpr std::streamoff MAX_DISK_IMAGE_SIZE = 32 * 1024 * 1024;
 
-    if (!file.read(
-            reinterpret_cast<char*>(fileImageBuffer.data()),
-            size))
+    if (size <= 0 || size > MAX_DISK_IMAGE_SIZE)
+    {
+        std::cerr
+            << "[Disk] Invalid or unsupported disk image size: "
+            << imagePath << '\n';
+
+        return false;
+    }
+
+    if (!file.seekg(0, std::ios::beg))
+    {
+        std::cerr
+            << "[Disk] Unable to seek disk image: "
+            << imagePath << '\n';
+
+        return false;
+    }
+
+    fileImageBuffer.resize(static_cast<size_t>(size));
+
+    if (!file.read(reinterpret_cast<char*>(fileImageBuffer.data()), static_cast<std::streamsize>(size)))
     {
         std::cerr << "Failed to read file: " << imagePath << std::endl;
+
+        fileImageBuffer.clear();
+
         return false;
     }
 
@@ -45,6 +65,9 @@ bool Disk::loadDiskImage(const std::string& imagePath)
         std::cerr
             << "Failed to validate the disk image, not a valid image! "
             << imagePath << std::endl;
+
+        fileImageBuffer.clear();
+
         return false;
     }
 

@@ -57,7 +57,7 @@ bool G64::saveDisk(const std::string& filePath)
         if (offset == 0)
             continue;
 
-        if (offset + 2 > fileImageBuffer.size())
+        if (offset > fileImageBuffer.size() || fileImageBuffer.size() - offset < 2)
             return false;
 
         const uint16_t storedLength = readLE16(fileImageBuffer, offset);
@@ -67,7 +67,7 @@ bool G64::saveDisk(const std::string& filePath)
 
         const size_t dataOffset = static_cast<size_t>(offset) + 2;
 
-        if (dataOffset + storedLength > fileImageBuffer.size())
+        if (dataOffset > fileImageBuffer.size() || storedLength > fileImageBuffer.size() - dataOffset)
             return false;
 
         std::copy(tracks[i].data.begin(), tracks[i].data.end(), fileImageBuffer.begin() + dataOffset);
@@ -236,7 +236,7 @@ bool G64::parseTracks()
         }
 
         // Need at least the 2-byte track length.
-        if (trackOffset + 2 > fileImageBuffer.size())
+        if (trackOffset > fileImageBuffer.size() || fileImageBuffer.size() - trackOffset < 2)
             return false;
 
         const uint16_t trackLength = readLE16(fileImageBuffer, trackOffset);
@@ -253,10 +253,10 @@ bool G64::parseTracks()
 
         const size_t dataOffset = static_cast<size_t>(trackOffset) + 2;
 
-        const size_t dataEnd = dataOffset + static_cast<size_t>(trackLength);
-
-        if (dataEnd > fileImageBuffer.size())
+        if (dataOffset > fileImageBuffer.size() || trackLength > fileImageBuffer.size() - dataOffset)
             return false;
+
+        const size_t dataEnd = dataOffset + static_cast<size_t>(trackLength);
 
         track.data.assign(fileImageBuffer.begin() + dataOffset, fileImageBuffer.begin() + dataEnd);
 
@@ -279,7 +279,7 @@ bool G64::parseTracks()
 
             const size_t speedOffset = static_cast<size_t>(speedEntry);
 
-            if (speedOffset + packedLength > fileImageBuffer.size())
+            if (speedOffset > fileImageBuffer.size() || packedLength > fileImageBuffer.size() - speedOffset)
                 return false;
 
             track.speedZones.resize(trackLength);

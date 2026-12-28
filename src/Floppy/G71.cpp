@@ -56,7 +56,7 @@ bool G71::saveDisk(const std::string& filePath)
         if (offset == 0)
             continue;
 
-        if (offset + 2 > fileImageBuffer.size())
+        if (offset > fileImageBuffer.size() || fileImageBuffer.size() - offset < 2)
             return false;
 
         const uint16_t storedLength = readLE16(fileImageBuffer, offset);
@@ -66,7 +66,7 @@ bool G71::saveDisk(const std::string& filePath)
 
         const size_t dataOffset = static_cast<size_t>(offset) + 2;
 
-        if (dataOffset + storedLength > fileImageBuffer.size())
+        if (dataOffset > fileImageBuffer.size() || storedLength > fileImageBuffer.size() - dataOffset)
             return false;
 
         std::copy(tracks[i].data.begin(), tracks[i].data.end(), fileImageBuffer.begin() + dataOffset);
@@ -225,7 +225,7 @@ bool G71::parseTracks()
         if (trackOffset == 0)
             continue;
 
-        if (trackOffset + 2 > fileImageBuffer.size())
+        if ((trackOffset > fileImageBuffer.size()) | (fileImageBuffer.size() - trackOffset < 2))
             return false;
 
         const uint16_t trackLength = readLE16(fileImageBuffer, trackOffset);
@@ -235,7 +235,7 @@ bool G71::parseTracks()
 
         const size_t dataOffset = static_cast<size_t>(trackOffset) + 2;
 
-        if (dataOffset + trackLength > fileImageBuffer.size())
+        if (dataOffset > fileImageBuffer.size() || trackLength > fileImageBuffer.size() - dataOffset)
             return false;
 
         G71Track& track = tracks[i];
@@ -253,7 +253,7 @@ bool G71::parseTracks()
             const size_t speedOffset = static_cast<size_t>(speedEntry);
             const size_t speedBytes = (track.data.size() + 3) / 4;
 
-            if (speedOffset + speedBytes > fileImageBuffer.size())
+            if (speedOffset > fileImageBuffer.size() || speedBytes > fileImageBuffer.size() - speedOffset)
                 return false;
 
             track.speedZones.reserve(track.data.size());
