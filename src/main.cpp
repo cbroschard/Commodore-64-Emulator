@@ -5,6 +5,7 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <atomic>
 #include <boost/version.hpp>
 #include <boost/program_options.hpp>
 #include <filesystem>
@@ -31,26 +32,14 @@ static JoystickMapping parseJoystickConfig(const std::string& config);
 static PaddlesMapping parsePaddlesConfig(const std::string& config);
 static std::vector<std::string> splitCSV(const std::string& input);
 
-static po::options_description get_options()
-{
-    po::options_description desc("Command line options");
-    desc.add_options()
-        ("help", "Produce the help message")
-        ("cartridge", po::value<std::string>(), "Path and filename for cartridge to load on boot")
-        ("tape", po::value<std::string>(), "Path and filename for TAP or T64 tape image to load")
-        ("program", po::value<std::string>(), "Path and filename for PRG or P00 image to load")
-        ("version", "Print version and exit.");
-    return desc;
-}
-
 static po::options_description get_config_file_options()
 {
     po::options_description desc("Configuration File Options");
     desc.add_options()
         ("c64.Video.MODE", po::value<std::string>()->required(), "Video Mode NTSC or PAL")
-        ("c64.Kernal.ROM", po::value<std::string>()->required(), "Full path and filename of the C64 Kernal to load")
-        ("c64.BASIC.ROM", po::value<std::string>()->required(), "Full path and filename of the C64 BASIC ROM to load")
-        ("c64.CHAR.ROM", po::value<std::string>()->required(), "Full path and filename of the C64 CHAR ROM to load")
+        ("c64.Kernal.ROM", po::value<std::string>()->default_value("kernal"), "Full path and filename of the C64 Kernal to load")
+        ("c64.BASIC.ROM", po::value<std::string>()->default_value("basic"), "Full path and filename of the C64 BASIC ROM to load")
+        ("c64.CHAR.ROM", po::value<std::string>()->default_value("chargen"), "Full path and filename of the C64 CHAR ROM to load")
         ("1541.LO.ROM", po::value<std::string>(), "Full path and filename of the 1541 C000 ROM to load")
         ("1541.HI.ROM", po::value<std::string>(), "Full path and filename of the 1541 E000 ROM to load")
         ("1571.ROM", po::value<std::string>(), "Full path and filename of the 1571 ROM to load")
@@ -72,6 +61,160 @@ static po::options_description get_config_file_options()
 
     return desc;
 }
+
+struct ROMDialogResult
+{
+    std::atomic<bool> completed{false};
+    std::string selectedPath;
+    std::string error;
+};
+
+static void SDLCALL romDialogCallback(void* userdata, const char* const* filelist, int filter)
+{
+    (void)filter;
+
+    auto* result = static_cast<ROMDialogResult*>(userdata);
+
+    try
+    {
+        if (!filelist)
+            result->error = SDL_GetError();
+        else if (filelist[0])
+            result->selectedPath = filelist[0];
+    }
+    catch (...)
+    {
+        // Treat an unsuccessful result as a cancelled selection.
+    }
+
+    result->completed.store(true, std::memory_order_release);
+}
+
+static std::string browseForROM()
+{
+    ROMDialogResult result;
+
+    SDL_ShowOpenFileDialog(romDialogCallback, &result, nullptr, nullptr, 0, nullptr, false);
+
+    while (!result.completed.load(std::memory_order_acquire))
+    {
+        SDL_PumpEvents();
+        SDL_Delay(10);
+    }
+
+    if (!result.error.empty())
+        ErrorReporter::showError("ROM File Selection", result.error);
+
+    return result.selectedPath;
+}
+
+static bool validateROMFile(const std::filesystem::path& path, std::streamsize expectedSize)
+{
+    if (path.empty())
+        return false;
+
+    std::error_code ec;
+
+    if (!std::filesystem::is_regular_file(path, ec) || ec)
+        return false;
+
+    std::ifstream file(path, std::ios::binary | std::ios::ate);
+
+    if (!file)
+        return false;
+
+    return file.tellg() == expectedSize;
+}
+
+static bool ensureROM(std::string& romPath, const std::filesystem::path& userROMDirectory, const std::string& romName,
+    const std::string& destinationName, std::streamsize expectedSize)
+{
+    namespace fs = std::filesystem;
+
+    // Preserve an existing valid configuration.
+    if (validateROMFile(romPath, expectedSize))
+        return true;
+
+    const fs::path destination = userROMDirectory / destinationName;
+
+    // Check whether this ROM was previously imported.
+    if (validateROMFile(destination, expectedSize))
+    {
+        romPath = destination.string();
+        return true;
+    }
+
+    while (true)
+    {
+        const std::string message = romName + " ROM is required.\n\n" "Expected file size: " + std::to_string(expectedSize) + " bytes.\n\n"
+            "Select the appropriate ROM file in " "the following file browser.";
+
+        if (!SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Commodore 64 ROM Setup", message.c_str(), nullptr))
+            return false;
+
+        const std::string selected = browseForROM();
+
+        if (selected.empty())
+            return false;
+
+        const fs::path source = fs::path(std::u8string(selected.begin(), selected.end()));
+
+        if (!validateROMFile(source, expectedSize))
+        {
+            ErrorReporter::showError("Invalid ROM", "The selected " + romName + " ROM is invalid or has an incorrect file size.");
+            continue;
+        }
+
+        std::error_code ec;
+
+        fs::copy_file(source, destination, fs::copy_options::overwrite_existing, ec);
+
+        if (ec)
+        {
+            ErrorReporter::showError("ROM Import Failed", "Unable to import " + romName + " ROM:\n\n" + ec.message());
+            continue;
+        }
+
+        if (!validateROMFile(destination, expectedSize))
+        {
+            ErrorReporter::showError("ROM Import Failed", "The imported ROM could not be validated.");
+            continue;
+        }
+
+        romPath = destination.string();
+
+        std::cout
+            << "[ROM Setup] Imported "
+            << romName << " ROM: "
+            << destination << '\n';
+
+        return true;
+    }
+}
+
+class ROMSetupSDLContext
+{
+    public:
+        ROMSetupSDLContext()
+        {
+            initialized = SDL_InitSubSystem(SDL_INIT_VIDEO);
+        }
+
+        ~ROMSetupSDLContext()
+        {
+            if (initialized)
+                SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        }
+
+        bool isInitialized() const { return initialized; }
+
+        ROMSetupSDLContext(const ROMSetupSDLContext&) = delete;
+
+        ROMSetupSDLContext& operator=(const ROMSetupSDLContext&) = delete;
+
+    private:
+        bool initialized = false;
+};
 
 int main(int argc, char* argv[])
 {
@@ -105,6 +248,7 @@ int main(int argc, char* argv[])
             << "Build time: " << VersionInfo::BUILD_TIME << '\n'
             << "Configuration: " << paths.getConfigFile() << '\n'
             << "ROM directory: " << paths.getROMDirectory() << '\n'
+            << "User ROM directory: " << paths.getUserROMDirectory() << '\n'
             << "Resource directory: " << paths.getResourceDirectory() << '\n'
             << "Log file: " << paths.getLogFile() << '\n'
             << "Portable mode: "
@@ -112,10 +256,6 @@ int main(int argc, char* argv[])
             << "Development mode: "
             << (paths.isDevelopment() ? "Yes" : "No")
             << std::endl;
-
-        // Make our c64
-        Computer c64(paths.getImGuiConfigFile().string());
-        c64.setLogDirectory(paths.getLogDirectory());
 
         std::ifstream configFile(paths.getConfigFile());
 
@@ -151,14 +291,76 @@ int main(int argc, char* argv[])
             return paths.resolveROMPath(vmConfig[option].as<std::string>()).string();
         };
 
+        // Resolve required C64 ROMs.
+        std::string basicROM = resolveROM("c64.BASIC.ROM");
+        std::string kernalROM = resolveROM("c64.Kernal.ROM");
+        std::string charROM = resolveROM("c64.CHAR.ROM");
+
+        const auto& userROMDirectory = paths.getUserROMDirectory();
+
+        // Check previously imported ROMs if configured paths are invalid.
+        const auto useImportedROM = [&](std::string& romPath, const char* filename, std::streamsize expectedSize)
+        {
+            if (!validateROMFile(romPath, expectedSize))
+            {
+                const auto importedPath = userROMDirectory / filename;
+
+                if (validateROMFile(importedPath, expectedSize))
+                    romPath = importedPath.string();
+            }
+        };
+
+        useImportedROM(basicROM, "basic", 8192);
+        useImportedROM(kernalROM, "kernal", 8192);
+        useImportedROM(charROM, "chargen", 4096);
+
+        // Launch setup only when required ROMs are missing.
+        if (!validateROMFile(basicROM, 8192) || !validateROMFile(kernalROM, 8192) || !validateROMFile(charROM, 4096))
+        {
+            ROMSetupSDLContext setupSDL;
+
+            if (!setupSDL.isInitialized())
+            {
+                ErrorReporter::showFatalError(std::string("Unable to initialize ROM setup:\n\n") + SDL_GetError());
+                return 1;
+            }
+
+            if (!SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Welcome to Commodore 64 Emulator",
+                    "Welcome to Commodore 64 Emulator!\n\n"
+                    "This application does not include Commodore ROMs.\n\n"
+                    "You must provide the BASIC, KERNAL and "
+                    "Character ROM images before continuing.\n\n"
+                    "The setup process will help you install them.",
+                    nullptr))
+            {
+                return 1;
+            }
+
+            if (!ensureROM(basicROM, userROMDirectory, "BASIC", "basic", 8192) || !ensureROM(kernalROM, userROMDirectory, "KERNAL",
+                    "kernal", 8192) || !ensureROM(charROM, userROMDirectory, "Character", "chargen", 4096))
+            {
+                std::cout << "[ROM Setup] Setup cancelled or failed.\n";
+                return 1;
+            }
+
+            ErrorReporter::showWarning(
+                "ROM Setup Complete",
+                "All required system ROMs have been installed.\n\n"
+                "The emulator will now start.");
+        }
+
+        // Initialize the emulator only after ROM validation.
+        Computer c64(paths.getImGuiConfigFile().string());
+        c64.setLogDirectory(paths.getLogDirectory());
+
         // Update the video mode
         c64.setVideoMode(vmConfig["c64.Video.MODE"].as<std::string>());
 
         // Update the C64 object with the locations for
         // memory initialization.
-        c64.setBASIC_ROM(resolveROM("c64.BASIC.ROM"));
-        c64.setKernalROM(resolveROM("c64.Kernal.ROM"));
-        c64.setCHAR_ROM(resolveROM("c64.CHAR.ROM"));
+        c64.setBASIC_ROM(basicROM);
+        c64.setKernalROM(kernalROM);
+        c64.setCHAR_ROM(charROM);
 
         // 1541 ROMs
         if (vmConfig.count("1541.LO.ROM") && vmConfig.count("1541.HI.ROM"))
@@ -274,64 +476,6 @@ int main(int argc, char* argv[])
 
         if (vmConfig.count("c64.SID.Model"))
             c64.setSIDModel(vmConfig["c64.SID.Model"].as<std::string>());
-
-        // Setup command line options
-        po::options_description cmdLineOptions = get_options();
-        po::variables_map vmCmdLine;
-        po::store(po::parse_command_line(argc, argv, cmdLineOptions), vmCmdLine);
-        po::notify(vmCmdLine);
-
-        // Parse cmd line options
-        if (vmCmdLine.count("help"))
-        {
-            std::cout << cmdLineOptions << std::endl;
-            return 0;
-        }
-
-        if (vmCmdLine.count("version"))
-        {
-            std::cout << VersionInfo::NAME
-                      << " v" << VersionInfo::VERSION
-                      << " built " << VersionInfo::BUILD_DATE
-                      << " " << VersionInfo::BUILD_TIME << "\n";
-
-            const int compiledVersion = SDL_VERSION;
-            const int linkedVersion = SDL_GetVersion();
-
-            std::cout << "SDL compiled "
-                      << SDL_VERSIONNUM_MAJOR(compiledVersion) << "."
-                      << SDL_VERSIONNUM_MINOR(compiledVersion) << "."
-                      << SDL_VERSIONNUM_MICRO(compiledVersion) << "\n";
-
-            std::cout << "SDL linked "
-                      << SDL_VERSIONNUM_MAJOR(linkedVersion) << "."
-                      << SDL_VERSIONNUM_MINOR(linkedVersion) << "."
-                      << SDL_VERSIONNUM_MICRO(linkedVersion) << "\n";
-
-            std::cout << "Boost "
-                      << BOOST_VERSION / 100000 << "."
-                      << BOOST_VERSION / 100 % 1000 << "."
-                      << BOOST_VERSION % 100 << "\n";
-            return 0;
-        }
-
-        if (vmCmdLine.count("cartridge"))
-        {
-            c64.setCartridgeAttached(true);
-            c64.setCartridgePath(vmCmdLine["cartridge"].as<std::string>());
-        }
-
-        if (vmCmdLine.count("tape"))
-        {
-            c64.setTapeAttached(true);
-            c64.setTapePath(vmCmdLine["tape"].as<std::string>());
-        }
-
-        if (vmCmdLine.count("program"))
-        {
-            c64.setPrgAttached(true);
-            c64.setPrgPath(vmCmdLine["program"].as<std::string>());
-        }
 
         // Restore saved SID configuration if available.
         const auto sidConfigFile = paths.getSIDConfigFile();
