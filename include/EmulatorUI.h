@@ -491,7 +491,8 @@ class EmulatorUI
             enum class Mode
             {
                 OpenExisting,
-                SaveAs
+                SaveAs,
+                SelectDirectory
             };
 
             bool open = false;
@@ -543,6 +544,16 @@ class EmulatorUI
 
         std::map<ROMType, std::string> romPaths_;
         std::map<ROMType, std::string> availableROMPaths_;
+
+        bool romBulkImportRequested_ = false;
+
+        std::vector<ROMCandidate> romBulkCandidates_;
+
+        void startROMDirectoryDialog();
+
+        void prepareROMBulkImport(const std::filesystem::path& directory);
+
+        void drawROMBulkImportConfirmation();
 
         void drawROMManager();
         void refreshROMStatus();

@@ -5,10 +5,13 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include <algorithm>
 #include <atomic>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <SDL3/SDL.h>
+#include <set>
 #include <stdexcept>
 #include "Common/ErrorReporter.h"
 #include "Common/ROMManager.h"
@@ -463,4 +466,82 @@ bool ROMManager::removeROM(ROMType type, const fs::path& userROMDirectory, std::
         << destination << '\n';
 
     return true;
+}
+
+std::vector<ROMCandidate> ROMManager::scanROMDirectory(const fs::path& directory)
+{
+    std::vector<ROMCandidate> candidates;
+
+    std::map<ROMType, fs::path> matches;
+    std::set<ROMType> ambiguous;
+
+    // Normalize ASCII filenames for case-insensitive matching.
+    const auto normalize = [](std::string name)
+    {
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) -> char
+            {
+                if (c >= 'A' && c <= 'Z')
+                    return static_cast<char>(c - 'A' + 'a');
+
+                return static_cast<char>(c);
+            });
+
+        return name;
+    };
+
+    for (const auto& entry : fs::directory_iterator(directory))
+    {
+        std::error_code ec;
+
+        const auto status = entry.symlink_status(ec);
+
+        if (ec || !fs::is_regular_file(status))
+            continue;
+
+        const auto& path = entry.path();
+
+        const std::string filename = normalize(path.filename().string());
+
+        for (const auto& definition : getROMDefinitions())
+        {
+            const fs::path expectedPath(definition.filename);
+
+            const std::string expectedName = normalize(expectedPath.filename().string());
+            const std::string expectedStem = normalize(expectedPath.stem().string());
+
+            // Recognize standardized filenames and common extensions.
+            const bool nameMatches =
+                filename == expectedName ||
+                filename == expectedStem ||
+                filename == expectedStem + ".rom" ||
+                filename == expectedStem + ".bin";
+
+            if (!nameMatches)
+                continue;
+
+            if (!validateROMFile(path, definition.acceptedSizes))
+                continue;
+
+            // Do not guess when multiple candidates match a ROM.
+            if (matches.contains(definition.type))
+                ambiguous.insert(definition.type);
+            else
+                matches.emplace(definition.type, path);
+
+            break;
+        }
+    }
+
+    for (const auto& definition : getROMDefinitions())
+    {
+        if (ambiguous.contains(definition.type))
+            continue;
+
+        const auto it = matches.find(definition.type);
+
+        if (it != matches.end())
+            candidates.push_back({definition.type, it->second});
+    }
+
+    return candidates;
 }

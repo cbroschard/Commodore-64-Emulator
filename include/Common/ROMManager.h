@@ -51,6 +51,12 @@ struct ROMDefinition
     bool required;
 };
 
+struct ROMCandidate
+{
+    ROMType type;
+    std::filesystem::path source;
+};
+
 class ROMManager
 {
     public:
@@ -74,6 +80,8 @@ class ROMManager
 
         static bool canRemoveROM(ROMType type, const std::filesystem::path& userROMDirectory);
         static bool removeROM(ROMType type, const std::filesystem::path& userROMDirectory, std::string& error);
+
+        static std::vector<ROMCandidate> scanROMDirectory(const std::filesystem::path& directory);
 
     private:
         static std::string browseForROM();

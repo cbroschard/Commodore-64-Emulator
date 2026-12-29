@@ -616,6 +616,9 @@ void EmulatorUI::drawFileDialog()
         std::string name = path.filename().string();
         bool isDir = entry.is_directory();
 
+        if (fileDlg.mode == FileDialog::Mode::SelectDirectory && !isDir)
+            continue;
+
         if (!isDir && fileDlg.mode == FileDialog::Mode::OpenExisting)
         {
             if (!isAllowedByExtension(path))
@@ -693,7 +696,21 @@ void EmulatorUI::drawFileDialog()
 
     ImGui::SameLine();
 
-    if (fileDlg.mode == FileDialog::Mode::OpenExisting)
+    if (fileDlg.mode == FileDialog::Mode::SelectDirectory)
+    {
+        if (ImGui::Button("Select Folder"))
+        {
+            try
+            {
+                emitChosenPath(fileDlg.currentDir);
+            }
+            catch (const std::exception& e)
+            {
+                fileDlg.error = e.what();
+            }
+        }
+    }
+    else if (fileDlg.mode == FileDialog::Mode::OpenExisting)
     {
         bool hasSelection = !fileDlg.selectedEntry.empty();
 
@@ -1782,6 +1799,18 @@ bool EmulatorUI::isAllowedByExtension(const std::filesystem::path& path) const
 
 void EmulatorUI::emitChosenPath(const std::filesystem::path& path)
 {
+    if (fileDlg.mode == FileDialog::Mode::SelectDirectory)
+    {
+        prepareROMBulkImport(path);
+
+        fileDlg.open = false;
+        fileDlg.selectedEntry.clear();
+        fileDlg.fileName.clear();
+        fileDlg.error.clear();
+
+        return;
+    }
+
     if (pendingType_ == UiCommand::Type::AttachDisk || pendingType_ == UiCommand::Type::CreateBlankDisk)
     {
         UiCommand cmd;
@@ -3069,6 +3098,15 @@ void EmulatorUI::drawROMManager()
 
         ImGui::Spacing();
 
+        ImGui::BeginDisabled(fileDlg.open || romDirectory_.empty());
+
+        if (ImGui::Button("Import ROM Folder..."))
+            startROMDirectoryDialog();
+
+        ImGui::EndDisabled();
+
+        ImGui::SameLine();
+
         if (ImGui::Button("Refresh"))
             refreshROMStatus();
 
@@ -3079,6 +3117,7 @@ void EmulatorUI::drawROMManager()
     }
 
     drawROMRemovalConfirmation();
+    drawROMBulkImportConfirmation();
 
     ImGui::End();
 }
@@ -3158,4 +3197,124 @@ void EmulatorUI::pushRemoveROM(ROMType type)
     cmd.romDirectory = romDirectory_.string();
 
     out_.push_back(std::move(cmd));
+}
+
+void EmulatorUI::startROMDirectoryDialog()
+{
+    startFileDialog("Select ROM Directory", {}, UiCommand::Type::ImportROM);
+    fileDlg.mode = FileDialog::Mode::SelectDirectory;
+}
+
+void EmulatorUI::prepareROMBulkImport(const std::filesystem::path& directory)
+{
+    refreshROMStatus();
+
+    romBulkCandidates_.clear();
+
+    const auto candidates = ROMManager::scanROMDirectory(directory);
+
+    for (const auto& candidate : candidates)
+    {
+        const auto it = availableROMPaths_.find(candidate.type);
+
+        // Never replace an already available ROM during bulk import.
+        if (it != availableROMPaths_.end() && !it->second.empty())
+            continue;
+
+        romBulkCandidates_.push_back(candidate);
+    }
+
+    romBulkImportRequested_ = true;
+    romManagerOpen_ = true;
+}
+
+void EmulatorUI::drawROMBulkImportConfirmation()
+{
+    if (romBulkImportRequested_)
+    {
+        ImGui::OpenPopup("Import ROM Folder");
+        romBulkImportRequested_ = false;
+    }
+
+    if (ImGui::BeginPopupModal("Import ROM Folder", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::Text("ROM candidates found: %zu", romBulkCandidates_.size());
+
+        ImGui::Spacing();
+
+        ImGui::TextWrapped("Files are matched by recognized filenames "
+            "and accepted ROM sizes.");
+
+        ImGui::TextWrapped("Existing ROMs, unknown files and ambiguous "
+            "matches are skipped.");
+
+        ImGui::Separator();
+
+        if (romBulkCandidates_.empty())
+            ImGui::TextDisabled("No new recognizable ROMs were found.");
+        else
+        {
+            if (ImGui::BeginTable("ROMImportPreview", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg, ImVec2(500.0f, 0.0f)))
+            {
+                ImGui::TableSetupColumn("ROM");
+                ImGui::TableSetupColumn("Source File");
+                ImGui::TableHeadersRow();
+
+                for (const auto& candidate : romBulkCandidates_)
+                {
+                    const auto& definition = ROMManager::getROMDefinition(candidate.type);
+
+                    ImGui::TableNextRow();
+
+                    ImGui::TableSetColumnIndex(0);
+
+                    ImGui::TextUnformatted(definition.name);
+
+                    ImGui::TableSetColumnIndex(1);
+
+                    ImGui::TextUnformatted(candidate.source.filename().string().c_str());
+                }
+
+                ImGui::EndTable();
+            }
+        }
+
+        ImGui::Spacing();
+
+        ImGui::BeginDisabled(romBulkCandidates_.empty());
+
+        if (ImGui::Button("Import All"))
+        {
+            std::lock_guard<std::mutex> lock(outMutex_);
+
+            for (const auto& candidate : romBulkCandidates_)
+            {
+                UiCommand cmd;
+
+                cmd.type = UiCommand::Type::ImportROM;
+                cmd.romType = candidate.type;
+                cmd.path = candidate.source.string();
+                cmd.romDirectory = romDirectory_.string();
+                cmd.replaceROM = false;
+
+                out_.push_back(std::move(cmd));
+            }
+
+            romBulkCandidates_.clear();
+
+            ImGui::CloseCurrentPopup();
+        }
+
+        ImGui::EndDisabled();
+
+        ImGui::SameLine();
+
+        if (ImGui::Button("Cancel"))
+        {
+            romBulkCandidates_.clear();
+            ImGui::CloseCurrentPopup();
+        }
+
+        ImGui::EndPopup();
+    }
 }
