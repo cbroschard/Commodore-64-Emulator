@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iostream>
 #include <SDL3/SDL.h>
+#include <stdexcept>
 #include "Common/ErrorReporter.h"
 #include "Common/ROMManager.h"
 
@@ -43,6 +44,80 @@ namespace
 
         result->completed.store(true, std::memory_order_release);
     }
+}
+
+const std::vector<ROMDefinition>& ROMManager::getROMDefinitions()
+{
+    // Static size lists remain valid throughout the application lifetime.
+    static const std::initializer_list<std::uintmax_t> size1K = {1024};
+    static const std::initializer_list<std::uintmax_t> size4K = {4096};
+    static const std::initializer_list<std::uintmax_t> size8K = {8192};
+    static const std::initializer_list<std::uintmax_t> size16K32K = {16384, 32768};
+
+    static const std::vector<ROMDefinition> definitions =
+    {
+        // Required C64 system ROMs
+        {ROMType::BASIC, "BASIC", "Commodore 64",
+            "c64.BASIC.ROM", "basic", size8K, true},
+
+        {ROMType::KERNAL, "KERNAL", "Commodore 64",
+            "c64.Kernal.ROM", "kernal", size8K, true},
+
+        {ROMType::Character, "Character", "Commodore 64",
+            "c64.CHAR.ROM", "chargen", size4K, true},
+
+        // Commodore 1541
+        {ROMType::D1541Lo, "1541 LO", "Commodore 1541",
+            "1541.LO.ROM", "1541-lo.rom", size8K, false},
+
+        {ROMType::D1541Hi, "1541 HI", "Commodore 1541",
+            "1541.HI.ROM", "1541-hi.rom", size8K, false},
+
+        // Commodore 1571
+        {ROMType::D1571, "1571", "Commodore 1571",
+            "1571.ROM", "1571.rom", size16K32K, false},
+
+        // Commodore 1581
+        {ROMType::D1581, "1581", "Commodore 1581",
+            "1581.ROM", "1581.rom", size16K32K, false},
+
+        // Commodore 2031
+        {ROMType::D2031Lo, "2031 LO", "Commodore 2031",
+            "2031.LO.ROM", "2031-lo.rom", size8K, false},
+
+        {ROMType::D2031Hi, "2031 HI", "Commodore 2031",
+            "2031.HI.ROM", "2031-hi.rom", size8K, false},
+
+        // Commodore 4040
+        {ROMType::D4040FDC, "4040 FDC", "Commodore 4040",
+            "4040.FDC.ROM", "4040-fdc.rom", size1K, false},
+
+        {ROMType::D4040Lo, "4040 LO", "Commodore 4040",
+            "4040.LO.ROM", "4040-lo.rom", size4K, false},
+
+        {ROMType::D4040Hi1, "4040 HI 1", "Commodore 4040",
+            "4040.HI.ROM1", "4040-hi1.rom", size4K, false},
+
+        {ROMType::D4040Hi2, "4040 HI 2", "Commodore 4040",
+            "4040.HI.ROM2", "4040-hi2.rom", size4K, false},
+
+        // MPS-803 Printer
+        {ROMType::MPS803, "MPS-803 Character", "MPS-803 Printer",
+            "MPS803.ROM", "mps803.rom", size4K, false}
+    };
+
+    return definitions;
+}
+
+const ROMDefinition& ROMManager::getROMDefinition(ROMType type)
+{
+    for (const auto& definition : getROMDefinitions())
+    {
+        if (definition.type == type)
+            return definition;
+    }
+
+    throw std::invalid_argument("Unknown ROM type.");
 }
 
 bool ROMManager::validateROMFile(const fs::path& path, std::initializer_list<std::uintmax_t> acceptedSizes)
@@ -197,4 +272,16 @@ bool ROMManager::ensureROM(std::string& romPath, const fs::path& userROMDirector
 
         return true;
     }
+}
+
+std::string ROMManager::findROM(ROMType type, const std::string& configuredPath, const fs::path& userROMDirectory)
+{
+    const auto& definition = getROMDefinition(type);
+    return findROM(configuredPath, userROMDirectory, definition.filename, definition.acceptedSizes);
+}
+
+bool ROMManager::ensureROM(ROMType type, std::string& romPath,  const fs::path& userROMDirectory)
+{
+    const auto& definition = getROMDefinition(type);
+    return ensureROM(romPath, userROMDirectory, definition.name, definition.filename, definition.acceptedSizes);
 }

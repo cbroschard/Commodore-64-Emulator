@@ -164,9 +164,21 @@ int main(int argc, char* argv[])
         // Locate required C64 system ROMs.
         const auto& userROMDirectory = paths.getUserROMDirectory();
 
-        std::string basicROM = ROMManager::findROM(resolveROM("c64.BASIC.ROM"), userROMDirectory, "basic", {8192});
-        std::string kernalROM = ROMManager::findROM(resolveROM("c64.Kernal.ROM"), userROMDirectory, "kernal", {8192});
-        std::string charROM = ROMManager::findROM(resolveROM("c64.CHAR.ROM"), userROMDirectory, "chargen", {4096});
+        const auto findConfiguredROM = [&](ROMType type)
+        {
+            const auto& definition = ROMManager::getROMDefinition(type);
+
+            std::string configuredPath;
+
+            if (vmConfig.count(definition.configKey))
+                configuredPath = resolveROM(definition.configKey);
+
+            return ROMManager::findROM(type, configuredPath, userROMDirectory);
+        };
+
+        std::string basicROM = findConfiguredROM(ROMType::BASIC);
+        std::string kernalROM = findConfiguredROM(ROMType::KERNAL);
+        std::string charROM = findConfiguredROM(ROMType::Character);
 
         // Launch setup if required ROMs are missing.
         if (basicROM.empty() || kernalROM.empty() || charROM.empty())
@@ -191,9 +203,9 @@ int main(int argc, char* argv[])
                 return 1;
             }
 
-            if (!ROMManager::ensureROM(basicROM, userROMDirectory, "BASIC", "basic", {8192}) || !ROMManager::ensureROM(kernalROM,
-                    userROMDirectory, "KERNAL", "kernal", {8192}) || !ROMManager::ensureROM(charROM, userROMDirectory, "Character",
-                    "chargen", {4096}))
+            if (!ROMManager::ensureROM(ROMType::BASIC, basicROM, userROMDirectory) || !ROMManager::ensureROM(
+                    ROMType::KERNAL, kernalROM, userROMDirectory) || !ROMManager::ensureROM(
+                    ROMType::Character, charROM, userROMDirectory))
             {
                 std::cout << "[ROM Setup] Setup cancelled or failed.\n";
                 return 1;
@@ -225,43 +237,28 @@ int main(int argc, char* argv[])
         c64.setKernalROM(kernalROM);
         c64.setCHAR_ROM(charROM);
 
-        // 1541 ROMs
-        if (vmConfig.count("1541.LO.ROM") && vmConfig.count("1541.HI.ROM"))
-        {
-            c64.set1541LoROM(resolveROM("1541.LO.ROM"));
-            c64.set1541HiROM(resolveROM("1541.HI.ROM"));
-        }
+        // Commodore 1541 ROMs
+        c64.set1541LoROM(findConfiguredROM(ROMType::D1541Lo));
+        c64.set1541HiROM(findConfiguredROM(ROMType::D1541Hi));
 
-        // 1571 ROM
-        if (vmConfig.count("1571.ROM"))
-            c64.set1571ROM(resolveROM("1571.ROM"));
+        // Commodore 1571 ROM
+        c64.set1571ROM(findConfiguredROM(ROMType::D1571));
 
-        // 1581 ROM
-        if (vmConfig.count("1581.ROM"))
-            c64.set1581ROM(resolveROM("1581.ROM"));
+        // Commodore 1581 ROM
+        c64.set1581ROM(findConfiguredROM(ROMType::D1581));
 
-        // 2031 ROMs
-        if (vmConfig.count("2031.LO.ROM") && vmConfig.count("2031.HI.ROM"))
-        {
-            c64.set2031LoROM(resolveROM("2031.LO.ROM"));
-            c64.set2031HiROM(resolveROM("2031.HI.ROM"));
-        }
+        // Commodore 2031 ROMs
+        c64.set2031LoROM(findConfiguredROM(ROMType::D2031Lo));
+        c64.set2031HiROM(findConfiguredROM(ROMType::D2031Hi));
 
-        // 4040 ROMs
-        if (vmConfig.count("4040.FDC.ROM") &&
-            vmConfig.count("4040.LO.ROM") &&
-            vmConfig.count("4040.HI.ROM1") &&
-            vmConfig.count("4040.HI.ROM2"))
-        {
-            c64.set4040FDCROM(resolveROM("4040.FDC.ROM"));
-            c64.set4040LoROM(resolveROM("4040.LO.ROM"));
-            c64.set4040HiROM1(resolveROM("4040.HI.ROM1"));
-            c64.set4040HiROM2(resolveROM("4040.HI.ROM2"));
-        }
+        // Commodore 4040 ROMs
+        c64.set4040FDCROM(findConfiguredROM(ROMType::D4040FDC));
+        c64.set4040LoROM(findConfiguredROM(ROMType::D4040Lo));
+        c64.set4040HiROM1(findConfiguredROM(ROMType::D4040Hi1));
+        c64.set4040HiROM2(findConfiguredROM(ROMType::D4040Hi2));
 
         // MPS-803 printer ROM
-        if (vmConfig.count("MPS803.ROM"))
-            c64.setMPS803ROM(resolveROM("MPS803.ROM"));
+        c64.setMPS803ROM(findConfiguredROM(ROMType::MPS803));
 
         if (vmConfig.count("c64.Joy1"))
         {

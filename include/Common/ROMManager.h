@@ -12,12 +12,55 @@
 #include <filesystem>
 #include <initializer_list>
 #include <string>
+#include <vector>
+
+enum class ROMType
+{
+    BASIC,
+    KERNAL,
+    Character,
+
+    D1541Lo,
+    D1541Hi,
+
+    D1571,
+    D1581,
+
+    D2031Lo,
+    D2031Hi,
+
+    D4040FDC,
+    D4040Lo,
+    D4040Hi1,
+    D4040Hi2,
+
+    MPS803
+};
+
+struct ROMDefinition
+{
+    ROMType type;
+
+    const char* name;
+    const char* category;
+    const char* configKey;
+    const char* filename;
+
+    std::initializer_list<std::uintmax_t> acceptedSizes;
+
+    bool required;
+};
 
 class ROMManager
 {
     public:
         ROMManager() = delete;
 
+        static const std::vector<ROMDefinition>& getROMDefinitions();
+        static const ROMDefinition& getROMDefinition(ROMType type);
+
+        static std::string findROM(ROMType type, const std::string& configuredPath, const std::filesystem::path& userROMDirectory);
+        static bool ensureROM(ROMType type, std::string& romPath, const std::filesystem::path& userROMDirectory);
         static bool validateROMFile(const std::filesystem::path& path, std::initializer_list<std::uintmax_t> acceptedSizes);
 
         static std::string findROM(const std::string& configuredPath, const std::filesystem::path& userROMDirectory,
