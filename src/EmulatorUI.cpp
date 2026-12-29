@@ -1608,8 +1608,19 @@ void EmulatorUI::installMenu(const MediaViewState& v)
 
             ImGui::Separator();
 
-            if (ImGui::MenuItem("Warm Reset", "Ctrl+W"))       push(UiCommand::Type::WarmReset);
-            if (ImGui::MenuItem("Cold Reset", "Ctrl+Shift+R")) push(UiCommand::Type::ColdReset);
+            if (ImGui::MenuItem("ROM Manager..."))
+            {
+                romManagerOpen_ = true;
+                romStatusDirty_ = true;
+            }
+
+            ImGui::Separator();
+
+            if (ImGui::MenuItem("Warm Reset", "Ctrl+W"))
+                push(UiCommand::Type::WarmReset);
+
+            if (ImGui::MenuItem("Cold Reset", "Ctrl+Shift+R"))
+                push(UiCommand::Type::ColdReset);
 
             ImGui::Separator();
 
@@ -1715,6 +1726,8 @@ void EmulatorUI::installMenu(const MediaViewState& v)
     }
 
     helpCenter.draw();
+
+    drawROMManager();
 
     if (keyboardShortcutsRequested)
     {
@@ -2865,4 +2878,158 @@ const char* EmulatorUI::mediaOperationName(MediaOperation operation)
     }
 
     return "processed";
+}
+
+void EmulatorUI::setROMDirectory(const std::filesystem::path& path)
+{
+    romDirectory_ = path;
+    romStatusDirty_ = true;
+}
+
+void EmulatorUI::setROMPath(ROMType type, const std::string& path)
+{
+    romPaths_[type] = path;
+    romStatusDirty_ = true;
+}
+
+void EmulatorUI::refreshROMStatus()
+{
+    availableROMPaths_.clear();
+
+    for (const auto& definition : ROMManager::getROMDefinitions())
+    {
+        std::string configuredPath;
+
+        const auto it = romPaths_.find(definition.type);
+
+        if (it != romPaths_.end())
+            configuredPath = it->second;
+
+        availableROMPaths_[definition.type] = ROMManager::findROM(definition.type, configuredPath, romDirectory_);
+    }
+
+    romStatusDirty_ = false;
+}
+
+void EmulatorUI::drawROMManager()
+{
+    if (!romManagerOpen_)
+        return;
+
+    if (romStatusDirty_)
+        refreshROMStatus();
+
+    ImGui::SetNextWindowSize(ImVec2(750.0f, 550.0f), ImGuiCond_FirstUseEver);
+
+    if (ImGui::Begin("ROM Manager", &romManagerOpen_))
+    {
+        const auto& definitions = ROMManager::getROMDefinitions();
+
+        size_t installed = 0;
+
+        for (const auto& entry : availableROMPaths_)
+        {
+            if (!entry.second.empty())
+                ++installed;
+        }
+
+        ImGui::TextUnformatted("System and peripheral firmware");
+
+        ImGui::Spacing();
+
+        ImGui::Text("Available ROMs: %zu / %zu", installed, definitions.size());
+
+        ImGui::ProgressBar(definitions.empty() ? 0.0f : static_cast<float>(installed) / static_cast<float>(definitions.size()),
+            ImVec2(-1.0f, 0.0f));
+
+        ImGui::Spacing();
+
+        ImGui::TextWrapped(
+            "System ROMs are required to boot. "
+            "Peripheral ROMs are optional.");
+
+        ImGui::Separator();
+
+        const ImGuiTableFlags tableFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable |
+            ImGuiTableFlags_ScrollY;
+
+        if (ImGui::BeginTable("ROMTable", 4, tableFlags, ImVec2(0.0f, 300.0f)))
+        {
+            ImGui::TableSetupColumn("Device");
+            ImGui::TableSetupColumn("ROM");
+            ImGui::TableSetupColumn("Size");
+            ImGui::TableSetupColumn("Status");
+
+            ImGui::TableSetupScrollFreeze(0, 1);
+            ImGui::TableHeadersRow();
+
+            for (const auto& definition : definitions)
+            {
+                ImGui::PushID(static_cast<int>(definition.type));
+
+                const auto it = availableROMPaths_.find(definition.type);
+                const bool available = it != availableROMPaths_.end() && !it->second.empty();
+
+                std::string sizeText;
+
+                for (const auto size : definition.acceptedSizes)
+                {
+                    if (!sizeText.empty())
+                        sizeText += " / ";
+
+                    sizeText += std::to_string(size / 1024);
+                    sizeText += " KB";
+                }
+
+                ImGui::TableNextRow();
+
+                ImGui::TableSetColumnIndex(0);
+                ImGui::TextUnformatted(definition.category);
+
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted(definition.name);
+
+                ImGui::TableSetColumnIndex(2);
+                ImGui::TextUnformatted(sizeText.c_str());
+
+                ImGui::TableSetColumnIndex(3);
+
+                if (available)
+                {
+                    ImGui::TextColored(ImVec4(0.25f, 0.85f, 0.35f, 1.0f), "Available");
+
+                    if (ImGui::IsItemHovered())
+                    {
+                        ImGui::BeginTooltip();
+                        ImGui::TextUnformatted(it->second.c_str());
+                        ImGui::EndTooltip();
+                    }
+                }
+                else
+                    ImGui::TextColored(ImVec4(0.95f, 0.35f, 0.35f, 1.0f), "Missing");
+
+                ImGui::PopID();
+            }
+
+            ImGui::EndTable();
+        }
+
+        ImGui::Spacing();
+
+        ImGui::TextUnformatted("User ROM directory:");
+
+        ImGui::TextWrapped("%s", romDirectory_.string().c_str());
+
+        ImGui::Spacing();
+
+        if (ImGui::Button("Refresh"))
+            refreshROMStatus();
+
+        ImGui::SameLine();
+
+        if (ImGui::Button("Close"))
+            romManagerOpen_ = false;
+    }
+
+    ImGui::End();
 }

@@ -20,6 +20,7 @@
 #include "MachineRomConfig.h"
 #include "MachineRunTimeState.h"
 #include "Common/MediaError.h"
+#include "Common/ROMManager.h"
 
 // Forward declarations
 class DebugManager;
@@ -163,6 +164,8 @@ class Computer : public ICartridgeHost
         bool isTurbo232VirtualModemOnline() const;
 
         void setLogDirectory(const std::filesystem::path& path);
+        void setROMDirectory(const std::filesystem::path& path);
+        void setROMManagerPath(ROMType type, const std::string& path);
 
         // ML Monitor
         void enterMonitor();

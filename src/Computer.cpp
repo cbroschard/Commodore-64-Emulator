@@ -574,6 +574,18 @@ void Computer::setLogDirectory(const std::filesystem::path& path)
         components_.ui->setLogDirectory(path);
 }
 
+void Computer::setROMDirectory(const std::filesystem::path& path)
+{
+    if (components_.ui)
+        components_.ui->setROMDirectory(path);
+}
+
+void Computer::setROMManagerPath(ROMType type, const std::string& path)
+{
+    if (components_.ui)
+        components_.ui->setROMPath(type, path);
+}
+
 void Computer::enterMonitor()
 {
     if (components_.debug) components_.debug->openMonitor();

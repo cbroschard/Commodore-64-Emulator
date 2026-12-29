@@ -228,6 +228,35 @@ int main(int argc, char* argv[])
         Computer c64(paths.getImGuiConfigFile().string());
         c64.setLogDirectory(paths.getLogDirectory());
 
+        c64.setROMDirectory(userROMDirectory);
+
+        // Provide the ROM Manager with the resolved ROM paths.
+        for (const auto& definition : ROMManager::getROMDefinitions())
+        {
+            std::string romPath;
+
+            switch (definition.type)
+            {
+                case ROMType::BASIC:
+                    romPath = basicROM;
+                    break;
+
+                case ROMType::KERNAL:
+                    romPath = kernalROM;
+                    break;
+
+                case ROMType::Character:
+                    romPath = charROM;
+                    break;
+
+                default:
+                    romPath = findConfiguredROM(definition.type);
+                    break;
+            }
+
+            c64.setROMManagerPath(definition.type, romPath);
+        }
+
         // Update the video mode
         c64.setVideoMode(vmConfig["c64.Video.MODE"].as<std::string>());
 

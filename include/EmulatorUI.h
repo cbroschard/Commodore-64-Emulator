@@ -15,6 +15,7 @@
 #include <deque>
 #include <filesystem>
 #include <initializer_list>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <SDL3/SDL.h>
@@ -27,6 +28,7 @@
 #include "Common/MediaError.h"
 #include "Printer/PrinterOutput.h"
 #include "Common/REUModel.h"
+#include "Common/ROMManager.h"
 #include "UiCommand.h"
 #include "Version.h"
 
@@ -451,6 +453,8 @@ class EmulatorUI
         void releasePrinterPreviewTexture();
 
         void setLogDirectory(const std::filesystem::path& path);
+        void setROMDirectory(const std::filesystem::path& path);
+        void setROMPath(ROMType type, const std::string& path);
 
     private:
         bool fileDialogOpen_;
@@ -523,6 +527,18 @@ class EmulatorUI
         std::shared_ptr<const std::vector<PrinterOutput::Page>> printerTextureSnapshot;
 
         std::filesystem::path logDirectory_;
+
+        // ROM Manager
+        bool romManagerOpen_ = false;
+        bool romStatusDirty_ = true;
+
+        std::filesystem::path romDirectory_;
+
+        std::map<ROMType, std::string> romPaths_;
+        std::map<ROMType, std::string> availableROMPaths_;
+
+        void drawROMManager();
+        void refreshROMStatus();
 
         void openLogDirectory();
 
