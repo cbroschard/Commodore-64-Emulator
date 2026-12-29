@@ -582,6 +582,66 @@ void Computer::setROMDirectory(const std::filesystem::path& path)
 
 void Computer::setROMManagerPath(ROMType type, const std::string& path)
 {
+    switch (type)
+    {
+        case ROMType::BASIC:
+            setBASIC_ROM(path);
+            break;
+
+        case ROMType::KERNAL:
+            setKernalROM(path);
+            break;
+
+        case ROMType::Character:
+            setCHAR_ROM(path);
+            break;
+
+        case ROMType::D1541Lo:
+            set1541LoROM(path);
+            break;
+
+        case ROMType::D1541Hi:
+            set1541HiROM(path);
+            break;
+
+        case ROMType::D1571:
+            set1571ROM(path);
+            break;
+
+        case ROMType::D1581:
+            set1581ROM(path);
+            break;
+
+        case ROMType::D2031Lo:
+            set2031LoROM(path);
+            break;
+
+        case ROMType::D2031Hi:
+            set2031HiROM(path);
+            break;
+
+        case ROMType::D4040FDC:
+            set4040FDCROM(path);
+            break;
+
+        case ROMType::D4040Lo:
+            set4040LoROM(path);
+            break;
+
+        case ROMType::D4040Hi1:
+            set4040HiROM1(path);
+            break;
+
+        case ROMType::D4040Hi2:
+            set4040HiROM2(path);
+            break;
+
+        case ROMType::MPS803:
+            setMPS803ROM(path);
+            break;
+    }
+
+    // Synchronize the graphical ROM Manager.
     if (components_.ui)
         components_.ui->setROMPath(type, path);
 }

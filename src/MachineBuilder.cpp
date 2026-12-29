@@ -548,6 +548,10 @@ void MachineBuilder::assemble(Computer* host, MachineComponents& components, Mac
                                                                      }
 
                                                                      return view;
+                                                                     },
+                                                                     [host](ROMType type, const std::string& path)
+                                                                     {
+                                                                         host->setROMManagerPath(type, path);
                                                                      });
 
     components.stateMgr = std::make_unique<StateManager>(components, runtime);

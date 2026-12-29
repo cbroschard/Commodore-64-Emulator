@@ -260,35 +260,6 @@ int main(int argc, char* argv[])
         // Update the video mode
         c64.setVideoMode(vmConfig["c64.Video.MODE"].as<std::string>());
 
-        // Update the C64 object with the locations for
-        // memory initialization.
-        c64.setBASIC_ROM(basicROM);
-        c64.setKernalROM(kernalROM);
-        c64.setCHAR_ROM(charROM);
-
-        // Commodore 1541 ROMs
-        c64.set1541LoROM(findConfiguredROM(ROMType::D1541Lo));
-        c64.set1541HiROM(findConfiguredROM(ROMType::D1541Hi));
-
-        // Commodore 1571 ROM
-        c64.set1571ROM(findConfiguredROM(ROMType::D1571));
-
-        // Commodore 1581 ROM
-        c64.set1581ROM(findConfiguredROM(ROMType::D1581));
-
-        // Commodore 2031 ROMs
-        c64.set2031LoROM(findConfiguredROM(ROMType::D2031Lo));
-        c64.set2031HiROM(findConfiguredROM(ROMType::D2031Hi));
-
-        // Commodore 4040 ROMs
-        c64.set4040FDCROM(findConfiguredROM(ROMType::D4040FDC));
-        c64.set4040LoROM(findConfiguredROM(ROMType::D4040Lo));
-        c64.set4040HiROM1(findConfiguredROM(ROMType::D4040Hi1));
-        c64.set4040HiROM2(findConfiguredROM(ROMType::D4040Hi2));
-
-        // MPS-803 printer ROM
-        c64.setMPS803ROM(findConfiguredROM(ROMType::MPS803));
-
         if (vmConfig.count("c64.Joy1"))
         {
             auto cfg = parseJoystickConfig(vmConfig["c64.Joy1"].as<std::string>());

@@ -38,6 +38,7 @@ class UIBridge
         using SetSIDAddressFn   = std::function<bool(uint8_t, uint16_t)>;
         using AddSIDFn          = std::function<bool(uint8_t, uint16_t, bool)>;
         using RemoveSIDFn       = std::function<bool(uint8_t)>;
+        using SetROMPathFn      = std::function<void(ROMType, const std::string&)>;
 
         UIBridge(EmulatorUI& ui,
          ExpansionManager& expansionManager,
@@ -63,7 +64,8 @@ class UIBridge
          SetSIDAddressFn setSIDAddress,
          AddSIDFn addSID,
          RemoveSIDFn removeSID,
-         DebuggerStateFn getDebuggerState);
+         DebuggerStateFn getDebuggerState,
+         SetROMPathFn setROMPath);
 
         virtual ~UIBridge();
 
@@ -106,6 +108,7 @@ class UIBridge
         AddSIDFn addSID_;
         RemoveSIDFn removeSID_;
         DebuggerStateFn getDebuggerState_;
+        SetROMPathFn setROMPath_;
 
         bool manualPaused_;
         bool dialogPaused_;

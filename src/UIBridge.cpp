@@ -42,7 +42,8 @@ UIBridge::UIBridge(EmulatorUI& ui,
                    UIBridge::SetSIDAddressFn setSIDAddress,
                    UIBridge::AddSIDFn addSID,
                    UIBridge::RemoveSIDFn removeSID,
-                   UIBridge::DebuggerStateFn getDebuggerState)
+                   UIBridge::DebuggerStateFn getDebuggerState,
+                   UIBridge::SetROMPathFn setROMPath)
     : ui_(ui),
       expansionManager_(expansionManager),
       media_(media),
@@ -67,6 +68,7 @@ UIBridge::UIBridge(EmulatorUI& ui,
       addSID_(std::move(addSID)),
       removeSID_(std::move(removeSID)),
       getDebuggerState_(std::move(getDebuggerState)),
+      setROMPath_(std::move(setROMPath)),
       manualPaused_(false),
       dialogPaused_(false),
       isMonitorOpen_(std::move(isMonitorOpen))
@@ -273,9 +275,9 @@ void UIBridge::processCommands()
             {
                 try
                 {
-                    if (!media_)
+                    if (!media_ || !setROMPath_)
                     {
-                        ui_.showMediaLoadError({MediaType::System, "", "Media manager unavailable.", MediaOperation::Configure});
+                        ui_.showMediaLoadError({MediaType::System, "", "ROM configuration is unavailable.", MediaOperation::Configure});
                         break;
                     }
 
@@ -287,64 +289,12 @@ void UIBridge::processCommands()
                         break;
                     }
 
-                    // Clear firmware paths for future attachments.
-                    switch (cmd.romType)
-                    {
-                        case ROMType::D1541Lo:
-                            media_->setD1541LoROM("");
-                            break;
-
-                        case ROMType::D1541Hi:
-                            media_->setD1541HiROM("");
-                            break;
-
-                        case ROMType::D1571:
-                            media_->setD1571ROM("");
-                            break;
-
-                        case ROMType::D1581:
-                            media_->setD1581ROM("");
-                            break;
-
-                        case ROMType::D2031Lo:
-                            media_->setD2031LoROM("");
-                            break;
-
-                        case ROMType::D2031Hi:
-                            media_->setD2031HiROM("");
-                            break;
-
-                        case ROMType::D4040FDC:
-                            media_->setD4040FDCROM("");
-                            break;
-
-                        case ROMType::D4040Lo:
-                            media_->setD4040LoROM("");
-                            break;
-
-                        case ROMType::D4040Hi1:
-                            media_->setD4040HiROM1("");
-                            break;
-
-                        case ROMType::D4040Hi2:
-                            media_->setD4040HiROM2("");
-                            break;
-
-                        case ROMType::MPS803:
-                            media_->setMPS803ROM("");
-                            break;
-
-                        default:
-                            break;
-                    }
-
-                    // Refresh the ROM Manager status.
-                    ui_.setROMPath(cmd.romType, "");
+                    // Synchronize all firmware path references.
+                    setROMPath_(cmd.romType, "");
                 }
                 catch (const std::exception& e)
                 {
-                    ui_.showMediaLoadError({MediaType::System, "", e.what(), MediaOperation::Configure});
-                }
+                    ui_.showMediaLoadError({MediaType::System, "", e.what(), MediaOperation::Configure});                }
 
                 break;
             }
@@ -353,9 +303,9 @@ void UIBridge::processCommands()
             {
                 try
                 {
-                    if (!media_)
+                    if (!media_ || !setROMPath_)
                     {
-                        ui_.showMediaLoadError({MediaType::System, cmd.path, "Media manager unavailable.", MediaOperation::Configure});
+                        ui_.showMediaLoadError({MediaType::System, cmd.path, "ROM configuration is unavailable.", MediaOperation::Configure});
                         break;
                     }
 
@@ -368,64 +318,14 @@ void UIBridge::processCommands()
                         break;
                     }
 
-                    // Update firmware paths for future peripheral attachments.
-                    switch (cmd.romType)
-                    {
-                        case ROMType::D1541Lo:
-                            media_->setD1541LoROM(installedPath);
-                            break;
-
-                        case ROMType::D1541Hi:
-                            media_->setD1541HiROM(installedPath);
-                            break;
-
-                        case ROMType::D1571:
-                            media_->setD1571ROM(installedPath);
-                            break;
-
-                        case ROMType::D1581:
-                            media_->setD1581ROM(installedPath);
-                            break;
-
-                        case ROMType::D2031Lo:
-                            media_->setD2031LoROM(installedPath);
-                            break;
-
-                        case ROMType::D2031Hi:
-                            media_->setD2031HiROM(installedPath);
-                            break;
-
-                        case ROMType::D4040FDC:
-                            media_->setD4040FDCROM(installedPath);
-                            break;
-
-                        case ROMType::D4040Lo:
-                            media_->setD4040LoROM(installedPath);
-                            break;
-
-                        case ROMType::D4040Hi1:
-                            media_->setD4040HiROM1(installedPath);
-                            break;
-
-                        case ROMType::D4040Hi2:
-                            media_->setD4040HiROM2(installedPath);
-                            break;
-
-                        case ROMType::MPS803:
-                            media_->setMPS803ROM(installedPath);
-                            break;
-
-                        default:
-                            break;
-                    }
-
-                    // Update the graphical ROM Manager.
-                    ui_.setROMPath(cmd.romType, installedPath);
+                    // Synchronize all firmware path references.
+                    setROMPath_(cmd.romType, installedPath);
                 }
                 catch (const std::exception& e)
                 {
                     ui_.showMediaLoadError({MediaType::System, cmd.path, e.what(), MediaOperation::Configure});
                 }
+
                 break;
             }
 
