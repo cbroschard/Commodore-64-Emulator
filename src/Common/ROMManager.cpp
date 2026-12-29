@@ -117,20 +117,90 @@ const std::vector<KnownROM>& ROMManager::getKnownROMs()
 {
     static const std::vector<KnownROM> knownROMs =
     {
+        // Commodore 64 BASIC
         {
             ROMType::BASIC,
             "Commodore BASIC V2 (901226-01)",
             "89878cea0a268734696de11c4bae593eaaa506465d2029d619c0e0cbccdfa62d"
         },
+
+        // Commodore 64 KERNAL
         {
             ROMType::KERNAL,
             "Commodore KERNAL Revision 3 (901227-03)",
             "83c60d47047d7beab8e5b7bf6f67f80daa088b7a6a27de0d7e016f6484042721"
         },
+
+        // Commodore 64 Character ROM
         {
             ROMType::Character,
             "Commodore Character ROM (901225-01)",
             "fd0d53b8480e86163ac98998976c72cc58d5dd8eb824ed7b829774e74213b420"
+        },
+
+        // Commodore 1541
+        {
+            ROMType::D1541Lo,
+            "Commodore 1541 LO (325302-01)",
+            "6fa7b07aff92da66b0a28a52bb3c82ffe310ab0fad2cc473b40137a8d299c7e5"
+        },
+        {
+            ROMType::D1541Hi,
+            "Commodore 1541 HI (901229-01)",
+            "1b216f85c6fdd91b91bfd256affd9661d79fa411441a57d728d113ecf5b5451b"
+        },
+
+        // Commodore 1571
+        {
+            ROMType::D1571,
+            "Commodore 1571 (310654-03)",
+            "efdff580d42d707abff236a5d6d1187d0fa6860970e9cd674b82806991ed03b1"
+        },
+        {
+            ROMType::D1571,
+            "Commodore 1571 (310654-05)",
+            "1fd73459b54a72a737609a879c283645acc37835de2c121633153db9fac81d45"
+        },
+
+        // Commodore 1581
+        {
+            ROMType::D1581,
+            "Commodore 1581 (318045-02)",
+            "8f689277f36be357f5f105e6e606c35c42e73c581cdeec14b58f31850dfbcfcb"
+        },
+
+        // Commodore 2031
+        {
+            ROMType::D2031Lo,
+            "Commodore 2031 DOS 2.6 LO (901484-03)",
+            "9aab3643b030afae240f91d05a35ef43f8b98c560b637a1450846a71d4970748"
+        },
+        {
+            ROMType::D2031Hi,
+            "Commodore 2031 DOS 2.6 HI (901484-05)",
+            "e13cf06c6fe7cd45622a52da7fd36123787f64b2e00d311a38d19c9fc3a53f93"
+        },
+
+        // Commodore 4040
+        {
+            ROMType::D4040FDC,
+            "Commodore 4040 DOS 2 FDC (901466-04)",
+            "9403129c2f33652b9e444e15d95f20efa762eb9871c93f208d584c7484eaaccf"
+        },
+        {
+            ROMType::D4040Lo,
+            "Commodore 4040 DOS 2 Rev 2 LO (901468-14)",
+            "dc895641ad7ee9747eeda7f7617ef99e12e3793f3903345ec9da713c54a82648"
+        },
+        {
+            ROMType::D4040Hi1,
+            "Commodore 4040 DOS 2 Rev 2 HI 1 (901468-15)",
+            "87f89f9fc41c3d073281ceb8f4002f70a7d17e1e7dac93e35d28be3adf8ad04a"
+        },
+        {
+            ROMType::D4040Hi2,
+            "Commodore 4040 DOS 2 Rev 2 HI 2 (901468-16)",
+            "acabbfc1b0d596e84cd0de9418864ac59e2e1e53393e6a31ae783fcbf80fd7a3"
         }
     };
 
