@@ -18,8 +18,9 @@
 #include "EmulatorUI.h"
 #include "Floppy/DiskFactory.h"
 #include "Common/MediaError.h"
-#include "Common/REUModel.h"
 #include "Printer/PrinterOutput.h"
+#include "Common/REUModel.h"
+#include "Common/ROMManager.h"
 #include "StateReader.h"
 #include "StateWriter.h"
 
@@ -237,6 +238,10 @@ class MediaManager
 
         UiCommand::DriveType toUiDriveType(DriveModel model) const;
         DiskFormat diskFormatForDriveModel(DriveModel model);
+
+        void checkRequiredROM(ROMType type, const std::string& path, std::string& missing) const;
+        MediaLoadResult validateDriveROMs(DriveModel model) const;
+        MediaLoadResult validatePrinterROMs() const;
 };
 
 #endif // MEDIAMANAGER_H

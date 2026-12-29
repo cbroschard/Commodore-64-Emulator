@@ -400,7 +400,12 @@ void UIBridge::processCommands()
                 MediaLoadResult result = media_->attachDiskImage(cmd.deviceNum, model, cmd.path, cmd.mechanism);
 
                 if (!result.success)
+                {
+                    if (result.missingROM)
+                        ui_.openROMManager();
+
                     ui_.showMediaLoadError({MediaType::Disk, cmd.path, result.error});
+                }
 
                 break;
             }
@@ -658,7 +663,13 @@ void UIBridge::processCommands()
 
                 if (!result.success)
                 {
-                    std::cerr << "[UIBridge] Disk creation failed: " << result.error << '\n';
+                    std::cerr
+                        << "[UIBridge] Disk creation failed: "
+                        << result.error << '\n';
+
+                    if (result.missingROM)
+                        ui_.openROMManager();
+
                     ui_.showMediaLoadError({MediaType::Disk, cmd.path, result.error, MediaOperation::Create});
                 }
 
@@ -707,13 +718,10 @@ void UIBridge::processCommands()
 
                     if (!result.success)
                     {
-                        ui_.showMediaLoadError(
-                        {
-                            MediaType::Printer,
-                            media_->getMPS803ROM(),
-                            result.error,
-                            MediaOperation::Attach
-                        });
+                        if (result.missingROM)
+                            ui_.openROMManager();
+
+                        ui_.showMediaLoadError({MediaType::Printer, media_->getMPS803ROM(), result.error, MediaOperation::Attach});
                     }
                 }
                 break;

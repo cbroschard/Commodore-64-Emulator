@@ -455,6 +455,7 @@ class EmulatorUI
         void setLogDirectory(const std::filesystem::path& path);
         void setROMDirectory(const std::filesystem::path& path);
         void setROMPath(ROMType type, const std::string& path);
+        void openROMManager();
 
     private:
         bool fileDialogOpen_;

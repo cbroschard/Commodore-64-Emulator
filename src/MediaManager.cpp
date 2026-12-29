@@ -501,6 +501,15 @@ MediaLoadResult MediaManager::attachDiskImage(int deviceNum, DriveModel model, c
             }
         }
 
+        // Validate firmware when creating a new drive.
+        if (!components_.drives[deviceNum])
+        {
+            const auto romResult = validateDriveROMs(model);
+
+            if (!romResult.success)
+                return romResult;
+        }
+
         // Create and attach the drive if necessary.
         if (!ensureDriveExists(deviceNum, model))
             return MediaLoadResult::fail("Unable to create or attach the selected disk drive.");
@@ -808,12 +817,10 @@ MediaLoadResult MediaManager::attachMPS803(int deviceNum)
             "Detach the existing printer first.");
     }
 
-    if (MPS803ROM_.empty())
-    {
-        return MediaLoadResult::fail(
-            "The MPS-803 ROM path has not been "
-            "configured in commodore.cfg.");
-    }
+    const auto romResult = validatePrinterROMs();
+
+    if (!romResult.success)
+        return romResult;
 
     if (components_.iecBus->getDevice(deviceNum))
     {
@@ -822,36 +829,6 @@ MediaLoadResult MediaManager::attachMPS803(int deviceNum)
             std::to_string(deviceNum) +
             " is already registered.");
     }
-
-    // Validate the configured ROM file.
-    std::ifstream romFile(MPS803ROM_, std::ios::binary | std::ios::ate);
-
-    if (!romFile.is_open())
-    {
-        return MediaLoadResult::fail(
-            "Unable to open the MPS-803 ROM file. "
-            "Verify the configured ROM path.");
-    }
-
-    const auto romSize = romFile.tellg();
-
-    if (romSize < 0)
-    {
-        return MediaLoadResult::fail(
-            "Unable to determine the MPS-803 ROM size.");
-    }
-
-    if (romSize != 4096)
-    {
-        return MediaLoadResult::fail(
-            "Invalid MPS-803 ROM size. "
-            "Expected 4096 bytes, but found " +
-            std::to_string(
-                static_cast<long long>(romSize)) +
-            " bytes.");
-    }
-
-    romFile.close();
 
     // Create the printer.
     auto printer = std::make_unique<MPS803>(deviceNum);
@@ -1123,6 +1100,15 @@ MediaLoadResult MediaManager::createBlankDisk(int deviceNum, DriveModel model, c
         {
             if (components_.drives[deviceNum]->getDriveModel() != model)
                 return MediaLoadResult::fail("The device already has a different drive model.");
+        }
+
+        // Validate firmware before creating a new drive.
+        if (!components_.drives[deviceNum])
+        {
+            const auto romResult = validateDriveROMs(model);
+
+            if (!romResult.success)
+                return romResult;
         }
 
         if (!ensureDriveExists(deviceNum, model))
@@ -1769,13 +1755,25 @@ bool MediaManager::ensureDriveExists(int deviceNum, DriveModel model)
 
     auto& slot = components_.drives[deviceNum];
 
-    // If the correct drive already exists, reuse it.
+    // Reuse an existing drive of the correct model.
+    if (slot && slot->getDriveModel() == model)
+        return true;
+
+    // Validate firmware before modifying any existing drive.
+    const auto romResult = validateDriveROMs(model);
+
+    if (!romResult.success)
+    {
+        std::cerr
+            << "[MediaManager] "
+            << romResult.error << '\n';
+
+        return false;
+    }
+
+    // Different model: disconnect only if safe.
     if (slot)
     {
-        if (slot->getDriveModel() == model)
-            return true;
-
-        // Different model: disconnect only if safe.
         if (!detachDiskImage(deviceNum))
             return false;
     }
@@ -2359,6 +2357,100 @@ MediaLoadResult MediaManager::flushAndSaveMedia()
 
     if (!errors.empty())
         return MediaLoadResult::fail(errors);
+
+    return MediaLoadResult::ok();
+}
+
+void MediaManager::checkRequiredROM(ROMType type, const std::string& path, std::string& missing) const
+{
+    const auto& definition = ROMManager::getROMDefinition(type);
+
+    if (ROMManager::validateROMFile(path, definition.acceptedSizes))
+        return;
+
+    missing += "- ";
+    missing += definition.name;
+    missing += " ROM (";
+
+    bool first = true;
+
+    for (const auto size : definition.acceptedSizes)
+    {
+        if (!first)
+            missing += " or ";
+
+        missing += std::to_string(size);
+        first = false;
+    }
+
+    missing += " bytes)\n";
+}
+
+MediaLoadResult MediaManager::validateDriveROMs(DriveModel model) const
+{
+    std::string missing;
+
+    switch (model)
+    {
+        case DriveModel::D1541:
+            checkRequiredROM(ROMType::D1541Lo, D1541LoROM_, missing);
+            checkRequiredROM(ROMType::D1541Hi, D1541HiROM_, missing);
+            break;
+
+        case DriveModel::D1571:
+            checkRequiredROM(ROMType::D1571, D1571ROM_, missing);
+            break;
+
+        case DriveModel::D1581:
+            checkRequiredROM(ROMType::D1581, D1581ROM_, missing);
+            break;
+
+        case DriveModel::D2031:
+            checkRequiredROM(ROMType::D2031Lo, D2031LoROM_, missing);
+            checkRequiredROM(ROMType::D2031Hi, D2031HiROM_, missing);
+            break;
+
+        case DriveModel::D4040:
+            checkRequiredROM(ROMType::D4040FDC, D4040FDCROM_, missing);
+            checkRequiredROM(ROMType::D4040Lo, D4040LoROM_, missing);
+            checkRequiredROM(ROMType::D4040Hi1, D4040HiROM1_, missing);
+            checkRequiredROM(ROMType::D4040Hi2, D4040HiROM2_, missing);
+            break;
+
+        case DriveModel::None:
+        default:
+            return MediaLoadResult::fail("Invalid drive model.");
+    }
+
+    if (!missing.empty())
+    {
+        return MediaLoadResult::romRequired(
+            "Required drive ROMs are missing or invalid:\n\n" +
+            missing +
+            "\nInstall the required firmware using "
+            "System > ROM Manager, then retry the operation.");
+    }
+
+    return MediaLoadResult::ok();
+}
+
+MediaLoadResult MediaManager::validatePrinterROMs() const
+{
+    std::string missing;
+
+    checkRequiredROM(
+        ROMType::MPS803,
+        MPS803ROM_,
+        missing);
+
+    if (!missing.empty())
+    {
+        return MediaLoadResult::romRequired(
+            "Required printer ROMs are missing or invalid:\n\n" +
+            missing +
+            "\nInstall the required firmware using "
+            "System > ROM Manager, then retry the operation.");
+    }
 
     return MediaLoadResult::ok();
 }

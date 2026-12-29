@@ -1609,10 +1609,7 @@ void EmulatorUI::installMenu(const MediaViewState& v)
             ImGui::Separator();
 
             if (ImGui::MenuItem("ROM Manager..."))
-            {
-                romManagerOpen_ = true;
-                romStatusDirty_ = true;
-            }
+                openROMManager();
 
             ImGui::Separator();
 
@@ -3073,4 +3070,10 @@ void EmulatorUI::startROMFileDialog(ROMType type)
     const std::string title = std::string("Select ") + definition.name + " ROM";
 
     startFileDialog(title.c_str(), {}, UiCommand::Type::ImportROM);
+}
+
+void EmulatorUI::openROMManager()
+{
+    romManagerOpen_ = true;
+    romStatusDirty_ = true;
 }

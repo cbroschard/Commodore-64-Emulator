@@ -59,15 +59,21 @@ struct MediaLoadResult
 {
     bool success = false;
     std::string error;
+    bool missingROM = false;
 
     static MediaLoadResult ok()
     {
-        return {true, {}};
+        return {true, {}, false};
     }
 
     static MediaLoadResult fail(const std::string& reason)
     {
-        return {false, reason};
+        return {false, reason, false};
+    }
+
+    static MediaLoadResult romRequired(const std::string& reason)
+    {
+        return {false, reason, true};
     }
 };
 
