@@ -151,6 +151,8 @@ struct UiCommand
     ROMType romType = ROMType::BASIC;
     std::string romDirectory;
 
+    bool replaceROM                 = false;
+
     uint32_t ide64DeviceIndex       = 0;
     uint32_t ide64Sectors           = 0;
     bool ide64ReadOnly              = false;

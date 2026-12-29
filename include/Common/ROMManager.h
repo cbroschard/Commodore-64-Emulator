@@ -70,7 +70,7 @@ class ROMManager
             const std::string& destinationName, std::initializer_list<std::uintmax_t> acceptedSizes);
 
         static bool importROM(ROMType type, const std::filesystem::path& source, const std::filesystem::path& userROMDirectory,
-            std::string& installedPath, std::string& error);
+            std::string& installedPath, std::string& error, bool replaceExisting = false);
 
     private:
         static std::string browseForROM();

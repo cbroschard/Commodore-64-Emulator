@@ -1812,6 +1812,7 @@ void EmulatorUI::emitChosenPath(const std::filesystem::path& path)
         cmd.path = path.string();
         cmd.romType = pendingROMType_;
         cmd.romDirectory = romDirectory_.string();
+        cmd.replaceROM = pendingROMReplace_;
 
         out_.push_back(std::move(cmd));
     }
@@ -2958,6 +2959,11 @@ void EmulatorUI::drawROMManager()
             "System ROMs are required to boot. "
             "Peripheral ROMs are optional.");
 
+        ImGui::TextWrapped(
+            "System ROM changes require an emulator restart. "
+            "Peripheral ROM changes take effect when the "
+            "peripheral is reattached.");
+
         ImGui::Separator();
 
         const ImGuiTableFlags tableFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable |
@@ -3021,19 +3027,20 @@ void EmulatorUI::drawROMManager()
 
                 ImGui::TableSetColumnIndex(4);
 
-                if (definition.required)
-                    ImGui::TextDisabled("System ROM");
-                else if (available)
-                    ImGui::TextDisabled("Installed");
+                ImGui::BeginDisabled(fileDlg.open || romDirectory_.empty());
+
+                if (available)
+                {
+                    if (ImGui::Button("Replace..."))
+                        startROMFileDialog(definition.type, true);
+                }
                 else
                 {
-                    ImGui::BeginDisabled(fileDlg.open || romDirectory_.empty());
-
                     if (ImGui::Button("Install..."))
-                        startROMFileDialog(definition.type);
-
-                    ImGui::EndDisabled();
+                        startROMFileDialog(definition.type, false);
                 }
+
+                ImGui::EndDisabled();
 
                 ImGui::PopID();
             }
@@ -3061,13 +3068,14 @@ void EmulatorUI::drawROMManager()
     ImGui::End();
 }
 
-void EmulatorUI::startROMFileDialog(ROMType type)
+void EmulatorUI::startROMFileDialog(ROMType type, bool replaceExisting)
 {
     const auto& definition = ROMManager::getROMDefinition(type);
 
     pendingROMType_ = type;
+    pendingROMReplace_ = replaceExisting;
 
-    const std::string title = std::string("Select ") + definition.name + " ROM";
+    const std::string title = std::string(replaceExisting ? "Select Replacement " : "Select ") + definition.name + " ROM";
 
     startFileDialog(title.c_str(), {}, UiCommand::Type::ImportROM);
 }

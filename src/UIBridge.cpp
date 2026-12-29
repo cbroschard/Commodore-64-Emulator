@@ -279,21 +279,10 @@ void UIBridge::processCommands()
                         break;
                     }
 
-                    const auto& definition = ROMManager::getROMDefinition(cmd.romType);
-
-                    // System ROM replacement is not supported yet.
-                    if (definition.required)
-                    {
-                        ui_.showMediaLoadError({MediaType::System, cmd.path, "System ROM replacement is not supported.",
-                            MediaOperation::Configure});
-
-                        break;
-                    }
-
                     std::string installedPath;
                     std::string error;
 
-                    if (!ROMManager::importROM(cmd.romType, cmd.path, cmd.romDirectory, installedPath, error))
+                    if (!ROMManager::importROM(cmd.romType, cmd.path, cmd.romDirectory, installedPath, error, cmd.replaceROM))
                     {
                         ui_.showMediaLoadError({MediaType::System, cmd.path, error, MediaOperation::Configure});
                         break;

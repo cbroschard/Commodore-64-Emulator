@@ -533,6 +533,7 @@ class EmulatorUI
         bool romManagerOpen_ = false;
         bool romStatusDirty_ = true;
         ROMType pendingROMType_ = ROMType::BASIC;
+        bool pendingROMReplace_ = false;
 
         std::filesystem::path romDirectory_;
 
@@ -541,7 +542,7 @@ class EmulatorUI
 
         void drawROMManager();
         void refreshROMStatus();
-        void startROMFileDialog(ROMType type);
+        void startROMFileDialog(ROMType type, bool replaceExisting = false);
 
         void openLogDirectory();
 

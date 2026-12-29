@@ -152,15 +152,15 @@ bool ROMManager::validateROMFile(const fs::path& path, std::initializer_list<std
 std::string ROMManager::findROM(const std::string& configuredPath, const fs::path& userROMDirectory, const std::string& filename,
     std::initializer_list<std::uintmax_t> acceptedSizes)
 {
-    // Preserve valid configured ROM paths.
-    if (validateROMFile(configuredPath, acceptedSizes))
-        return configuredPath;
-
-    // Check the user's imported ROM directory.
+    // Prefer firmware explicitly installed by the user.
     const fs::path importedPath = userROMDirectory / filename;
 
-    if (validateROMFile(importedPath, acceptedSizes))
+    if (!userROMDirectory.empty() && validateROMFile(importedPath, acceptedSizes))
         return importedPath.string();
+
+    // Fall back to the original configured ROM.
+    if (validateROMFile(configuredPath, acceptedSizes))
+        return configuredPath;
 
     return {};
 }
@@ -275,7 +275,7 @@ bool ROMManager::ensureROM(std::string& romPath, const fs::path& userROMDirector
 }
 
 bool ROMManager::importROM(ROMType type, const fs::path& source, const fs::path& userROMDirectory, std::string& installedPath,
-    std::string& error)
+    std::string& error, bool replaceExisting)
 {
     installedPath.clear();
     error.clear();
@@ -313,35 +313,77 @@ bool ROMManager::importROM(ROMType type, const fs::path& source, const fs::path&
 
     if (ec)
     {
-        error = "Unable to create ROM directory: " + ec.message();
+        error = "Unable to create ROM directory: " +
+            ec.message();
+
         return false;
     }
 
     const fs::path destination = userROMDirectory / definition.filename;
 
-    // Do not overwrite existing valid ROMs.
-    if (validateROMFile(destination, definition.acceptedSizes))
+    // Preserve valid firmware unless replacement was requested.
+    if (!replaceExisting && validateROMFile(destination, definition.acceptedSizes))
     {
         installedPath = destination.string();
         return true;
     }
 
-    if (!fs::copy_file(source, destination, fs::copy_options::overwrite_existing, ec))
+    // Stage the replacement before modifying the existing ROM.
+    fs::path tempDirectory = destination;
+    tempDirectory += ".installing";
+
+    const fs::path tempPath = tempDirectory / "rom.tmp";
+    const std::string destinationString = destination.string();
+
+    if (!fs::create_directory(tempDirectory, ec))
     {
-        error = "Unable to import ROM: " + ec.message();
+        error = "Unable to reserve temporary ROM directory.";
+
+        if (ec)
+            error += "\n\n" + ec.message();
+
         return false;
     }
 
-    if (!validateROMFile(destination, definition.acceptedSizes))
+    const auto cleanup = [&]()
     {
+        std::error_code cleanupError;
+        fs::remove(tempPath, cleanupError);
+        cleanupError.clear();
+        fs::remove(tempDirectory, cleanupError);
+    };
+
+    // Copy into temporary storage.
+    if (!fs::copy_file(source, tempPath, ec))
+    {
+        cleanup();
+        error = "Unable to copy ROM: " + ec.message();
+        return false;
+    }
+
+    // Validate the staged firmware.
+    if (!validateROMFile(tempPath, definition.acceptedSizes))
+    {
+        cleanup();
         error = "The imported ROM could not be validated.";
         return false;
     }
 
-    installedPath = destination.string();
+    // Replace the destination only after successful validation.
+    fs::rename(tempPath, destination, ec);
+
+    if (ec)
+    {
+        cleanup();
+        error = "Unable to install ROM: " + ec.message();
+        return false;
+    }
+
+    cleanup();
+    installedPath = destinationString;
 
     std::cout
-        << "[ROM Manager] Imported "
+        << "[ROM Manager] Installed "
         << definition.name << " ROM: "
         << destination << '\n';
 
