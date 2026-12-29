@@ -274,6 +274,80 @@ bool ROMManager::ensureROM(std::string& romPath, const fs::path& userROMDirector
     }
 }
 
+bool ROMManager::importROM(ROMType type, const fs::path& source, const fs::path& userROMDirectory, std::string& installedPath,
+    std::string& error)
+{
+    installedPath.clear();
+    error.clear();
+
+    const auto& definition = getROMDefinition(type);
+
+    if (userROMDirectory.empty())
+    {
+        error = "The user ROM directory has not been configured.";
+        return false;
+    }
+
+    if (!validateROMFile(source, definition.acceptedSizes))
+    {
+        error = std::string("Invalid ") + definition.name + " ROM.\n\nAccepted sizes: ";
+
+        bool first = true;
+
+        for (const auto size : definition.acceptedSizes)
+        {
+            if (!first)
+                error += " or ";
+
+            error += std::to_string(size);
+            first = false;
+        }
+
+        error += " bytes.";
+        return false;
+    }
+
+    std::error_code ec;
+
+    fs::create_directories(userROMDirectory, ec);
+
+    if (ec)
+    {
+        error = "Unable to create ROM directory: " + ec.message();
+        return false;
+    }
+
+    const fs::path destination = userROMDirectory / definition.filename;
+
+    // Do not overwrite existing valid ROMs.
+    if (validateROMFile(destination, definition.acceptedSizes))
+    {
+        installedPath = destination.string();
+        return true;
+    }
+
+    if (!fs::copy_file(source, destination, fs::copy_options::overwrite_existing, ec))
+    {
+        error = "Unable to import ROM: " + ec.message();
+        return false;
+    }
+
+    if (!validateROMFile(destination, definition.acceptedSizes))
+    {
+        error = "The imported ROM could not be validated.";
+        return false;
+    }
+
+    installedPath = destination.string();
+
+    std::cout
+        << "[ROM Manager] Imported "
+        << definition.name << " ROM: "
+        << destination << '\n';
+
+    return true;
+}
+
 std::string ROMManager::findROM(ROMType type, const std::string& configuredPath, const fs::path& userROMDirectory)
 {
     const auto& definition = getROMDefinition(type);

@@ -15,6 +15,7 @@
 #include "Input/InputManager.h"
 #include "Common/MediaError.h"
 #include "MediaManager.h"
+#include "Common/ROMManager.h"
 #include "UIBridge.h"
 
 UIBridge::UIBridge(EmulatorUI& ui,
@@ -268,6 +269,97 @@ void UIBridge::processCommands()
     {
         switch (cmd.type)
         {
+            case UiCommand::Type::ImportROM:
+            {
+                try
+                {
+                    if (!media_)
+                    {
+                        ui_.showMediaLoadError({MediaType::System, cmd.path, "Media manager unavailable.", MediaOperation::Configure});
+                        break;
+                    }
+
+                    const auto& definition = ROMManager::getROMDefinition(cmd.romType);
+
+                    // System ROM replacement is not supported yet.
+                    if (definition.required)
+                    {
+                        ui_.showMediaLoadError({MediaType::System, cmd.path, "System ROM replacement is not supported.",
+                            MediaOperation::Configure});
+
+                        break;
+                    }
+
+                    std::string installedPath;
+                    std::string error;
+
+                    if (!ROMManager::importROM(cmd.romType, cmd.path, cmd.romDirectory, installedPath, error))
+                    {
+                        ui_.showMediaLoadError({MediaType::System, cmd.path, error, MediaOperation::Configure});
+                        break;
+                    }
+
+                    // Update firmware paths for future peripheral attachments.
+                    switch (cmd.romType)
+                    {
+                        case ROMType::D1541Lo:
+                            media_->setD1541LoROM(installedPath);
+                            break;
+
+                        case ROMType::D1541Hi:
+                            media_->setD1541HiROM(installedPath);
+                            break;
+
+                        case ROMType::D1571:
+                            media_->setD1571ROM(installedPath);
+                            break;
+
+                        case ROMType::D1581:
+                            media_->setD1581ROM(installedPath);
+                            break;
+
+                        case ROMType::D2031Lo:
+                            media_->setD2031LoROM(installedPath);
+                            break;
+
+                        case ROMType::D2031Hi:
+                            media_->setD2031HiROM(installedPath);
+                            break;
+
+                        case ROMType::D4040FDC:
+                            media_->setD4040FDCROM(installedPath);
+                            break;
+
+                        case ROMType::D4040Lo:
+                            media_->setD4040LoROM(installedPath);
+                            break;
+
+                        case ROMType::D4040Hi1:
+                            media_->setD4040HiROM1(installedPath);
+                            break;
+
+                        case ROMType::D4040Hi2:
+                            media_->setD4040HiROM2(installedPath);
+                            break;
+
+                        case ROMType::MPS803:
+                            media_->setMPS803ROM(installedPath);
+                            break;
+
+                        default:
+                            break;
+                    }
+
+                    // Update the graphical ROM Manager.
+                    ui_.setROMPath(cmd.romType, installedPath);
+                }
+                catch (const std::exception& e)
+                {
+                    ui_.showMediaLoadError({MediaType::System, cmd.path, e.what(), MediaOperation::Configure});
+                }
+                break;
+            }
+
             case UiCommand::Type::AttachDisk:
             {
                 if (!media_)

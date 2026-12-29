@@ -1805,6 +1805,19 @@ void EmulatorUI::emitChosenPath(const std::filesystem::path& path)
     {
         pushCreateIDE64Image(pendingIDE64DeviceIndex_, path.string(), pendingIDE64Sectors_);
     }
+    else if (pendingType_ == UiCommand::Type::ImportROM)
+    {
+        std::lock_guard<std::mutex> lock(outMutex_);
+
+        UiCommand cmd;
+
+        cmd.type = UiCommand::Type::ImportROM;
+        cmd.path = path.string();
+        cmd.romType = pendingROMType_;
+        cmd.romDirectory = romDirectory_.string();
+
+        out_.push_back(std::move(cmd));
+    }
     else if (pendingType_ == UiCommand::Type::PrinterExportPNG)
     {
         std::lock_guard<std::mutex> lock(outMutex_);
@@ -2953,12 +2966,13 @@ void EmulatorUI::drawROMManager()
         const ImGuiTableFlags tableFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable |
             ImGuiTableFlags_ScrollY;
 
-        if (ImGui::BeginTable("ROMTable", 4, tableFlags, ImVec2(0.0f, 300.0f)))
+        if (ImGui::BeginTable("ROMTable", 5, tableFlags, ImVec2(0.0f, 300.0f)))
         {
             ImGui::TableSetupColumn("Device");
             ImGui::TableSetupColumn("ROM");
             ImGui::TableSetupColumn("Size");
             ImGui::TableSetupColumn("Status");
+            ImGui::TableSetupColumn("Action");
 
             ImGui::TableSetupScrollFreeze(0, 1);
             ImGui::TableHeadersRow();
@@ -3008,6 +3022,22 @@ void EmulatorUI::drawROMManager()
                 else
                     ImGui::TextColored(ImVec4(0.95f, 0.35f, 0.35f, 1.0f), "Missing");
 
+                ImGui::TableSetColumnIndex(4);
+
+                if (definition.required)
+                    ImGui::TextDisabled("System ROM");
+                else if (available)
+                    ImGui::TextDisabled("Installed");
+                else
+                {
+                    ImGui::BeginDisabled(fileDlg.open || romDirectory_.empty());
+
+                    if (ImGui::Button("Install..."))
+                        startROMFileDialog(definition.type);
+
+                    ImGui::EndDisabled();
+                }
+
                 ImGui::PopID();
             }
 
@@ -3032,4 +3062,15 @@ void EmulatorUI::drawROMManager()
     }
 
     ImGui::End();
+}
+
+void EmulatorUI::startROMFileDialog(ROMType type)
+{
+    const auto& definition = ROMManager::getROMDefinition(type);
+
+    pendingROMType_ = type;
+
+    const std::string title = std::string("Select ") + definition.name + " ROM";
+
+    startFileDialog(title.c_str(), {}, UiCommand::Type::ImportROM);
 }

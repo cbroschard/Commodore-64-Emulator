@@ -12,11 +12,13 @@
 #include <cstdint>
 #include <string>
 #include "Common/REUModel.h"
+#include "Common/ROMManager.h"
 
 struct UiCommand
 {
     enum class Type
     {
+        ImportROM,
         SaveState,
         LoadState,
         WarmReset,
@@ -145,6 +147,9 @@ struct UiCommand
 
     Type type;
     std::string path;
+
+    ROMType romType = ROMType::BASIC;
+    std::string romDirectory;
 
     uint32_t ide64DeviceIndex       = 0;
     uint32_t ide64Sectors           = 0;

@@ -69,6 +69,9 @@ class ROMManager
         static bool ensureROM(std::string& romPath, const std::filesystem::path& userROMDirectory, const std::string& romName,
             const std::string& destinationName, std::initializer_list<std::uintmax_t> acceptedSizes);
 
+        static bool importROM(ROMType type, const std::filesystem::path& source, const std::filesystem::path& userROMDirectory,
+            std::string& installedPath, std::string& error);
+
     private:
         static std::string browseForROM();
 };
