@@ -113,6 +113,98 @@ const std::vector<ROMDefinition>& ROMManager::getROMDefinitions()
     return definitions;
 }
 
+const std::vector<KnownROM>& ROMManager::getKnownROMs()
+{
+    static const std::vector<KnownROM> knownROMs =
+    {
+        {
+            ROMType::BASIC,
+            "Commodore BASIC V2 (901226-01)",
+            "89878cea0a268734696de11c4bae593eaaa506465d2029d619c0e0cbccdfa62d"
+        },
+        {
+            ROMType::KERNAL,
+            "Commodore KERNAL Revision 3 (901227-03)",
+            "83c60d47047d7beab8e5b7bf6f67f80daa088b7a6a27de0d7e016f6484042721"
+        },
+        {
+            ROMType::Character,
+            "Commodore Character ROM (901225-01)",
+            "fd0d53b8480e86163ac98998976c72cc58d5dd8eb824ed7b829774e74213b420"
+        }
+    };
+
+    return knownROMs;
+}
+
+const KnownROM* ROMManager::identifyROM(const std::string& checksum)
+{
+    if (checksum.empty())
+        return nullptr;
+
+    for (const auto& rom : getKnownROMs())
+    {
+        if (checksum == rom.sha256)
+            return &rom;
+    }
+
+    return nullptr;
+}
+
+bool ROMManager::validateROMForType(ROMType type, const fs::path& path, std::string& error)
+{
+    error.clear();
+
+    const auto& definition = getROMDefinition(type);
+
+    if (!validateROMFile(path, definition.acceptedSizes))
+    {
+        error = std::string("Invalid ") +
+            definition.name + " ROM.\n\n"
+            "Accepted sizes: ";
+
+        bool first = true;
+
+        for (const auto size : definition.acceptedSizes)
+        {
+            if (!first)
+                error += " or ";
+
+            error += std::to_string(size);
+            first = false;
+        }
+
+        error += " bytes.";
+
+        return false;
+    }
+
+    const std::string checksum = SHA256::calculateFile(path);
+
+    if (checksum.empty())
+    {
+        error = "Unable to calculate ROM checksum.";
+        return false;
+    }
+
+    const KnownROM* known = identifyROM(checksum);
+
+    // Reject recognized firmware assigned to the wrong ROM type.
+    if (known && known->type != type)
+    {
+        error =
+            std::string("The selected file was identified as:\n\n") +
+            known->revision +
+            "\n\nIt cannot be installed as the " +
+            definition.name + " ROM.";
+
+        return false;
+    }
+
+    // Unknown firmware remains supported.
+    return true;
+}
+
 const ROMDefinition& ROMManager::getROMDefinition(ROMType type)
 {
     for (const auto& definition : getROMDefinitions())
@@ -292,24 +384,8 @@ bool ROMManager::importROM(ROMType type, const fs::path& source, const fs::path&
         return false;
     }
 
-    if (!validateROMFile(source, definition.acceptedSizes))
-    {
-        error = std::string("Invalid ") + definition.name + " ROM.\n\nAccepted sizes: ";
-
-        bool first = true;
-
-        for (const auto size : definition.acceptedSizes)
-        {
-            if (!first)
-                error += " or ";
-
-            error += std::to_string(size);
-            first = false;
-        }
-
-        error += " bytes.";
+    if (!validateROMForType(type, source, error))
         return false;
-    }
 
     std::error_code ec;
 
@@ -366,10 +442,9 @@ bool ROMManager::importROM(ROMType type, const fs::path& source, const fs::path&
     }
 
     // Validate the staged firmware.
-    if (!validateROMFile(tempPath, definition.acceptedSizes))
+    if (!validateROMForType(type, tempPath, error))
     {
         cleanup();
-        error = "The imported ROM could not be validated.";
         return false;
     }
 
@@ -485,10 +560,13 @@ std::vector<ROMCandidate> ROMManager::scanROMDirectory(const fs::path& directory
     std::map<ROMType, fs::path> matches;
     std::set<ROMType> ambiguous;
 
-    // Normalize ASCII filenames for case-insensitive matching.
     const auto normalize = [](std::string name)
     {
-        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) -> char
+        std::transform(
+            name.begin(),
+            name.end(),
+            name.begin(),
+            [](unsigned char c) -> char
             {
                 if (c >= 'A' && c <= 'Z')
                     return static_cast<char>(c - 'A' + 'a');
@@ -497,6 +575,14 @@ std::vector<ROMCandidate> ROMManager::scanROMDirectory(const fs::path& directory
             });
 
         return name;
+    };
+
+    const auto addMatch = [&](ROMType type, const fs::path& path)
+    {
+        if (matches.contains(type))
+            ambiguous.insert(type);
+        else
+            matches.emplace(type, path);
     };
 
     for (const auto& entry : fs::directory_iterator(directory))
@@ -510,16 +596,59 @@ std::vector<ROMCandidate> ROMManager::scanROMDirectory(const fs::path& directory
 
         const auto& path = entry.path();
 
+        const auto fileSize = entry.file_size(ec);
+
+        if (ec)
+            continue;
+
+        // Avoid hashing files that cannot be ROM images.
+        bool validSize = false;
+
+        for (const auto& definition : getROMDefinitions())
+        {
+            for (const auto size : definition.acceptedSizes)
+            {
+                if (fileSize == size)
+                {
+                    validSize = true;
+                    break;
+                }
+            }
+
+            if (validSize)
+                break;
+        }
+
+        if (!validSize)
+            continue;
+
+        // First attempt checksum-based identification.
+        const std::string checksum = SHA256::calculateFile(path);
+
+        if (checksum.empty())
+            continue;
+
+        const KnownROM* known = identifyROM(checksum);
+
+        if (known)
+        {
+            const auto& definition = getROMDefinition(known->type);
+
+            if (validateROMFile(path, definition.acceptedSizes))
+                addMatch(known->type, path);
+
+            continue;
+        }
+
+        // Fall back to filename-based identification.
         const std::string filename = normalize(path.filename().string());
 
         for (const auto& definition : getROMDefinitions())
         {
             const fs::path expectedPath(definition.filename);
-
             const std::string expectedName = normalize(expectedPath.filename().string());
             const std::string expectedStem = normalize(expectedPath.stem().string());
 
-            // Recognize standardized filenames and common extensions.
             const bool nameMatches =
                 filename == expectedName ||
                 filename == expectedStem ||
@@ -532,11 +661,7 @@ std::vector<ROMCandidate> ROMManager::scanROMDirectory(const fs::path& directory
             if (!validateROMFile(path, definition.acceptedSizes))
                 continue;
 
-            // Do not guess when multiple candidates match a ROM.
-            if (matches.contains(definition.type))
-                ambiguous.insert(definition.type);
-            else
-                matches.emplace(definition.type, path);
+            addMatch(definition.type, path);
 
             break;
         }

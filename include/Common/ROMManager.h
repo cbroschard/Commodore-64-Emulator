@@ -51,6 +51,13 @@ struct ROMDefinition
     bool required;
 };
 
+struct KnownROM
+{
+    ROMType type;
+    const char* revision;
+    const char* sha256;
+};
+
 struct ROMCandidate
 {
     ROMType type;
@@ -64,6 +71,10 @@ class ROMManager
 
         static const std::vector<ROMDefinition>& getROMDefinitions();
         static const ROMDefinition& getROMDefinition(ROMType type);
+
+        static const std::vector<KnownROM>& getKnownROMs();
+        static const KnownROM* identifyROM(const std::string& checksum);
+        static bool validateROMForType(ROMType type, const std::filesystem::path& path, std::string& error);
 
         static std::string findROM(ROMType type, const std::string& configuredPath, const std::filesystem::path& userROMDirectory);
         static bool ensureROM(ROMType type, std::string& romPath, const std::filesystem::path& userROMDirectory);

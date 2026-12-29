@@ -3067,6 +3067,24 @@ void EmulatorUI::drawROMManager()
                         {
                             ImGui::Separator();
 
+                            const KnownROM* known = ROMManager::identifyROM(checksum->second);
+
+                            if (known)
+                            {
+                                ImGui::TextColored(ImVec4(0.25f, 0.85f, 0.35f, 1.0f), "Recognized firmware");
+
+                                ImGui::TextUnformatted(known->revision);
+
+                                if (known->type != definition.type)
+                                {
+                                    ImGui::TextColored(ImVec4(0.95f, 0.35f, 0.35f, 1.0f), "Incorrect ROM type!");
+                                }
+                            }
+                            else
+                                ImGui::TextDisabled("Unrecognized or custom firmware");
+
+                            ImGui::Separator();
+
                             ImGui::TextUnformatted("SHA-256:");
 
                             ImGui::TextUnformatted(checksum->second.c_str());
