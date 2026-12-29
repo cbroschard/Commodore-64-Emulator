@@ -2906,6 +2906,7 @@ void EmulatorUI::setROMPath(ROMType type, const std::string& path)
 void EmulatorUI::refreshROMStatus()
 {
     availableROMPaths_.clear();
+    removableROMs_.clear();
 
     for (const auto& definition : ROMManager::getROMDefinitions())
     {
@@ -2917,6 +2918,7 @@ void EmulatorUI::refreshROMStatus()
             configuredPath = it->second;
 
         availableROMPaths_[definition.type] = ROMManager::findROM(definition.type, configuredPath, romDirectory_);
+        removableROMs_[definition.type] = ROMManager::canRemoveROM(definition.type, romDirectory_);
     }
 
     romStatusDirty_ = false;
@@ -3040,6 +3042,17 @@ void EmulatorUI::drawROMManager()
                         startROMFileDialog(definition.type, false);
                 }
 
+                if (removableROMs_[definition.type])
+                {
+                    ImGui::SameLine();
+
+                    if (ImGui::Button("Remove..."))
+                    {
+                        pendingROMRemoval_ = definition.type;
+                        romRemovalRequested_ = true;
+                    }
+                }
+
                 ImGui::EndDisabled();
 
                 ImGui::PopID();
@@ -3065,6 +3078,8 @@ void EmulatorUI::drawROMManager()
             romManagerOpen_ = false;
     }
 
+    drawROMRemovalConfirmation();
+
     ImGui::End();
 }
 
@@ -3084,4 +3099,63 @@ void EmulatorUI::openROMManager()
 {
     romManagerOpen_ = true;
     romStatusDirty_ = true;
+}
+
+void EmulatorUI::drawROMRemovalConfirmation()
+{
+    if (romRemovalRequested_)
+    {
+        ImGui::OpenPopup("Remove ROM");
+        romRemovalRequested_ = false;
+    }
+
+    if (ImGui::BeginPopupModal("Remove ROM", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        const auto& definition = ROMManager::getROMDefinition(pendingROMRemoval_);
+
+        ImGui::Text("Remove the %s ROM?", definition.name);
+
+        ImGui::Spacing();
+
+        ImGui::TextWrapped(
+            "This will delete the imported ROM from "
+            "the user ROM directory.");
+
+        ImGui::TextWrapped(
+            "An already attached peripheral will continue "
+            "using its loaded firmware until detached.");
+
+        ImGui::TextWrapped(
+            "The ROM may need to be installed again before "
+            "the peripheral can be reattached.");
+
+        ImGui::Separator();
+
+        if (ImGui::Button("Remove", ImVec2(120.0f, 0.0f)))
+        {
+            pushRemoveROM(pendingROMRemoval_);
+
+            ImGui::CloseCurrentPopup();
+        }
+
+        ImGui::SameLine();
+
+        if (ImGui::Button("Cancel", ImVec2(120.0f, 0.0f)))
+            ImGui::CloseCurrentPopup();
+
+        ImGui::EndPopup();
+    }
+}
+
+void EmulatorUI::pushRemoveROM(ROMType type)
+{
+    std::lock_guard<std::mutex> lock(outMutex_);
+
+    UiCommand cmd;
+
+    cmd.type = UiCommand::Type::RemoveROM;
+    cmd.romType = type;
+    cmd.romDirectory = romDirectory_.string();
+
+    out_.push_back(std::move(cmd));
 }

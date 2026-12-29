@@ -401,3 +401,66 @@ bool ROMManager::ensureROM(ROMType type, std::string& romPath,  const fs::path& 
     const auto& definition = getROMDefinition(type);
     return ensureROM(romPath, userROMDirectory, definition.name, definition.filename, definition.acceptedSizes);
 }
+
+bool ROMManager::canRemoveROM(ROMType type, const fs::path& userROMDirectory)
+{
+    const auto& definition = getROMDefinition(type);
+
+    // Required system ROMs cannot be removed.
+    if (definition.required || userROMDirectory.empty())
+        return false;
+
+    const fs::path destination = userROMDirectory / definition.filename;
+
+    std::error_code ec;
+
+    const auto status = fs::symlink_status(destination, ec);
+
+    if (ec)
+        return false;
+
+    // Only allow regular files, not directories or symlinks.
+    return fs::is_regular_file(status);
+}
+
+bool ROMManager::removeROM(ROMType type, const fs::path& userROMDirectory, std::string& error)
+{
+    error.clear();
+
+    const auto& definition = getROMDefinition(type);
+
+    if (definition.required)
+    {
+        error = "Required system ROMs cannot be removed.";
+        return false;
+    }
+
+    if (!canRemoveROM(type, userROMDirectory))
+    {
+        error = "The ROM is not a removable file in "
+                "the managed ROM directory.";
+
+        return false;
+    }
+
+    const fs::path destination = userROMDirectory / definition.filename;
+
+    std::error_code ec;
+
+    if (!fs::remove(destination, ec))
+    {
+        error = "Unable to remove ROM.";
+
+        if (ec)
+            error += "\n\n" + ec.message();
+
+        return false;
+    }
+
+    std::cout
+        << "[ROM Manager] Removed "
+        << definition.name << " ROM: "
+        << destination << '\n';
+
+    return true;
+}

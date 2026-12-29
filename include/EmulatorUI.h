@@ -534,6 +534,10 @@ class EmulatorUI
         bool romStatusDirty_ = true;
         ROMType pendingROMType_ = ROMType::BASIC;
         bool pendingROMReplace_ = false;
+        ROMType pendingROMRemoval_ = ROMType::BASIC;
+        bool romRemovalRequested_ = false;
+
+        std::map<ROMType, bool> removableROMs_;
 
         std::filesystem::path romDirectory_;
 
@@ -542,6 +546,8 @@ class EmulatorUI
 
         void drawROMManager();
         void refreshROMStatus();
+        void drawROMRemovalConfirmation();
+        void pushRemoveROM(ROMType type);
         void startROMFileDialog(ROMType type, bool replaceExisting = false);
 
         void openLogDirectory();

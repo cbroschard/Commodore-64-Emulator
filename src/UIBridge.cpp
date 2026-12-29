@@ -269,6 +269,86 @@ void UIBridge::processCommands()
     {
         switch (cmd.type)
         {
+            case UiCommand::Type::RemoveROM:
+            {
+                try
+                {
+                    if (!media_)
+                    {
+                        ui_.showMediaLoadError({MediaType::System, "", "Media manager unavailable.", MediaOperation::Configure});
+                        break;
+                    }
+
+                    std::string error;
+
+                    if (!ROMManager::removeROM(cmd.romType, cmd.romDirectory, error))
+                    {
+                        ui_.showMediaLoadError({MediaType::System, "", error, MediaOperation::Configure});
+                        break;
+                    }
+
+                    // Clear firmware paths for future attachments.
+                    switch (cmd.romType)
+                    {
+                        case ROMType::D1541Lo:
+                            media_->setD1541LoROM("");
+                            break;
+
+                        case ROMType::D1541Hi:
+                            media_->setD1541HiROM("");
+                            break;
+
+                        case ROMType::D1571:
+                            media_->setD1571ROM("");
+                            break;
+
+                        case ROMType::D1581:
+                            media_->setD1581ROM("");
+                            break;
+
+                        case ROMType::D2031Lo:
+                            media_->setD2031LoROM("");
+                            break;
+
+                        case ROMType::D2031Hi:
+                            media_->setD2031HiROM("");
+                            break;
+
+                        case ROMType::D4040FDC:
+                            media_->setD4040FDCROM("");
+                            break;
+
+                        case ROMType::D4040Lo:
+                            media_->setD4040LoROM("");
+                            break;
+
+                        case ROMType::D4040Hi1:
+                            media_->setD4040HiROM1("");
+                            break;
+
+                        case ROMType::D4040Hi2:
+                            media_->setD4040HiROM2("");
+                            break;
+
+                        case ROMType::MPS803:
+                            media_->setMPS803ROM("");
+                            break;
+
+                        default:
+                            break;
+                    }
+
+                    // Refresh the ROM Manager status.
+                    ui_.setROMPath(cmd.romType, "");
+                }
+                catch (const std::exception& e)
+                {
+                    ui_.showMediaLoadError({MediaType::System, "", e.what(), MediaOperation::Configure});
+                }
+
+                break;
+            }
+
             case UiCommand::Type::ImportROM:
             {
                 try

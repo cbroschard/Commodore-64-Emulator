@@ -19,6 +19,7 @@ struct UiCommand
     enum class Type
     {
         ImportROM,
+        RemoveROM,
         SaveState,
         LoadState,
         WarmReset,

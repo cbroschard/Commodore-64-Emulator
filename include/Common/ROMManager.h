@@ -72,6 +72,9 @@ class ROMManager
         static bool importROM(ROMType type, const std::filesystem::path& source, const std::filesystem::path& userROMDirectory,
             std::string& installedPath, std::string& error, bool replaceExisting = false);
 
+        static bool canRemoveROM(ROMType type, const std::filesystem::path& userROMDirectory);
+        static bool removeROM(ROMType type, const std::filesystem::path& userROMDirectory, std::string& error);
+
     private:
         static std::string browseForROM();
 };
