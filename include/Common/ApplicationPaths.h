@@ -25,6 +25,7 @@ class ApplicationPaths
         inline const std::filesystem::path& getExecutableDirectory() const { return executableDirectory; }
         inline const std::filesystem::path& getResourceDirectory() const { return resourceDirectory; }
         inline const std::filesystem::path& getROMDirectory() const { return romDirectory; }
+        inline const std::filesystem::path& getUserROMDirectory() const { return userROMDirectory; }
 
         // User directories
         inline const std::filesystem::path& getConfigDirectory() const { return configDirectory; }
@@ -49,6 +50,7 @@ class ApplicationPaths
         std::filesystem::path executableDirectory;
         std::filesystem::path resourceDirectory;
         std::filesystem::path romDirectory;
+        std::filesystem::path userROMDirectory;
 
         std::filesystem::path defaultConfigDirectory;
         std::filesystem::path configDirectory;

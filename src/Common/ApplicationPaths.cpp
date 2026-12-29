@@ -174,9 +174,12 @@ bool ApplicationPaths::initializeDevelopmentPaths()
 
 bool ApplicationPaths::createDirectories()
 {
+    userROMDirectory = dataDirectory / "roms";
+
     fs::create_directories(configDirectory);
     fs::create_directories(dataDirectory);
     fs::create_directories(stateDirectory);
+    fs::create_directories(userROMDirectory);
 
     return true;
 }
@@ -245,8 +248,20 @@ fs::path ApplicationPaths::resolveROMPath(const fs::path& path) const
     if (fs::is_regular_file(resourcePath))
         return resourcePath.lexically_normal();
 
-    // Resolve filenames relative to the ROM directory.
-    return (romDirectory / path).lexically_normal();
+    // Search the user's ROM directory.
+    const fs::path userROMPath = userROMDirectory / path;
+
+    if (fs::is_regular_file(userROMPath))
+        return userROMPath.lexically_normal();
+
+    // Support existing installation ROMs.
+    const fs::path installedROMPath = romDirectory / path;
+
+    if (fs::is_regular_file(installedROMPath))
+        return installedROMPath.lexically_normal();
+
+    // Default location for ROMs that have not yet been imported.
+    return userROMPath.lexically_normal();
 }
 
 fs::path ApplicationPaths::getLogDirectory() const
