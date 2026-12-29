@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include "Common/ErrorReporter.h"
 #include "Common/ROMManager.h"
+#include "Common/SHA256.h"
 
 namespace fs = std::filesystem;
 
@@ -385,10 +386,19 @@ bool ROMManager::importROM(ROMType type, const fs::path& source, const fs::path&
     cleanup();
     installedPath = destinationString;
 
+    const std::string checksum = SHA256::calculateFile(destination);
+
     std::cout
         << "[ROM Manager] Installed "
         << definition.name << " ROM: "
         << destination << '\n';
+
+    if (!checksum.empty())
+    {
+        std::cout
+            << "[ROM Manager] SHA-256: "
+            << checksum << '\n';
+    }
 
     return true;
 }

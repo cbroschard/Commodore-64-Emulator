@@ -544,6 +544,7 @@ class EmulatorUI
 
         std::map<ROMType, std::string> romPaths_;
         std::map<ROMType, std::string> availableROMPaths_;
+        std::map<ROMType, std::string> romChecksums_;
 
         bool romBulkImportRequested_ = false;
 

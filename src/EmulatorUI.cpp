@@ -11,6 +11,7 @@
 #include <fstream>
 #include <iostream>
 #include "EmulatorUI.h"
+#include "Common/SHA256.h"
 
 namespace
 {
@@ -2936,6 +2937,7 @@ void EmulatorUI::refreshROMStatus()
 {
     availableROMPaths_.clear();
     removableROMs_.clear();
+    romChecksums_.clear();
 
     for (const auto& definition : ROMManager::getROMDefinitions())
     {
@@ -2948,6 +2950,11 @@ void EmulatorUI::refreshROMStatus()
 
         availableROMPaths_[definition.type] = ROMManager::findROM(definition.type, configuredPath, romDirectory_);
         removableROMs_[definition.type] = ROMManager::canRemoveROM(definition.type, romDirectory_);
+
+        const auto& availablePath = availableROMPaths_[definition.type];
+
+        if (!availablePath.empty())
+            romChecksums_[definition.type] = SHA256::calculateFile(availablePath);
     }
 
     romStatusDirty_ = false;
@@ -3049,7 +3056,22 @@ void EmulatorUI::drawROMManager()
                     if (ImGui::IsItemHovered())
                     {
                         ImGui::BeginTooltip();
+
+                        ImGui::TextUnformatted("ROM file:");
+
                         ImGui::TextUnformatted(it->second.c_str());
+
+                        const auto checksum = romChecksums_.find(definition.type);
+
+                        if (checksum != romChecksums_.end() && !checksum->second.empty())
+                        {
+                            ImGui::Separator();
+
+                            ImGui::TextUnformatted("SHA-256:");
+
+                            ImGui::TextUnformatted(checksum->second.c_str());
+                        }
+
                         ImGui::EndTooltip();
                     }
                 }
