@@ -77,14 +77,10 @@ class ROMManager
         static bool validateROMForType(ROMType type, const std::filesystem::path& path, std::string& error);
 
         static std::string findROM(ROMType type, const std::string& configuredPath, const std::filesystem::path& userROMDirectory);
-        static bool ensureROM(ROMType type, std::string& romPath, const std::filesystem::path& userROMDirectory);
         static bool validateROMFile(const std::filesystem::path& path, std::initializer_list<std::uintmax_t> acceptedSizes);
 
         static std::string findROM(const std::string& configuredPath, const std::filesystem::path& userROMDirectory,
             const std::string& filename, std::initializer_list<std::uintmax_t> acceptedSizes);
-
-        static bool ensureROM(std::string& romPath, const std::filesystem::path& userROMDirectory, const std::string& romName,
-            const std::string& destinationName, std::initializer_list<std::uintmax_t> acceptedSizes);
 
         static bool importROM(ROMType type, const std::filesystem::path& source, const std::filesystem::path& userROMDirectory,
             std::string& installedPath, std::string& error, bool replaceExisting = false);
@@ -93,9 +89,6 @@ class ROMManager
         static bool removeROM(ROMType type, const std::filesystem::path& userROMDirectory, std::string& error);
 
         static std::vector<ROMCandidate> scanROMDirectory(const std::filesystem::path& directory);
-
-    private:
-        static std::string browseForROM();
 };
 
 #endif // ROMMANAGER_H

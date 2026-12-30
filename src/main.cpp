@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <sstream>
@@ -23,6 +24,7 @@
 #include "Common/PaddlesMapping.h"
 #include "Common/ROMManager.h"
 #include "Computer.h"
+#include "UI/ROMSetupWizard.h"
 #include "Version.h"
 
 namespace po = boost::program_options;
@@ -164,23 +166,47 @@ int main(int argc, char* argv[])
         // Locate required C64 system ROMs.
         const auto& userROMDirectory = paths.getUserROMDirectory();
 
-        const auto findConfiguredROM = [&](ROMType type)
+        const auto findConfiguredROM = [&](ROMType type) -> std::string
         {
             const auto& definition = ROMManager::getROMDefinition(type);
 
-            std::string configuredPath;
+            std::string error;
 
+            // Prefer valid firmware installed in the managed
+            // user ROM directory.
+            const auto managedPath = userROMDirectory / definition.filename;
+
+            if (!userROMDirectory.empty() && ROMManager::validateROMForType(type, managedPath, error))
+                return managedPath.string();
+
+            // Fall back to the configured ROM location.
             if (vmConfig.count(definition.configKey))
-                configuredPath = resolveROM(definition.configKey);
+            {
+                const std::string configuredPath = resolveROM(definition.configKey);
 
-            return ROMManager::findROM(type, configuredPath, userROMDirectory);
+                if (ROMManager::validateROMForType(type, configuredPath, error))
+                    return configuredPath;
+            }
+
+            return {};
         };
 
         std::string basicROM = findConfiguredROM(ROMType::BASIC);
         std::string kernalROM = findConfiguredROM(ROMType::KERNAL);
         std::string charROM = findConfiguredROM(ROMType::Character);
 
-        // Launch setup if required ROMs are missing.
+        // Locate optional peripheral firmware.
+        std::map<ROMType, std::string> peripheralROMPaths;
+
+        for (const auto& definition : ROMManager::getROMDefinitions())
+        {
+            if (definition.required)
+                continue;
+
+            peripheralROMPaths[definition.type] = findConfiguredROM(definition.type);
+        }
+
+        // Launch graphical setup if required ROMs are missing.
         if (basicROM.empty() || kernalROM.empty() || charROM.empty())
         {
             ROMSetupSDLContext setupSDL;
@@ -191,31 +217,36 @@ int main(int argc, char* argv[])
                 return 1;
             }
 
-            if (!SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,
-                    "Welcome to Commodore 64 Emulator",
-                    "Welcome to Commodore 64 Emulator!\n\n"
-                    "This application does not include Commodore ROMs.\n\n"
-                    "You must provide the BASIC, KERNAL and "
-                    "Character ROM images before continuing.\n\n"
-                    "The setup process will help you install them.",
-                    nullptr))
+            std::cout << "[ROM Setup] Launching graphical setup wizard.\n";
+
+            ROMSetupWizard wizard(userROMDirectory, basicROM, kernalROM, charROM);
+
+            // Supply existing configured peripheral firmware.
+            for (const auto& [type, path] : peripheralROMPaths)
+                wizard.setPeripheralROMPath(type, path);
+
+            // Run the graphical setup wizard.
+            if (!wizard.run())
             {
+                std::cout << "[ROM Setup] Setup cancelled.\n";
                 return 1;
             }
 
-            if (!ROMManager::ensureROM(ROMType::BASIC, basicROM, userROMDirectory) || !ROMManager::ensureROM(
-                    ROMType::KERNAL, kernalROM, userROMDirectory) || !ROMManager::ensureROM(
-                    ROMType::Character, charROM, userROMDirectory))
+            // Retrieve validated required firmware paths.
+            basicROM = wizard.getBasicROM();
+            kernalROM = wizard.getKernalROM();
+            charROM = wizard.getCharacterROM();
+
+            // Retrieve validated optional firmware paths.
+            for (const auto& definition : ROMManager::getROMDefinitions())
             {
-                std::cout << "[ROM Setup] Setup cancelled or failed.\n";
-                return 1;
+                if (definition.required)
+                    continue;
+
+                peripheralROMPaths[definition.type] = wizard.getPeripheralROMPath(definition.type);
             }
 
-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,
-                "ROM Setup Complete",
-                "All required system ROMs have been installed.\n\n"
-                "The emulator will now start.",
-                nullptr);
+            std::cout << "[ROM Setup] Graphical setup completed successfully.\n";
         }
 
         // Log the selected system ROMs.
@@ -250,7 +281,7 @@ int main(int argc, char* argv[])
                     break;
 
                 default:
-                    romPath = findConfiguredROM(definition.type);
+                    romPath = peripheralROMPaths[definition.type];
                     break;
             }
 
