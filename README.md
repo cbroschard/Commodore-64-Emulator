@@ -347,8 +347,6 @@ This source code is provided for personal, educational, and non-commercial use o
 
 Redistribution, modification, or use of this code, in whole or in part, for any other purpose is prohibited without the prior written consent of the copyright holder.
 
-This project is an independent, unofficial Commodore 64 emulator. It is not affiliated with, endorsed by, or sponsored by Commodore or its affiliated companies. All third-party trademarks belong to their respective owners.
-
 Third-party dependencies are licensed separately:
 
 - Boost.Program_options — Boost Software License 1.0
