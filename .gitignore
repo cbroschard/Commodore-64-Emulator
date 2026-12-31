@@ -44,4 +44,12 @@ basic
 
 # CMake build output
 /build/
+/out/
 /CMakeUserPresets.json
+
+# Code::Blocks build artifacts
+/bin/
+/obj/
+
+# Windows installer artifacts
+/installer/Output/

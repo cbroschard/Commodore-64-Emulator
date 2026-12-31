@@ -1,13 +1,29 @@
 param(
     [switch]$Portable,
-    [switch]$Zip
+    [switch]$Zip,
+
+    [ValidateSet("CodeBlocks", "CMake")]
+    [string]$BuildSystem = "CodeBlocks"
 )
 
 $ErrorActionPreference = "Stop"
 
 # Resolve repository paths.
 $Root = Split-Path -Parent $PSScriptRoot
-$ReleaseDirectory = Join-Path $Root "bin\Release"
+# Select the build output directory.
+switch ($BuildSystem) {
+    "CodeBlocks" {
+        $ReleaseDirectory = Join-Path $Root "bin\Release"
+    }
+
+    "CMake" {
+        $ReleaseDirectory = Join-Path $Root "build\windows-release\bin"
+    }
+}
+
+if (!(Test-Path $ReleaseDirectory -PathType Container)) {
+    throw "Build output directory not found: $ReleaseDirectory"
+}
 $DistributionDirectory = Join-Path $Root "distribution"
 $OutputDirectory = Join-Path $Root "dist"
 
@@ -49,6 +65,8 @@ Write-Host ""
 Write-Host "Commodore 64 Emulator Packaging" -ForegroundColor Cyan
 Write-Host "Version: $Version"
 Write-Host "Package: $PackageName"
+Write-Host "Build system: $BuildSystem"
+Write-Host "Source directory: $ReleaseDirectory"
 Write-Host ""
 
 # Required runtime files.

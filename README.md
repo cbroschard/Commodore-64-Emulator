@@ -68,6 +68,7 @@ This project is not intended to replace VICE. It offers a separate approach to e
 | Light pen | Control Port 1 attachment, hardware raster coordinates, subcycle sampling and scheduled trigger latency |
 | Disk drives | 1581 IEC clock-release synchronization improvements for PAL fastloaders; improved IEC tracing |
 | Save states | Multi-SID integration, light-pen state persistence, audio locking during load and rollback |
+| Build infrastructure | CMake and Ninja support, C++23 Debug and Release presets, automatic runtime deployment and dual build-system packaging |
 
 See the [commit history](https://github.com/cbroschard/Commodore-64-Emulator/commits/main/) for ongoing changes.
 
@@ -271,67 +272,172 @@ The graphical interface is built using SDL3, SDL3 Renderer, Dear ImGui docking a
 | Media | Cartridge mapper coverage, fastloaders and timing-sensitive software |
 | Reliability | Save-state compatibility, configuration persistence and regression testing |
 | Tooling | ML Monitor diagnostics, profiling, UI usability and build documentation |
-| Distribution | Clean-machine testing, installer upgrade validation, CMake build support and future automated GitHub releases |
+| Distribution | Clean-machine testing, installer upgrade validation, automated GitHub Actions builds and release publishing |
 
 These are ongoing development priorities, not promised release dates or guarantees of complete implementation.
 
-## Building from source — requirements
+## Building from source
+
+CB64 supports both Code::Blocks and CMake build systems. Both build systems compile the same emulator source code.
+
+### Requirements
 
 - C++23-compatible compiler
+- CMake 3.25 or newer (for CMake builds)
+- Ninja (for CMake builds)
 - SDL3
 - SDL3_net
 - Boost.Program_options (configuration file parsing)
 - Dear ImGui docking branch with SDL3 and SDLRenderer3 backends
 
-The current Windows development environment uses Code::Blocks and MinGW-w64/GCC. Third-party license texts are in the [`licenses/`](licenses/) directory.
+Third-party license texts are available in the [`licenses/`](licenses/) directory.
 
-## Building
+### Current development environment
 
-Build configuration depends on the project files and development environment.
+| Component | Version |
+| --- | --- |
+| Compiler | MinGW-w64 GCC 14.2.0 |
+| Architecture | Windows x86_64 |
+| C++ standard | C++23 |
+| CMake | 3.31.5 |
+| Ninja | 1.12.1 |
+| SDL3 | 3.4.8 |
+| SDL3_net | Locally compiled SDK |
+| Boost | 1.88 |
+| Dear ImGui | Docking branch |
+| IDE | Code::Blocks |
 
-### Windows
+Other compatible versions may work but have not been fully validated.
 
-1. Install SDL3 and SDL3_net development libraries and Boost with Program_options.
-2. Include Dear ImGui core source files and matching SDL3/SDLRenderer3 backends.
-3. Configure compiler include directories and library search paths.
-4. Link SDL3, SDL3_net and Boost.Program_options as required by the project.
-5. Build using the repository project configuration and a compatible toolchain.
+### Building with CMake (Windows)
 
-Required Dear ImGui backend source files:
+CMake provides an alternative to Code::Blocks and establishes the foundation for automated builds and cross-platform development.
 
-```text
-imgui_impl_sdl3.cpp
-imgui_impl_sdlrenderer3.cpp
-```
+Ensure that CMake, Ninja, g++, and windres are available through your system PATH.
 
-Use core and backend files from the same Dear ImGui release and branch.
+#### Default SDK locations
 
-### Windows distribution builds
+| Dependency | Default location |
+| --- | --- |
+| SDL3 | `C:/SDK/SDL3-3.4.8/x86_64-w64-mingw32` |
+| SDL3_net | `C:/SDK/SDL3_net-source` |
+| Boost | `C:/SDK/boost` |
 
-After a successful Code::Blocks Release build, ensure `bin/Release/` contains `Commodore.exe`, `SDL3.dll`, `SDL3_net.dll`, `libgcc_s_seh-1.dll`, `libstdc++-6.dll` and `libwinpthread-1.dll`.
+These locations can be overridden using the CMake cache variables `SDL3_ROOT`, `SDL3_NET_ROOT`, and `BOOST_SDK_ROOT`.
 
-From the repository root in PowerShell:
+#### Release build
 
 ```powershell
-# Stage the standard Windows distribution
-powershell.exe -ExecutionPolicy Bypass -File .\scripts\package-windows.ps1
-
-# Stage the portable distribution and generate its ZIP archive
-powershell.exe -ExecutionPolicy Bypass -File .\scripts\package-windows.ps1 -Portable -Zip
-
-# Build the Windows installer (requires Inno Setup)
-powershell.exe -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1
+cmake --preset windows-release
+cmake --build --preset windows-release --parallel 4
 ```
 
-The packaging script uses the clean `distribution/commodore.cfg` template and writes versioned output to `dist/`. Existing staging directories are not overwritten; move them aside before regenerating a package of the same version. Back up any user data in previously tested portable directories.
+The Release executable is generated at:
 
-[`include/Version.h`](include/Version.h) supplies the version used by the emulator, Windows resource metadata, packaging scripts and installer build script. Rebuild the emulator before packaging after changing the version or source code.
+`build/windows-release/bin/Commodore.exe`
 
-Windows resources are compiled using MinGW `windres`. The checked-in embedded icon header allows normal source builds without ImageMagick; `scripts/generate-icon-header.ps1` is available to regenerate it if the ICO changes.
+#### Debug build
+
+```powershell
+cmake --preset windows-debug
+cmake --build --preset windows-debug --parallel 4
+```
+
+The Debug executable is generated at:
+
+`build/windows-debug/bin/Commodore.exe`
+
+Debug builds include debugging symbols, additional compiler warnings, and a console window for diagnostic output.
+
+#### Automatic runtime deployment
+
+CMake automatically deploys the required runtime files alongside the executable:
+
+- SDL3.dll
+- SDL3_net.dll
+- libgcc_s_seh-1.dll
+- libstdc++-6.dll
+- libwinpthread-1.dll
+- Default commodore.cfg
+
+Dear ImGui is compiled directly from the source files included in the repository.
+
+Windows application resources, including the custom CB64 icon and executable version metadata, are also compiled automatically.
+
+#### Custom SDK locations
+
+SDK locations can be overridden during configuration:
+
+```powershell
+cmake --preset windows-release `
+    -DSDL3_ROOT="C:/SDK/SDL3" `
+    -DSDL3_NET_ROOT="C:/SDK/SDL3_net" `
+    -DBOOST_SDK_ROOT="C:/SDK/boost"
+```
+
+Adjust these paths to match your installed SDKs. The SDKs must contain compatible headers, libraries, and runtime DLLs.
+
+### Building with Code::Blocks (Windows)
+
+Code::Blocks remains a supported development environment.
+
+1. Install the required SDL3, SDL3_net, and Boost development libraries.
+2. Configure compiler include directories and library search paths.
+3. Include the Dear ImGui source files and matching SDL3 backends.
+4. Link SDL3, SDL3_net, and Boost.Program_options.
+5. Configure the compiler to use GNU C++23.
+6. Build using the Debug or Release configuration.
+7. Ensure the required runtime DLLs and default configuration file are available alongside the executable.
+
+CMake and Ninja are not required when building with Code::Blocks.
+
+### Windows distribution packaging
+
+PowerShell scripts are provided for generating standalone Windows distribution packages.
+
+#### Package a CMake build
+
+```powershell
+.\scripts\package-windows.ps1 -BuildSystem CMake
+```
+
+#### Package a Code::Blocks build
+
+```powershell
+.\scripts\package-windows.ps1 -BuildSystem CodeBlocks
+```
+
+#### Generate a portable ZIP
+
+```powershell
+.\scripts\package-windows.ps1 -BuildSystem CMake -Portable -Zip
+```
+
+#### Generate the Windows installer
+
+After generating the standard distribution package, run:
+
+```powershell
+.\scripts\build-installer.ps1
+```
+
+Inno Setup is required to generate the Windows installer.
+
+Distribution packages are generated in the `dist/` directory.
+
+Package filenames are automatically derived from the centralized version information in `include/Version.h`.
+
+Existing distribution packages are protected against accidental overwriting.
+
+Proprietary Commodore firmware is not included in distribution packages.
 
 ### Linux and macOS
 
-Windows is the documented development and distribution environment. Linux application path handling is implemented, but Linux builds and distribution are not yet fully validated. macOS support and cross-platform CMake builds remain future work.
+CB64 uses portable libraries and includes CMake build infrastructure to support future cross-platform development.
+
+Linux and macOS build configurations, platform-specific dependencies, runtime behavior, and distribution packages remain under development.
+
+Windows x64 is currently the documented build and distribution platform.
 
 ## Running
 
