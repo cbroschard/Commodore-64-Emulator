@@ -41,3 +41,7 @@ basic
 # Allow the default distribution configuration
 !/distribution/
 !/distribution/commodore.cfg
+
+# CMake build output
+/build/
+/CMakeUserPresets.json
