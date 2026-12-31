@@ -8,12 +8,27 @@ $InstallerScript = Join-Path $Root "installer\Commodore64.iss"
 # Read the emulator version.
 $VersionContent = Get-Content $VersionHeader -Raw
 
-if ($VersionContent -match 'VERSION\s*=\s*"([^"]+)"') {
-    $Version = $Matches[1]
+$VersionParts = @()
+
+foreach ($Component in @("MAJOR", "MINOR", "PATCH", "BUILD")) {
+    $Pattern = "(?m)^\s*#define\s+COMMODORE_VERSION_$Component\s+(\d+)\s*$"
+
+    if ($VersionContent -match $Pattern) {
+        $VersionParts += $Matches[1]
+    }
+    else {
+        throw "Unable to determine version component: $Component"
+    }
+}
+
+if ($VersionContent -match '(?m)^\s*#define\s+COMMODORE_VERSION_SUFFIX\s+"([^"]*)"') {
+    $VersionSuffix = $Matches[1]
 }
 else {
-    throw "Unable to determine emulator version."
+    throw "Unable to determine version suffix."
 }
+
+$Version = "v" + ($VersionParts -join ".") + $VersionSuffix
 
 # Locate the Inno Setup compiler.
 $CompilerCandidates = @(

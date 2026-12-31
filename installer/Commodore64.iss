@@ -20,6 +20,7 @@ AppUpdatesURL={#MyAppURL}/releases
 
 DefaultDirName={autopf}\Commodore
 DefaultGroupName={#MyAppName}
+SetupIconFile=..\resources\Commodore.ico
 
 DisableProgramGroupPage=yes
 AllowNoIcons=yes

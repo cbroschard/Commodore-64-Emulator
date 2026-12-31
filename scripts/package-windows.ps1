@@ -15,13 +15,27 @@ $OutputDirectory = Join-Path $Root "dist"
 $VersionHeader = Join-Path $Root "include\Version.h"
 $VersionContent = Get-Content $VersionHeader -Raw
 
-if ($VersionContent -match 'VERSION\s*=\s*"([^"]+)"') {
-    $Version = $Matches[1]
-}
-else {
-    throw "Unable to determine emulator version."
+$VersionParts = @()
+
+foreach ($Component in @("MAJOR", "MINOR", "PATCH", "BUILD")) {
+    $Pattern = "(?m)^\s*#define\s+COMMODORE_VERSION_$Component\s+(\d+)\s*$"
+
+    if ($VersionContent -match $Pattern) {
+        $VersionParts += $Matches[1]
+    }
+    else {
+        throw "Unable to determine version component: $Component"
+    }
 }
 
+if ($VersionContent -match '(?m)^\s*#define\s+COMMODORE_VERSION_SUFFIX\s+"([^"]*)"') {
+    $VersionSuffix = $Matches[1]
+}
+else {
+    throw "Unable to determine version suffix."
+}
+
+$Version = "v" + ($VersionParts -join ".") + $VersionSuffix
 $PackageType = "Windows-x64"
 
 if ($Portable) {

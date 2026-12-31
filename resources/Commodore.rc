@@ -1,10 +1,21 @@
 #include <windows.h>
+#include "../include/Version.h"
+
+#define IDI_APP_ICON 101
+
+IDI_APP_ICON ICON "Commodore.ico"
 
 1 VERSIONINFO
-FILEVERSION 0,9,0,1
-PRODUCTVERSION 0,9,0,1
+FILEVERSION COMMODORE_VERSION_NUMERIC
+PRODUCTVERSION COMMODORE_VERSION_NUMERIC
 FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+
+#if COMMODORE_VERSION_PRERELEASE
 FILEFLAGS VS_FF_PRERELEASE
+#else
+FILEFLAGS 0
+#endif
+
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 FILESUBTYPE 0
@@ -15,12 +26,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Christopher Broschard"
             VALUE "FileDescription", "Commodore 64 Emulator"
-            VALUE "FileVersion", "0.9.0.1-alpha"
+            VALUE "FileVersion", COMMODORE_VERSION_STRING
             VALUE "InternalName", "Commodore"
             VALUE "LegalCopyright", "Copyright (c) 2025-2026 Christopher Broschard. All rights reserved."
             VALUE "OriginalFilename", "Commodore.exe"
             VALUE "ProductName", "Commodore 64 Emulator"
-            VALUE "ProductVersion", "0.9.0.1-alpha"
+            VALUE "ProductVersion", COMMODORE_VERSION_STRING
             VALUE "Comments", "Hardware-focused Commodore 64 emulator"
         END
     END
