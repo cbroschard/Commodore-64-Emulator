@@ -1,0 +1,127 @@
+param(
+    [switch]$Portable
+)
+
+$ErrorActionPreference = "Stop"
+
+# Resolve repository paths.
+$Root = Split-Path -Parent $PSScriptRoot
+$ReleaseDirectory = Join-Path $Root "bin\Release"
+$DistributionDirectory = Join-Path $Root "distribution"
+$OutputDirectory = Join-Path $Root "dist"
+
+# Read the current emulator version.
+$VersionHeader = Join-Path $Root "include\Version.h"
+$VersionContent = Get-Content $VersionHeader -Raw
+
+if ($VersionContent -match 'VERSION\s*=\s*"([^"]+)"') {
+    $Version = $Matches[1]
+}
+else {
+    throw "Unable to determine emulator version."
+}
+
+$PackageType = "Windows-x64"
+
+if ($Portable) {
+    $PackageType += "-Portable"
+}
+
+$PackageName = "Commodore-$Version-$PackageType"
+$PackageDirectory = Join-Path $OutputDirectory $PackageName
+
+Write-Host ""
+Write-Host "Commodore 64 Emulator Packaging" -ForegroundColor Cyan
+Write-Host "Version: $Version"
+Write-Host "Package: $PackageName"
+Write-Host ""
+
+# Required runtime files.
+$RequiredFiles = @(
+    "Commodore.exe",
+    "SDL3.dll",
+    "SDL3_net.dll",
+    "libgcc_s_seh-1.dll",
+    "libstdc++-6.dll",
+    "libwinpthread-1.dll"
+)
+
+# Validate all required files before packaging.
+foreach ($File in $RequiredFiles) {
+    $Source = Join-Path $ReleaseDirectory $File
+
+    if (!(Test-Path $Source -PathType Leaf)) {
+        throw "Required distribution file missing: $Source"
+    }
+}
+
+$DefaultConfig = Join-Path $DistributionDirectory "commodore.cfg"
+
+if (!(Test-Path $DefaultConfig -PathType Leaf)) {
+    throw "Default distribution configuration not found."
+}
+
+# Refuse to overwrite an existing package.
+if (Test-Path $PackageDirectory) {
+    throw "Package directory already exists: $PackageDirectory"
+}
+
+New-Item -ItemType Directory -Force $PackageDirectory |
+    Out-Null
+
+# Copy executable and runtime dependencies.
+foreach ($File in $RequiredFiles) {
+    Write-Host "Copying $File"
+
+    Copy-Item `
+        (Join-Path $ReleaseDirectory $File) `
+        $PackageDirectory
+}
+
+# Copy clean default configuration.
+Copy-Item $DefaultConfig $PackageDirectory
+
+# Copy project documentation.
+$DocumentationFiles = @(
+    "README.md",
+    "LICENSE",
+    "LICENSE.txt"
+)
+
+foreach ($File in $DocumentationFiles) {
+    $Source = Join-Path $Root $File
+
+    if (Test-Path $Source -PathType Leaf) {
+        Copy-Item $Source $PackageDirectory
+    }
+}
+
+# Copy third-party licenses.
+$LicenseDirectory = Join-Path $Root "licenses"
+
+if (Test-Path $LicenseDirectory -PathType Container) {
+    Copy-Item `
+        $LicenseDirectory `
+        $PackageDirectory `
+        -Recurse
+}
+
+# Enable portable mode when requested.
+if ($Portable) {
+    New-Item `
+        -ItemType File `
+        -Path (Join-Path $PackageDirectory "portable.flag") |
+        Out-Null
+}
+
+# Calculate package size.
+$TotalBytes = (
+    Get-ChildItem $PackageDirectory -Recurse -File |
+    Measure-Object -Property Length -Sum
+).Sum
+
+Write-Host ""
+Write-Host "Packaging completed successfully." -ForegroundColor Green
+Write-Host "Output: $PackageDirectory"
+Write-Host ("Size: {0:N2} MiB" -f ($TotalBytes / 1MB))
+Write-Host ""
