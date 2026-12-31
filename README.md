@@ -277,7 +277,7 @@ These are ongoing development priorities, not promised release dates or guarante
 
 ## Building from source — requirements
 
-- C++17-compatible compiler
+- C++23-compatible compiler
 - SDL3
 - SDL3_net
 - Boost.Program_options (configuration file parsing)
