@@ -1,12 +1,43 @@
-# 🎮 Commodore 64 Emulator
+# 🎮 CB64 — Commodore 64 Emulator
 
-A hardware-focused Commodore 64 emulator written in modern C++ using **SDL3**, **SDL3_net**, and the **Dear ImGui docking branch**.
+CB64 is an independent, hardware-focused Commodore 64 emulator written in modern C++ using **SDL3**, **SDL3_net**, and the **Dear ImGui docking branch**.
 
 The project combines Commodore 64 emulation with an integrated machine-language monitor, detailed hardware diagnostics, and runtime performance profiling. It is designed for enthusiasts, software developers, and anyone interested in understanding how the C64 works at the hardware level.
 
-**Development status:** Active alpha development · **Version:** `v0.8.9.6-alpha` (with subsequent development commits) · **Status updated:** December 13, 2026
+**Development status:** Active alpha development · **Current development version:** [`v0.9.0.1-alpha`](include/Version.h) · **Status updated:** December 31, 2026
 
 [Commit history](https://github.com/cbroschard/Commodore-64-Emulator/commits/main/) | [Issues](https://github.com/cbroschard/Commodore-64-Emulator/issues) | [Discussions](https://github.com/cbroschard/Commodore-64-Emulator/discussions)
+
+## Getting Started
+
+New to CB64? Read the [Getting Started Guide](docs/GETTING_STARTED.md) for installation, first-run firmware setup, configuration, updates and troubleshooting.
+
+Visit [GitHub Releases](https://github.com/cbroschard/Commodore-64-Emulator/releases) for available downloads. Windows x64 distribution tooling supports two formats:
+
+| Distribution | Description |
+| --- | --- |
+| Windows installer | Standard installation with Start menu shortcuts, optional desktop shortcut and uninstaller |
+| Portable ZIP | Extract into a writable directory and run `Commodore.exe` without installation |
+
+Packaged builds include the required runtime libraries; users do not need to install Code::Blocks, MinGW or development libraries. Proprietary Commodore firmware is not included. Clean-machine installation and upgrade validation are ongoing; not every development build is published as a release.
+
+## First-run ROM setup
+
+When required system firmware is missing or invalid, CB64 opens a graphical setup wizard before starting emulation.
+
+| Required ROM | Size |
+| --- | ---: |
+| BASIC | 8 KiB |
+| KERNAL | 8 KiB |
+| Character generator | 4 KiB |
+
+- Browse for individual ROM files or scan a folder containing legally obtained firmware.
+- Validate firmware sizes and identify known revisions using SHA-256 checksums; unknown correctly sized firmware may be accepted.
+- Install optional firmware for supported disk drives and printers.
+- Review system and peripheral readiness before launching the emulator.
+- Manage firmware through the integrated ROM Manager after setup.
+
+Imported firmware is stored in the managed user ROM directory. Subsequent launches bypass the wizard when the required system ROMs are valid.
 
 ## Project goals
 
@@ -21,6 +52,11 @@ This project is not intended to replace VICE. It offers a separate approach to e
 
 | Area | Recent advancements |
 | --- | --- |
+| First-run setup | Graphical ROM wizard, individual imports, folder scanning, validation and device readiness summaries |
+| ROM management | Managed firmware storage, known-ROM identification and in-emulator ROM Manager |
+| Windows distribution | Versioned packages, portable ZIP generation, Inno Setup installer and portable-directory protection |
+| Application identity | CB64 executable, installer and SDL window icons; shared version definitions and Windows executable metadata |
+| Application paths | Installed and portable modes, persistent configuration and application logging |
 | Multi-SID | Multiple SID instances, configurable address mapping, stereo mixing, independent chip controls |
 | Audio | Synchronized sample consumption, coordinated underrun and overflow handling, timing recovery |
 | Configuration | Automatic multi-SID configuration loading at startup and saving at shutdown |
@@ -220,6 +256,8 @@ The graphical interface is built using SDL3, SDL3 Renderer, Dear ImGui docking a
 - Control-port device configuration, including joystick/gamepad assignment and light-pen attachment
 - Save/load states, warm/cold resets and pause/resume
 - Integrated ML Monitor access
+- Graphical first-run ROM setup and integrated firmware management
+- CB64 branding across the main emulator, ROM wizard and monitor windows
 
 ## Current development focus
 
@@ -233,15 +271,16 @@ The graphical interface is built using SDL3, SDL3 Renderer, Dear ImGui docking a
 | Media | Cartridge mapper coverage, fastloaders and timing-sensitive software |
 | Reliability | Save-state compatibility, configuration persistence and regression testing |
 | Tooling | ML Monitor diagnostics, profiling, UI usability and build documentation |
+| Distribution | Clean-machine testing, installer upgrade validation, CMake build support and future automated GitHub releases |
 
 These are ongoing development priorities, not promised release dates or guarantees of complete implementation.
 
-## Requirements
+## Building from source — requirements
 
 - C++17-compatible compiler
 - SDL3
 - SDL3_net
-- Boost.Program_options
+- Boost.Program_options (configuration file parsing)
 - Dear ImGui docking branch with SDL3 and SDLRenderer3 backends
 
 The current Windows development environment uses Code::Blocks and MinGW-w64/GCC. Third-party license texts are in the [`licenses/`](licenses/) directory.
@@ -267,9 +306,32 @@ imgui_impl_sdlrenderer3.cpp
 
 Use core and backend files from the same Dear ImGui release and branch.
 
+### Windows distribution builds
+
+After a successful Code::Blocks Release build, ensure `bin/Release/` contains `Commodore.exe`, `SDL3.dll`, `SDL3_net.dll`, `libgcc_s_seh-1.dll`, `libstdc++-6.dll` and `libwinpthread-1.dll`.
+
+From the repository root in PowerShell:
+
+```powershell
+# Stage the standard Windows distribution
+powershell.exe -ExecutionPolicy Bypass -File .\scripts\package-windows.ps1
+
+# Stage the portable distribution and generate its ZIP archive
+powershell.exe -ExecutionPolicy Bypass -File .\scripts\package-windows.ps1 -Portable -Zip
+
+# Build the Windows installer (requires Inno Setup)
+powershell.exe -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1
+```
+
+The packaging script uses the clean `distribution/commodore.cfg` template and writes versioned output to `dist/`. Existing staging directories are not overwritten; move them aside before regenerating a package of the same version. Back up any user data in previously tested portable directories.
+
+[`include/Version.h`](include/Version.h) supplies the version used by the emulator, Windows resource metadata, packaging scripts and installer build script. Rebuild the emulator before packaging after changing the version or source code.
+
+Windows resources are compiled using MinGW `windres`. The checked-in embedded icon header allows normal source builds without ImageMagick; `scripts/generate-icon-header.ps1` is available to regenerate it if the ICO changes.
+
 ### Linux and macOS
 
-The project uses portable libraries, but platform-specific builds and instructions are not fully validated here. Install the corresponding dependencies and adapt the project configuration for the target toolchain. Windows is the documented development environment.
+Windows is the documented development and distribution environment. Linux application path handling is implemented, but Linux builds and distribution are not yet fully validated. macOS support and cross-platform CMake builds remain future work.
 
 ## Running
 
@@ -288,19 +350,20 @@ Launch the emulator, select PAL or NTSC mode, and attach the desired cartridge, 
 | Alt+R | Cassette rewind |
 | Alt+E | Cassette eject |
 
-### Command-line options
+## Configuration and application data
 
-Graphical media selection is preferred. Legacy command-line options documented by the project include:
+CB64 is launched directly through its executable or Windows shortcuts. Media loading and emulator controls are accessed through the graphical interface. Legacy command-line options are no longer supported; ML Monitor commands remain available within the application.
 
-```text
---help                Display help
---cartridge <path>    Load a cartridge image
---tape <path>         Load a TAP or T64 image
---program <path>      Load a PRG or P00 image
---version             Display version information
-```
+| Data | Installed Windows location | Portable location (relative to executable) |
+| --- | --- | --- |
+| Main configuration | `%APPDATA%/Commodore/commodore.cfg` | `commodore.cfg` |
+| SID configuration | `%APPDATA%/Commodore/sid.cfg` | `sid.cfg` |
+| ImGui layout | `%APPDATA%/Commodore/imgui.ini` | `imgui.ini` |
+| Managed firmware | `%LOCALAPPDATA%/Commodore/roms/` | `data/roms/` |
+| Application state directory | `%LOCALAPPDATA%/Commodore/state/` | `state/` |
+| Application log | `%LOCALAPPDATA%/Commodore/logs/commodore.log` | `state/logs/commodore.log` |
 
-Run `--help` to confirm options in your build. Shortcut mappings and command-line interfaces may change.
+Portable mode is enabled by the presence of `portable.flag` alongside `Commodore.exe`. Standard installations keep user data separate from installed application files. The installer is designed to preserve existing configuration and firmware during upgrades and uninstallation, and blocks installation over a portable directory. Back up personal media, firmware, settings and saved states before upgrading; compatibility between alpha versions is not guaranteed.
 
 ## Project status and compatibility
 

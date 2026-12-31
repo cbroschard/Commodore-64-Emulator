@@ -111,6 +111,16 @@ foreach ($File in $DocumentationFiles) {
     }
 }
 
+# Copy user documentation.
+$DocsDirectory = Join-Path $Root "docs"
+
+if (Test-Path $DocsDirectory -PathType Container) {
+    Copy-Item `
+        $DocsDirectory `
+        $PackageDirectory `
+        -Recurse
+}
+
 # Copy third-party licenses.
 $LicenseDirectory = Join-Path $Root "licenses"
 
