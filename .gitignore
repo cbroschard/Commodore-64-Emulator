@@ -34,3 +34,6 @@ basic
 *.dll
 !licenses/
 !licenses/*.txt
+
+# Generated distribution packages
+/dist/
