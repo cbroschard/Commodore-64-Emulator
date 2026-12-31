@@ -37,3 +37,7 @@ basic
 
 # Generated distribution packages
 /dist/
+
+# Allow the default distribution configuration
+!/distribution/
+!/distribution/commodore.cfg
