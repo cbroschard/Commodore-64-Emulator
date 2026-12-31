@@ -10,6 +10,7 @@
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
 #include <stdexcept>
+#include "Common/ApplicationIcon.h"
 #include "UI/ROMSetupWizard.h"
 
 ROMSetupWizard::ROMSetupWizard(const std::filesystem::path& userROMDirectory, const std::string& basicROM, const std::string& kernalROM,
@@ -40,6 +41,8 @@ bool ROMSetupWizard::run()
 
     if (!window)
         throw std::runtime_error(std::string("Unable to create ROM setup window: ") + SDL_GetError());
+
+    ApplicationIcon::apply(window);
 
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     SDL_SetWindowMinimumSize(window, 640, 480);

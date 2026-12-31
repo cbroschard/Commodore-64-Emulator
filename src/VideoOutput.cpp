@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <string>
+#include "Common/ApplicationIcon.h"
 #include "VideoOutput.h"
 
 namespace
@@ -97,6 +98,8 @@ VideoOutput::VideoOutput(const std::string& imguiConfigPath) :
 
     if (!window)
         throw std::runtime_error(std::string("Unable to create SDL window: ") + SDL_GetError());
+
+    ApplicationIcon::apply(window);
 
     SDL_SetWindowMinimumSize(window, screenWidthWithBorder, screenHeightWithBorder);
 

@@ -5,6 +5,7 @@
 // non-commercial use only. Redistribution, modification, or use
 // of this code in whole or in part for any other purpose is
 // strictly prohibited without the prior written consent of the author.
+#include "Common/ApplicationIcon.h"
 #include "SDLMonitorWindow.h"
 #include <algorithm>
 #include <cstring>
@@ -212,6 +213,8 @@ bool SDLMonitorWindow::open(const char* title, int w, int h, ExecFn exec, Prompt
 
     win = SDL_CreateWindow(title, width, height, SDL_WINDOW_RESIZABLE);
     if (!win) return false;
+
+    ApplicationIcon::apply(win);
 
     ren = SDL_CreateRenderer(win, nullptr);
 
