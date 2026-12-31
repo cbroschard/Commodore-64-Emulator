@@ -1,5 +1,6 @@
 param(
-    [switch]$Portable
+    [switch]$Portable,
+    [switch]$Zip
 )
 
 $ErrorActionPreference = "Stop"
@@ -125,3 +126,33 @@ Write-Host "Packaging completed successfully." -ForegroundColor Green
 Write-Host "Output: $PackageDirectory"
 Write-Host ("Size: {0:N2} MiB" -f ($TotalBytes / 1MB))
 Write-Host ""
+
+# Generate ZIP archive when requested.
+if ($Zip) {
+    $ZipFile = Join-Path $OutputDirectory "$PackageName.zip"
+
+    if (Test-Path $ZipFile) {
+        throw "ZIP archive already exists: $ZipFile"
+    }
+
+    Write-Host "Creating ZIP archive..." -ForegroundColor Cyan
+
+    Compress-Archive `
+        -Path $PackageDirectory `
+        -DestinationPath $ZipFile `
+        -CompressionLevel Optimal
+
+    if (!(Test-Path $ZipFile -PathType Leaf)) {
+        throw "ZIP archive creation failed."
+    }
+
+    $ZipSize = (Get-Item $ZipFile).Length
+
+    Write-Host ""
+    Write-Host "ZIP archive created successfully." -ForegroundColor Green
+    Write-Host "Output: $ZipFile"
+    Write-Host ("Size: {0:N2} MiB" -f ($ZipSize / 1MB))
+    Write-Host ("Compression savings: {0:N1}%" -f `
+        ((1 - ($ZipSize / $TotalBytes)) * 100))
+    Write-Host ""
+}
