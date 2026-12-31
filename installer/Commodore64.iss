@@ -22,8 +22,13 @@ DefaultDirName={autopf}\Commodore
 DefaultGroupName={#MyAppName}
 SetupIconFile=..\resources\Commodore.ico
 
-DisableProgramGroupPage=yes
 AllowNoIcons=yes
+DisableProgramGroupPage=yes
+
+; Preserve previous installation settings
+UsePreviousAppDir=yes
+UsePreviousGroup=yes
+UsePreviousTasks=yes
 
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
@@ -41,7 +46,9 @@ WizardStyle=modern
 UninstallDisplayName={#MyAppName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 
+; Handle running emulator instances during upgrades
 CloseApplications=yes
+CloseApplicationsFilter=*.exe,*.dll
 RestartApplications=no
 
 [Languages]
@@ -60,3 +67,39 @@ Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Working
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+
+[Code]
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+    Result := True;
+
+    if CurPageID = wpSelectDir then
+    begin
+        if FileExists(AddBackslash(WizardDirValue) + 'portable.flag') then
+        begin
+            MsgBox(
+                'The selected directory contains a portable installation ' +
+                'of the Commodore 64 Emulator.' + #13#10 + #13#10 +
+                'Please select a different installation directory to ' +
+                'protect your portable configuration and user data.',
+                mbError,
+                MB_OK
+            );
+
+            Result := False;
+        end;
+    end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+    Result := '';
+
+    if FileExists(AddBackslash(ExpandConstant('{app}')) + 'portable.flag') then
+    begin
+        Result :=
+            'Installation cannot continue because the destination ' +
+            'contains a portable installation. Select a different directory.';
+    end;
+end;
