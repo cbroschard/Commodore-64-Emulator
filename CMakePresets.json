@@ -11,15 +11,41 @@
             "hidden": true,
             "generator": "Ninja",
             "cacheVariables": {
+                "CMAKE_C_COMPILER": "gcc",
                 "CMAKE_CXX_COMPILER": "g++",
                 "CMAKE_RC_COMPILER": "windres",
-                "CMAKE_EXPORT_COMPILE_COMMANDS": true
+                "CMAKE_EXPORT_COMPILE_COMMANDS": true,
+                "CMAKE_TLS_VERIFY": true
+            }
+        },
+        {
+            "name": "windows-local-base",
+            "hidden": true,
+            "inherits": "windows-base",
+            "cacheVariables": {
+                "COMMODORE_FETCH_SDL3": false,
+                "COMMODORE_FETCH_SDL3_NET": false,
+                "COMMODORE_FETCH_BOOST": false
+            }
+        },
+        {
+            "name": "windows-auto-base",
+            "hidden": true,
+            "inherits": "windows-base",
+            "cacheVariables": {
+                "COMMODORE_FETCH_SDL3": true,
+                "COMMODORE_FETCH_SDL3_NET": true,
+                "COMMODORE_FETCH_BOOST": true,
+                "COMMODORE_SDL3_VERSION": "latest",
+                "COMMODORE_SDL3_NET_VERSION": "latest",
+                "COMMODORE_BOOST_VERSION": "latest",
+                "COMMODORE_IMGUI_VERSION": "docking"
             }
         },
         {
             "name": "windows-release",
-            "displayName": "Windows x64 Release",
-            "inherits": "windows-base",
+            "displayName": "Windows x64 Release (Local SDKs)",
+            "inherits": "windows-local-base",
             "binaryDir": "${sourceDir}/build/windows-release",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release"
@@ -27,9 +53,27 @@
         },
         {
             "name": "windows-debug",
-            "displayName": "Windows x64 Debug",
-            "inherits": "windows-base",
+            "displayName": "Windows x64 Debug (Local SDKs)",
+            "inherits": "windows-local-base",
             "binaryDir": "${sourceDir}/build/windows-debug",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "windows-auto-release",
+            "displayName": "Windows x64 Release (Automatic Dependencies)",
+            "inherits": "windows-auto-base",
+            "binaryDir": "${sourceDir}/build/windows-release-fetch",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        },
+        {
+            "name": "windows-auto-debug",
+            "displayName": "Windows x64 Debug (Automatic Dependencies)",
+            "inherits": "windows-auto-base",
+            "binaryDir": "${sourceDir}/build/windows-debug-fetch",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug"
             }
@@ -43,6 +87,14 @@
         {
             "name": "windows-debug",
             "configurePreset": "windows-debug"
+        },
+        {
+            "name": "windows-auto-release",
+            "configurePreset": "windows-auto-release"
+        },
+        {
+            "name": "windows-auto-debug",
+            "configurePreset": "windows-auto-debug"
         }
     ]
 }

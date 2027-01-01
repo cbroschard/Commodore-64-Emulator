@@ -56,5 +56,4 @@ basic
 
 # CMake build configuration
 !/CMakeLists.txt
-!/cmake/
-!/cmake/**/*.cmake
+!/CMakePresets.json
