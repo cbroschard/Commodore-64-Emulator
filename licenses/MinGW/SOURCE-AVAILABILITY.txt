@@ -1,0 +1,76 @@
+
+CB64 - Third-Party Runtime Source Availability
+=============================================
+
+CB64 distributes the following MinGW-w64 runtime
+libraries:
+
+    libgcc_s_seh-1.dll
+    libstdc++-6.dll
+    libwinpthread-1.dll
+
+These libraries remain subject to their respective
+third-party license terms.
+
+Local WinLibs Builds
+--------------------
+
+GCC version: 14.2.0
+MinGW-w64 version: 12.0.0
+WinLibs release: r3
+Architecture: x86_64
+Runtime: UCRT
+Thread model: POSIX
+
+Upstream project:
+https://winlibs.com/
+
+WinLibs releases:
+https://github.com/brechtsanders/winlibs_mingw/releases
+
+Source distribution:
+https://sourceforge.net/projects/winlibs-mingw/files/
+
+Automated MSYS2 Builds
+----------------------
+
+Automated GitHub Actions builds use MSYS2 UCRT64.
+
+The exact installed runtime package versions and
+binary checksums are recorded in the build-specific
+runtime package manifest.
+
+MSYS2 package information:
+https://packages.msys2.org/
+
+MSYS2 source package repository:
+https://mirror.msys2.org/mingw/sources/
+
+MSYS2 package build definitions:
+https://github.com/msys2/MINGW-packages
+
+Upstream GCC source:
+https://gcc.gnu.org/
+
+Upstream MinGW-w64 source:
+https://www.mingw-w64.org/
+
+Release Maintenance
+-------------------
+
+Before publishing a CB64 release, the maintainer
+must identify and verify the corresponding source
+for the distributed runtime binaries, including
+applicable patches and build scripts.
+
+Version-specific source download locations must
+be documented alongside the release assets.
+
+Corresponding source must remain available as
+required by the applicable license terms.
+
+General upstream repository links alone do not
+establish corresponding source compliance.
+
+CB64 is independently licensed. Refer to the
+project license and bundled third-party notices.
