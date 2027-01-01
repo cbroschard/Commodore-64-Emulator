@@ -3,6 +3,8 @@ name: CB64 Windows Build
 on:
   push:
     branches: [main]
+    tags:
+      - 'v*'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -31,6 +33,26 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+      - name: Validate release version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $header = Get-Content include/Version.h -Raw
+          $parts = foreach ($component in @('MAJOR', 'MINOR', 'PATCH', 'BUILD')) {
+              if ($header -notmatch "(?m)^\s*#define\s+COMMODORE_VERSION_$component\s+(\d+)\s*$") {
+                  throw "Missing version component: $component"
+              }
+              $Matches[1]
+          }
+          if ($header -notmatch '(?m)^\s*#define\s+COMMODORE_VERSION_SUFFIX\s+"([^"]*)"') {
+              throw 'Missing version suffix.'
+          }
+          $version = 'v' + ($parts -join '.') + $Matches[1]
+          if ($version -cne $env:GITHUB_REF_NAME) {
+              throw "Tag $env:GITHUB_REF_NAME does not match Version.h: $version"
+          }
+          Write-Host "Release version validated: $version"
       - name: Configure MSYS2 UCRT64
         uses: msys2/setup-msys2@v2
         with:
@@ -153,3 +175,68 @@ jobs:
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
+
+  create-release:
+    name: Create GitHub Draft Release
+    needs: windows-build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Download distribution packages
+        uses: actions/download-artifact@v4
+        with:
+          name: CB64-Windows-x64-Distribution
+          path: release-assets
+      - name: Validate release assets
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = "Commodore-$env:GITHUB_REF_NAME-Windows-x64"
+          $required = @("$base-Portable.zip", "$base-Setup.exe", 'SHA256SUMS.txt')
+          foreach ($name in $required) {
+              $file = Get-Item -LiteralPath "release-assets/$name"
+              if ($file.Length -eq 0) { throw "Empty release asset: $name" }
+              Write-Host "Verified: $name"
+          }
+          $checksums = Get-Content release-assets/SHA256SUMS.txt
+          foreach ($name in $required[0..1]) {
+              $hash = (Get-FileHash -LiteralPath "release-assets/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+              if ($checksums -notcontains "$hash  $name") {
+                  throw "Checksum verification failed: $name"
+              }
+              Write-Host "Checksum verified: $name"
+          }
+      - name: Create draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          $base = "Commodore-$tag-Windows-x64"
+          $existing = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name'
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to check existing releases.' }
+          if ($existing -contains $tag) { throw "Release $tag already exists. Refusing to overwrite." }
+          $arguments = @(
+              'release', 'create', $tag,
+              '--repo', $env:GITHUB_REPOSITORY,
+              '--verify-tag', '--draft', '--generate-notes',
+              '--title', "CB64 $tag",
+              "release-assets/$base-Portable.zip",
+              "release-assets/$base-Setup.exe",
+              'release-assets/SHA256SUMS.txt'
+          )
+          $header = Get-Content include/Version.h -Raw
+          if ($header -match '(?m)^\s*#define\s+COMMODORE_VERSION_PRERELEASE\s+1\s*$') {
+              $arguments += '--prerelease'
+          }
+          & gh @arguments
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub draft release creation failed.' }
+          Write-Host "Draft release created: $tag"
