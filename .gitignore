@@ -53,3 +53,8 @@ basic
 
 # Windows installer artifacts
 /installer/Output/
+
+# CMake build configuration
+!/CMakeLists.txt
+!/cmake/
+!/cmake/**/*.cmake
