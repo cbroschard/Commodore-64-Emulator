@@ -415,6 +415,70 @@ Dear ImGui commit: ${CB64_IMGUI_COMMIT}
 ")
 
 # --------------------------------------------------
+# Third-party license collection
+# --------------------------------------------------
+
+set(COMMODORE_LICENSE_OUTPUT
+    "${CMAKE_BINARY_DIR}/licenses"
+)
+
+file(MAKE_DIRECTORY "${COMMODORE_LICENSE_OUTPUT}")
+
+function(commodore_collect_license name source destination)
+    if(EXISTS "${source}")
+        configure_file(
+            "${source}"
+            "${COMMODORE_LICENSE_OUTPUT}/${destination}"
+            COPYONLY
+        )
+
+        message(STATUS "Collected ${name} license")
+    else()
+        message(FATAL_ERROR
+            "License file for ${name} not found: ${source}"
+        )
+    endif()
+endfunction()
+
+# SDL3
+if(COMMODORE_FETCH_SDL3)
+    commodore_collect_license(
+        "SDL3"
+        "${sdl3_SOURCE_DIR}/LICENSE.txt"
+        "SDL3-LICENSE.txt"
+    )
+endif()
+
+# SDL3_net
+if(COMMODORE_FETCH_SDL3_NET)
+    commodore_collect_license(
+        "SDL3_net"
+        "${sdl3_net_SOURCE_DIR}/LICENSE.txt"
+        "SDL3_net-LICENSE.txt"
+    )
+endif()
+
+# Boost
+if(COMMODORE_FETCH_BOOST)
+    FetchContent_GetProperties(Boost
+        SOURCE_DIR COMMODORE_BOOST_SOURCE_DIR
+    )
+
+    commodore_collect_license(
+        "Boost"
+        "${COMMODORE_BOOST_SOURCE_DIR}/LICENSE_1_0.txt"
+        "Boost-LICENSE.txt"
+    )
+endif()
+
+# Dear ImGui
+commodore_collect_license(
+    "Dear ImGui"
+    "${imgui_SOURCE_DIR}/LICENSE.txt"
+    "ImGui-LICENSE.txt"
+)
+
+# --------------------------------------------------
 # Windows runtime deployment
 # --------------------------------------------------
 if(WIN32 AND MINGW)
@@ -467,6 +531,9 @@ if(WIN32 AND MINGW)
             "$<TARGET_FILE_DIR:Commodore>/commodore.cfg"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_BINARY_DIR}/BUILD_INFO.txt" "$<TARGET_FILE_DIR:Commodore>/BUILD_INFO.txt"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${COMMODORE_LICENSE_OUTPUT}"
+            "$<TARGET_FILE_DIR:Commodore>/licenses"
         DEPENDS Commodore
         COMMENT "Deploying CB64 runtime dependencies"
         VERBATIM

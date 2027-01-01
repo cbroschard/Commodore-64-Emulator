@@ -160,6 +160,27 @@ if (Test-Path $LicenseDirectory -PathType Container) {
         -Recurse
 }
 
+# Copy licenses from the actual compiled dependencies.
+$GeneratedLicenseDirectory = Join-Path $ReleaseDirectory "licenses"
+
+if (Test-Path $GeneratedLicenseDirectory -PathType Container) {
+    $PackageLicenseDirectory = Join-Path $PackageDirectory "licenses"
+
+    New-Item `
+        -ItemType Directory `
+        -Force `
+        -Path $PackageLicenseDirectory |
+        Out-Null
+
+    Copy-Item `
+        (Join-Path $GeneratedLicenseDirectory "*") `
+        $PackageLicenseDirectory `
+        -Recurse `
+        -Force
+
+    Write-Host "Copied generated dependency licenses."
+}
+
 # Enable portable mode when requested.
 if ($Portable) {
     New-Item `
