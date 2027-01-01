@@ -34,15 +34,9 @@ file(GLOB_RECURSE COMMODORE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
 )
 
-# Exclude optional ImGui FreeType implementation.
-# CB64 uses the standard ImGui font rendering backend.
+# Dear ImGui is managed separately through FetchContent.
 list(FILTER COMMODORE_SOURCES EXCLUDE
-    REGEX "/imgui/misc/freetype/.*\\.cpp$"
-)
-
-# Exclude standalone ImGui font conversion utilities.
-list(FILTER COMMODORE_SOURCES EXCLUDE
-    REGEX "/imgui/misc/fonts/.*\\.cpp$"
+    REGEX "/src/imgui/"
 )
 
 # Windows resources.
@@ -77,8 +71,7 @@ target_include_directories(Commodore PRIVATE
     include/SID
     include/Tape
     include/UI
-    include/UserPort
-    include/imgui
+    include/UserPort    
 )
 
 # Compiler configuration.
@@ -244,6 +237,48 @@ message(STATUS "C++ standard: ${CMAKE_CXX_STANDARD}")
 message(STATUS "Compiler: ${CMAKE_CXX_COMPILER}")
 message(STATUS "Source files: ${COMMODORE_SOURCE_COUNT}")
 message(STATUS "Output directory: ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
+
+# --------------------------------------------------
+# Dear ImGui dependency
+# --------------------------------------------------
+
+include(FetchContent)
+
+# Use the latest docking branch by default.
+# Override with a specific tag or commit for release builds.
+set(COMMODORE_IMGUI_VERSION
+    "docking"
+    CACHE STRING "Dear ImGui branch, tag or commit"
+)
+
+FetchContent_Declare(
+    imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG "${COMMODORE_IMGUI_VERSION}"
+)
+
+FetchContent_MakeAvailable(imgui)
+
+# Compile the required Dear ImGui implementation files.
+target_sources(Commodore PRIVATE
+    "${imgui_SOURCE_DIR}/imgui.cpp"
+    "${imgui_SOURCE_DIR}/imgui_draw.cpp"
+    "${imgui_SOURCE_DIR}/imgui_tables.cpp"
+    "${imgui_SOURCE_DIR}/imgui_widgets.cpp"
+    "${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp"
+    "${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp"
+    "${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp"
+)
+
+# Configure Dear ImGui include directories.
+target_include_directories(Commodore BEFORE PRIVATE
+    "${imgui_SOURCE_DIR}"
+    "${imgui_SOURCE_DIR}/backends"
+    "${imgui_SOURCE_DIR}/misc/cpp"
+)
+
+message(STATUS "Dear ImGui revision: ${COMMODORE_IMGUI_VERSION}")
+message(STATUS "Dear ImGui source: ${imgui_SOURCE_DIR}")
 
 # --------------------------------------------------
 # Windows runtime deployment

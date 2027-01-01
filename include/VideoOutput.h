@@ -12,15 +12,15 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <imgui.h>
+#include <imgui_impl_sdl3.h>
+#include <imgui_impl_sdlrenderer3.h>
 #include <mutex>
 #include <SDL3/SDL.h>
 #include <string>
 #include <utility>
 #include <vector>
 #include "Common/VideoMode.h"
-#include "imgui/imgui.h"
-#include "imgui/imgui_impl_sdl3.h"
-#include "imgui/imgui_impl_sdlrenderer3.h"
 #include "IVideoSink.h"
 #include "SDLMonitorWindow.h"
 

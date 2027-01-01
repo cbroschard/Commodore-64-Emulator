@@ -7,10 +7,10 @@
 // strictly prohibited without the prior written consent of the author.
 #include <algorithm>
 #include <cctype>
+#include <imgui.h>
 #include <string>
 #include "UI/HelpCenter.h"
 #include "UI/HelpContent.h"
-#include "imgui/imgui.h"
 
 void HelpCenter::open()
 {
