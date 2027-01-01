@@ -509,7 +509,7 @@ Contact the copyright holder before submitting or distributing code modification
 
 ## License
 
-Copyright © 2025–2026 Christopher Broschard.  
+Copyright © 2025–2027 Christopher Broschard.  
 All rights reserved.
 
 This source code is provided for personal, educational, and non-commercial use only.
