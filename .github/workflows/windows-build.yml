@@ -1,13 +1,10 @@
-
 name: CB64 Windows Build
 
 on:
   push:
     branches: [main]
-
   pull_request:
     branches: [main]
-
   workflow_dispatch:
 
 permissions:
@@ -18,7 +15,6 @@ jobs:
     name: Windows x64 - ${{ matrix.configuration }}
     runs-on: windows-latest
     timeout-minutes: 90
-
     strategy:
       fail-fast: false
       matrix:
@@ -26,19 +22,15 @@ jobs:
           - configuration: Release
             preset: windows-auto-release
             output: build/windows-release-fetch/bin
-
           - configuration: Debug
             preset: windows-auto-debug
             output: build/windows-debug-fetch/bin
-
     defaults:
       run:
         shell: msys2 {0}
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Configure MSYS2 UCRT64
         uses: msys2/setup-msys2@v2
         with:
@@ -51,7 +43,6 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
-
       - name: Display toolchain versions
         run: |
           gcc --version
@@ -59,23 +50,19 @@ jobs:
           cmake --version
           ninja --version
           git --version
-
       - name: Configure CB64
         run: |
           cmake --preset "${{ matrix.preset }}" \
             -DCMAKE_TLS_VERIFY=ON \
             "-DCMAKE_TLS_CAINFO=$(cygpath -m /ucrt64/etc/ssl/certs/ca-bundle.crt)"
-
       - name: Compile CB64
         run: |
           cmake --build \
             --preset "${{ matrix.preset }}" \
             --parallel 4
-
       - name: Verify build output
         run: |
           output="${{ matrix.output }}"
-
           required_files=(
             "Commodore.exe"
             "SDL3.dll"
@@ -85,22 +72,84 @@ jobs:
             "libwinpthread-1.dll"
             "commodore.cfg"
           )
-
           for filename in "${required_files[@]}"; do
             if [[ ! -s "$output/$filename" ]]; then
               echo "::error::Missing or empty file: $filename"
               exit 1
             fi
-
             echo "Verified: $filename"
           done
-
           ls -lh "$output"
-
       - name: Upload compiled binaries
         uses: actions/upload-artifact@v4
         with:
           name: CB64-Windows-x64-${{ matrix.configuration }}
           path: ${{ matrix.output }}/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Ensure Inno Setup is available
+        if: matrix.configuration == 'Release'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $candidates = foreach ($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, "$env:LOCALAPPDATA\Programs")) {
+              foreach ($major in @(7, 6)) {
+                  Join-Path $root "Inno Setup $major\ISCC.exe"
+              }
+          }
+          $compiler = $candidates | Where-Object { Test-Path $_ -PathType Leaf } | Select-Object -First 1
+          if (!$compiler -and !(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+              choco install innosetup --yes --no-progress
+              if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed.' }
+          }
+      - name: Generate Windows distribution packages
+        if: matrix.configuration == 'Release'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./scripts/package-windows.ps1 -BuildSystem CMakeAuto
+          & ./scripts/package-windows.ps1 -BuildSystem CMakeAuto -Portable -Zip
+          & ./scripts/build-installer.ps1
+      - name: Validate packages and generate SHA-256 checksums
+        if: matrix.configuration == 'Release'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $header = Get-Content include/Version.h -Raw
+          $parts = foreach ($component in @('MAJOR', 'MINOR', 'PATCH', 'BUILD')) {
+              if ($header -notmatch "(?m)^\s*#define\s+COMMODORE_VERSION_$component\s+(\d+)\s*$") {
+                  throw "Missing version component: $component"
+              }
+              $Matches[1]
+          }
+          if ($header -notmatch '(?m)^\s*#define\s+COMMODORE_VERSION_SUFFIX\s+"([^"]*)"') {
+              throw 'Missing version suffix.'
+          }
+          $version = 'v' + ($parts -join '.') + $Matches[1]
+          $base = "Commodore-$version-Windows-x64"
+          $zip = Get-Item "dist/$base-Portable.zip"
+          $setup = Get-Item "dist/$base-Setup.exe"
+          if ($zip.Length -eq 0 -or $setup.Length -eq 0) { throw 'Empty package.' }
+          $temp = Join-Path $env:RUNNER_TEMP 'cb64-portable-validation'
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $temp
+          $portable = Join-Path $temp "$base-Portable"
+          foreach ($name in @('Commodore.exe','SDL3.dll','SDL3_net.dll','libgcc_s_seh-1.dll','libstdc++-6.dll','libwinpthread-1.dll','commodore.cfg','portable.flag')) {
+              if (!(Test-Path (Join-Path $portable $name) -PathType Leaf)) { throw "Missing portable file: $name" }
+          }
+          $checksums = foreach ($file in @($zip, $setup)) {
+              $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              "$hash  $($file.Name)"
+          }
+          $checksums | Set-Content -LiteralPath dist/SHA256SUMS.txt -Encoding ascii
+          Get-Content dist/SHA256SUMS.txt
+      - name: Upload Windows distribution packages
+        if: matrix.configuration == 'Release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CB64-Windows-x64-Distribution
+          path: |
+            dist/*-Portable.zip
+            dist/*-Setup.exe
+            dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30

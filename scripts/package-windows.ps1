@@ -2,7 +2,7 @@ param(
     [switch]$Portable,
     [switch]$Zip,
 
-    [ValidateSet("CodeBlocks", "CMake")]
+    [ValidateSet("CodeBlocks", "CMake", "CMakeAuto")]
     [string]$BuildSystem = "CodeBlocks"
 )
 
@@ -18,6 +18,10 @@ switch ($BuildSystem) {
 
     "CMake" {
         $ReleaseDirectory = Join-Path $Root "build\windows-release\bin"
+    }
+
+    "CMakeAuto" {
+        $ReleaseDirectory = Join-Path $Root "build\windows-release-fetch\bin"
     }
 }
 
