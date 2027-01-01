@@ -1,0 +1,106 @@
+
+name: CB64 Windows Build
+
+on:
+  push:
+    branches: [main]
+
+  pull_request:
+    branches: [main]
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-build:
+    name: Windows x64 - ${{ matrix.configuration }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - configuration: Release
+            preset: windows-auto-release
+            output: build/windows-release-fetch/bin
+
+          - configuration: Debug
+            preset: windows-auto-debug
+            output: build/windows-debug-fetch/bin
+
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure MSYS2 UCRT64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            ca-certificates
+            mingw-w64-ucrt-x86_64-ca-certificates
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+
+      - name: Display toolchain versions
+        run: |
+          gcc --version
+          g++ --version
+          cmake --version
+          ninja --version
+          git --version
+
+      - name: Configure CB64
+        run: |
+          cmake --preset "${{ matrix.preset }}" \
+            -DCMAKE_TLS_VERIFY=ON \
+            "-DCMAKE_TLS_CAINFO=$(cygpath -m /ucrt64/etc/ssl/certs/ca-bundle.crt)"
+
+      - name: Compile CB64
+        run: |
+          cmake --build \
+            --preset "${{ matrix.preset }}" \
+            --parallel 4
+
+      - name: Verify build output
+        run: |
+          output="${{ matrix.output }}"
+
+          required_files=(
+            "Commodore.exe"
+            "SDL3.dll"
+            "SDL3_net.dll"
+            "libgcc_s_seh-1.dll"
+            "libstdc++-6.dll"
+            "libwinpthread-1.dll"
+            "commodore.cfg"
+          )
+
+          for filename in "${required_files[@]}"; do
+            if [[ ! -s "$output/$filename" ]]; then
+              echo "::error::Missing or empty file: $filename"
+              exit 1
+            fi
+
+            echo "Verified: $filename"
+          done
+
+          ls -lh "$output"
+
+      - name: Upload compiled binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: CB64-Windows-x64-${{ matrix.configuration }}
+          path: ${{ matrix.output }}/
+          if-no-files-found: error
+          retention-days: 30
