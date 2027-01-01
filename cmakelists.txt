@@ -1,0 +1,319 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(Commodore
+    DESCRIPTION "CB64 Commodore 64 Emulator"
+    LANGUAGES CXX
+)
+
+# C++ language configuration
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS ON)
+
+# Enable Windows resource compilation.
+if(WIN32)
+    enable_language(RC)
+endif()
+
+# Generate compilation database.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# Default build configuration.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+# Output directories.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY
+    "${CMAKE_BINARY_DIR}/bin"
+)
+
+# Emulator source files.
+file(GLOB_RECURSE COMMODORE_SOURCES
+    CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
+)
+
+# Exclude optional ImGui FreeType implementation.
+# CB64 uses the standard ImGui font rendering backend.
+list(FILTER COMMODORE_SOURCES EXCLUDE
+    REGEX "/imgui/misc/freetype/.*\\.cpp$"
+)
+
+# Exclude standalone ImGui font conversion utilities.
+list(FILTER COMMODORE_SOURCES EXCLUDE
+    REGEX "/imgui/misc/fonts/.*\\.cpp$"
+)
+
+# Windows resources.
+if(WIN32)
+    list(APPEND COMMODORE_SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/resources/Commodore.rc"
+    )
+endif()
+
+# Create the emulator executable.
+add_executable(Commodore ${COMMODORE_SOURCES})
+
+# Match existing Code::Blocks include directories.
+target_include_directories(Commodore PRIVATE
+    include
+    include/6502
+    include/Cartridge
+    include/Cartridge/IDE64
+    include/Chip
+    include/Common
+    include/ControlPort
+    include/Debug
+    include/Drive
+    include/EEPROM
+    include/Expansion
+    include/Floppy
+    include/GCR
+    include/IEC
+    include/IEEE488
+    include/Printer
+    include/Serial
+    include/SID
+    include/Tape
+    include/UI
+    include/UserPort
+    include/imgui
+)
+
+# Compiler configuration.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+
+    target_compile_options(Commodore PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:-Wall>
+
+        $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Debug>>:
+            -Wnon-virtual-dtor
+            -Wshadow
+            -Wextra
+            -O0
+            -g
+            -fno-omit-frame-pointer
+            -Wpedantic
+            -Woverloaded-virtual
+            -Wformat=2
+        >
+
+        $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Release>>:
+            -O2
+        >
+    )
+
+endif()
+
+# Debug preprocessor definition.
+target_compile_definitions(Commodore PRIVATE
+    $<$<CONFIG:Debug>:Debug>
+)
+
+# Windows Release linker configuration.
+if(WIN32 AND MINGW)
+
+    target_link_options(Commodore PRIVATE
+        $<$<CONFIG:Release>:-s>
+        $<$<CONFIG:Release>:-mwindows>
+    )
+
+endif()
+
+# --------------------------------------------------
+# External dependencies
+# --------------------------------------------------
+
+# Configurable SDK locations.
+set(SDL3_ROOT
+    "C:/SDK/SDL3-3.4.8/x86_64-w64-mingw32"
+    CACHE PATH "SDL3 SDK directory"
+)
+
+set(SDL3_NET_ROOT
+    "C:/SDK/SDL3_net-source"
+    CACHE PATH "SDL3_net SDK directory"
+)
+
+# SDL3 headers and library.
+find_path(SDL3_INCLUDE_DIR
+    NAMES SDL3/SDL.h
+    HINTS "${SDL3_ROOT}/include"
+    REQUIRED
+)
+
+find_library(SDL3_LIBRARY
+    NAMES SDL3
+    HINTS "${SDL3_ROOT}/lib"
+    REQUIRED
+)
+
+# SDL3_net headers and library.
+find_path(SDL3_NET_INCLUDE_DIR
+    NAMES SDL3_net/SDL_net.h
+    HINTS "${SDL3_NET_ROOT}/include"
+    REQUIRED
+)
+
+find_library(SDL3_NET_LIBRARY
+    NAMES SDL3_net
+    HINTS "${SDL3_NET_ROOT}/lib"
+    REQUIRED
+)
+
+# Configure dependency include directories.
+target_include_directories(Commodore PRIVATE
+    "${SDL3_INCLUDE_DIR}"
+    "${SDL3_NET_INCLUDE_DIR}"
+)
+
+# Link SDL dependencies.
+target_link_libraries(Commodore PRIVATE
+    "${SDL3_NET_LIBRARY}"
+    "${SDL3_LIBRARY}"
+)
+
+# Dependency diagnostics.
+message(STATUS "SDL3 include: ${SDL3_INCLUDE_DIR}")
+message(STATUS "SDL3 library: ${SDL3_LIBRARY}")
+message(STATUS "SDL3_net include: ${SDL3_NET_INCLUDE_DIR}")
+message(STATUS "SDL3_net library: ${SDL3_NET_LIBRARY}")
+
+# --------------------------------------------------
+# Boost.Program_options
+# --------------------------------------------------
+
+set(BOOST_SDK_ROOT
+    "C:/SDK/boost"
+    CACHE PATH "Boost SDK directory"
+)
+
+# Locate Boost headers.
+find_path(BOOST_INCLUDE_DIR
+    NAMES boost/program_options.hpp
+    HINTS
+        "${BOOST_SDK_ROOT}/include/boost-1_88"
+        "${BOOST_SDK_ROOT}/include"
+        "${BOOST_SDK_ROOT}"
+    REQUIRED
+)
+
+# Locate Release library.
+find_library(BOOST_PROGRAM_OPTIONS_RELEASE
+    NAMES
+        boost_program_options-mgw14-mt-x64-1_88
+        boost_program_options
+    HINTS "${BOOST_SDK_ROOT}/lib"
+    REQUIRED
+)
+
+# Locate Debug library.
+find_library(BOOST_PROGRAM_OPTIONS_DEBUG
+    NAMES
+        boost_program_options-mgw14-mt-d-x64-1_88
+    HINTS "${BOOST_SDK_ROOT}/lib"
+)
+
+# Fall back to Release library if Debug is unavailable.
+if(NOT BOOST_PROGRAM_OPTIONS_DEBUG)
+    set(BOOST_PROGRAM_OPTIONS_DEBUG
+        "${BOOST_PROGRAM_OPTIONS_RELEASE}"
+    )
+endif()
+
+# Configure Boost headers.
+target_include_directories(Commodore PRIVATE
+    "${BOOST_INCLUDE_DIR}"
+)
+
+# Link Boost according to build configuration.
+target_link_libraries(Commodore PRIVATE
+    optimized "${BOOST_PROGRAM_OPTIONS_RELEASE}"
+    debug "${BOOST_PROGRAM_OPTIONS_DEBUG}"
+)
+
+message(STATUS "Boost include: ${BOOST_INCLUDE_DIR}")
+message(STATUS "Boost Release: ${BOOST_PROGRAM_OPTIONS_RELEASE}")
+message(STATUS "Boost Debug: ${BOOST_PROGRAM_OPTIONS_DEBUG}")
+list(LENGTH COMMODORE_SOURCES COMMODORE_SOURCE_COUNT)
+
+message(STATUS "CB64 build configuration")
+message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
+message(STATUS "C++ standard: ${CMAKE_CXX_STANDARD}")
+message(STATUS "Compiler: ${CMAKE_CXX_COMPILER}")
+message(STATUS "Source files: ${COMMODORE_SOURCE_COUNT}")
+message(STATUS "Output directory: ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
+
+# --------------------------------------------------
+# Windows runtime deployment
+# --------------------------------------------------
+
+if(WIN32 AND MINGW)
+
+    # Locate the active MinGW compiler directory.
+    get_filename_component(MINGW_BIN_DIR
+        "${CMAKE_CXX_COMPILER}"
+        DIRECTORY
+    )
+
+    # Locate SDL3 runtime.
+    find_file(SDL3_RUNTIME
+        NAMES SDL3.dll
+        HINTS
+            "${SDL3_ROOT}/bin"
+            "${SDL3_ROOT}/lib"
+        REQUIRED
+    )
+
+    # Locate SDL3_net runtime.
+    find_file(SDL3_NET_RUNTIME
+        NAMES SDL3_net.dll
+        HINTS
+             "${SDL3_NET_ROOT}/bin"
+             "${SDL3_NET_ROOT}/lib"
+             "${SDL3_NET_ROOT}/build-mingw"
+        REQUIRED
+    )
+
+    # Required Windows runtime libraries.
+    set(COMMODORE_RUNTIME_FILES
+        "${SDL3_RUNTIME}"
+        "${SDL3_NET_RUNTIME}"
+        "${MINGW_BIN_DIR}/libgcc_s_seh-1.dll"
+        "${MINGW_BIN_DIR}/libstdc++-6.dll"
+        "${MINGW_BIN_DIR}/libwinpthread-1.dll"
+    )
+
+    # Validate runtime dependencies.
+    foreach(RUNTIME_FILE IN LISTS COMMODORE_RUNTIME_FILES)
+        if(NOT EXISTS "${RUNTIME_FILE}")
+            message(FATAL_ERROR
+                "Required runtime file missing: ${RUNTIME_FILE}"
+            )
+        endif()
+    endforeach()
+
+    # Deploy runtime dependencies.
+    add_custom_target(CommodoreRuntime ALL
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_FILE_DIR:Commodore>"
+
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${COMMODORE_RUNTIME_FILES}
+            "$<TARGET_FILE_DIR:Commodore>"
+
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/distribution/commodore.cfg"
+            "$<TARGET_FILE_DIR:Commodore>/commodore.cfg"
+
+        DEPENDS Commodore
+        COMMENT "Deploying CB64 runtime dependencies"
+        VERBATIM
+    )
+
+    message(STATUS "MinGW runtime directory: ${MINGW_BIN_DIR}")
+    message(STATUS "SDL3 runtime: ${SDL3_RUNTIME}")
+    message(STATUS "SDL3_net runtime: ${SDL3_NET_RUNTIME}")
+
+endif()
