@@ -216,6 +216,11 @@ else()
     message(STATUS "SDL3_net library: ${SDL3_NET_LIBRARY}")
 endif()
 
+# Avoid conflicts with legacy MinGW read/write declarations.
+if(MINGW AND TARGET SDL3_net-shared)
+    target_compile_definitions(SDL3_net-shared PRIVATE NO_OLDNAMES)
+endif()
+
 target_link_libraries(Commodore PRIVATE
     ${COMMODORE_SDL3_NET_LINK}
     ${COMMODORE_SDL3_LINK}
