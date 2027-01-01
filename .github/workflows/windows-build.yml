@@ -32,7 +32,7 @@ jobs:
         shell: msys2 {0}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Validate release version
         if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
@@ -103,7 +103,7 @@ jobs:
           done
           ls -lh "$output"
       - name: Upload compiled binaries
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: CB64-Windows-x64-${{ matrix.configuration }}
           path: ${{ matrix.output }}/
@@ -166,7 +166,7 @@ jobs:
           Get-Content dist/SHA256SUMS.txt
       - name: Upload Windows distribution packages
         if: matrix.configuration == 'Release'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: CB64-Windows-x64-Distribution
           path: |
@@ -188,9 +188,9 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Download distribution packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: CB64-Windows-x64-Distribution
           path: release-assets
