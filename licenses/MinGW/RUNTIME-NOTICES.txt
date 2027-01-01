@@ -1,0 +1,54 @@
+﻿CB64 - MinGW Runtime Notices
+===========================
+
+CB64 distributes the following runtime libraries:
+
+libgcc_s_seh-1.dll
+libstdc++-6.dll
+libwinpthread-1.dll
+
+Local development toolchain
+---------------------------
+Distribution: WinLibs
+GCC: 14.2.0
+MinGW-w64: 12.0.0
+Release: r3
+Architecture: x86_64
+Runtime: UCRT
+Threads: POSIX
+Exception handling: SEH
+
+Toolchain project:
+https://winlibs.com/
+
+Matching release:
+https://github.com/brechtsanders/winlibs_mingw/releases/tag/14.2.0posix-12.0.0-ucrt-r3
+
+Source distribution:
+https://sourceforge.net/projects/winlibs-mingw/files/14.2.0posix-12.0.0-ucrt-r3/
+
+GCC Runtime Libraries
+---------------------
+GNU General Public License version 3,
+with GCC Runtime Library Exception version 3.1,
+as applicable.
+
+See GPL-3.0.txt and GCC-Runtime-Exception-3.1.txt.
+
+Winpthreads
+-----------
+See Winpthreads-LICENSE.txt for applicable
+copyright notices and license terms.
+
+Automated GitHub Actions builds
+-------------------------------
+GitHub Actions uses the MSYS2 UCRT64 toolchain.
+
+The runtime versions used by automated builds
+may differ from the local WinLibs toolchain.
+Build-specific notices and corresponding source
+information must be supplied separately.
+
+CB64 is independently licensed.
+Third-party runtime libraries remain subject
+to their respective license terms.

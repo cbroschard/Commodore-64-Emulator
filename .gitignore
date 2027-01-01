@@ -32,9 +32,11 @@ basic
 *.ini
 *.sav
 *.dll
-!licenses/
-!licenses/*.txt
 
+# Include all third-party license files and subdirectories
+!licenses/
+!licenses/**/
+!licenses/**/*.txt
 # Generated distribution packages
 /dist/
 
