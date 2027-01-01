@@ -8,6 +8,8 @@
 #ifndef DRIVETYPES_H_INCLUDED
 #define DRIVETYPES_H_INCLUDED
 
+#include <cstdint>
+
 // Drive models
 enum class DriveModel : uint8_t
 {
