@@ -302,6 +302,9 @@ if(COMMODORE_FETCH_BOOST)
             DOWNLOAD_EXTRACT_TIMESTAMP TRUE
         )
         FetchContent_MakeAvailable(Boost)
+        set(COMMODORE_BOOST_RESOLVED "${BOOST_RELEASE_TAG}" PARENT_SCOPE)
+        set(COMMODORE_BOOST_ARCHIVE "${BOOST_DOWNLOAD_URL}" PARENT_SCOPE)
+        set(COMMODORE_BOOST_DIGEST "${BOOST_ASSET_DIGEST}" PARENT_SCOPE)
     endfunction()
     commodore_fetch_boost()
     target_link_libraries(Commodore PRIVATE Boost::program_options)
@@ -354,6 +357,63 @@ target_include_directories(Commodore BEFORE PRIVATE
 message(STATUS "Dear ImGui revision: ${COMMODORE_IMGUI_VERSION}")
 message(STATUS "Dear ImGui source: ${imgui_SOURCE_DIR}")
 
+# Build provenance (no additional network requests).
+find_package(Git QUIET)
+function(commodore_git_revision directory output)
+    set(revision "unknown")
+    if(GIT_FOUND AND EXISTS "${directory}/.git")
+        execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse HEAD
+            WORKING_DIRECTORY "${directory}"
+            RESULT_VARIABLE result OUTPUT_VARIABLE hash
+            OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        if(result EQUAL 0 AND hash)
+            set(revision "${hash}")
+        endif()
+    endif()
+    set(${output} "${revision}" PARENT_SCOPE)
+endfunction()
+commodore_git_revision("${CMAKE_CURRENT_SOURCE_DIR}" CB64_COMMIT)
+commodore_git_revision("${imgui_SOURCE_DIR}" CB64_IMGUI_COMMIT)
+if(COMMODORE_FETCH_SDL3)
+    commodore_git_revision("${sdl3_SOURCE_DIR}" CB64_SDL_COMMIT)
+    set(CB64_SDL_INFO "${COMMODORE_SDL3_RESOLVED} (${CB64_SDL_COMMIT})")
+else()
+    set(CB64_SDL_INFO "Local SDK (version not verified)")
+endif()
+if(COMMODORE_FETCH_SDL3_NET)
+    commodore_git_revision("${sdl3_net_SOURCE_DIR}" CB64_NET_COMMIT)
+    set(CB64_NET_INFO "${COMMODORE_SDL3_NET_RESOLVED} (${CB64_NET_COMMIT})")
+else()
+    set(CB64_NET_INFO "Local SDK (version not verified)")
+endif()
+if(COMMODORE_FETCH_BOOST)
+    if(NOT COMMODORE_BOOST_DIGEST MATCHES "^sha256:[0-9a-fA-F]+$")
+        set(COMMODORE_BOOST_DIGEST "unavailable")
+    endif()
+    set(CB64_BOOST_INFO "${COMMODORE_BOOST_RESOLVED}")
+else()
+    set(CB64_BOOST_INFO "Local SDK (version not verified)")
+    set(COMMODORE_BOOST_ARCHIVE "not applicable")
+    set(COMMODORE_BOOST_DIGEST "not applicable")
+endif()
+math(EXPR CB64_ARCH_BITS "${CMAKE_SIZEOF_VOID_P} * 8")
+file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/BUILD_INFO.txt" CONTENT
+"CB64 Build Information
+Source commit: ${CB64_COMMIT}
+Configuration: $<CONFIG>
+Architecture: ${CB64_ARCH_BITS}-bit
+C++ standard: ${CMAKE_CXX_STANDARD}
+Compiler: ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}
+CMake: ${CMAKE_VERSION}
+SDL3: ${CB64_SDL_INFO}
+SDL3_net: ${CB64_NET_INFO}
+Boost: ${CB64_BOOST_INFO}
+Boost archive: ${COMMODORE_BOOST_ARCHIVE}
+Boost archive digest: ${COMMODORE_BOOST_DIGEST}
+Dear ImGui revision: ${COMMODORE_IMGUI_VERSION}
+Dear ImGui commit: ${CB64_IMGUI_COMMIT}
+")
+
 # --------------------------------------------------
 # Windows runtime deployment
 # --------------------------------------------------
@@ -405,6 +465,8 @@ if(WIN32 AND MINGW)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_CURRENT_SOURCE_DIR}/distribution/commodore.cfg"
             "$<TARGET_FILE_DIR:Commodore>/commodore.cfg"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_BINARY_DIR}/BUILD_INFO.txt" "$<TARGET_FILE_DIR:Commodore>/BUILD_INFO.txt"
         DEPENDS Commodore
         COMMENT "Deploying CB64 runtime dependencies"
         VERBATIM

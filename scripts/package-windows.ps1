@@ -115,6 +115,13 @@ foreach ($File in $RequiredFiles) {
         $PackageDirectory
 }
 
+# Copy build information when available.
+$BuildInfo = Join-Path $ReleaseDirectory "BUILD_INFO.txt"
+
+if (Test-Path $BuildInfo -PathType Leaf) {
+    Copy-Item $BuildInfo $PackageDirectory
+}
+
 # Copy clean default configuration.
 Copy-Item $DefaultConfig $PackageDirectory
 
